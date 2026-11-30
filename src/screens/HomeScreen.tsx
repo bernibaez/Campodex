@@ -1,0 +1,559 @@
+import React from "react";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Award,
+  Bookmark,
+  ChevronRight,
+  Heart,
+  Map,
+  MapPin,
+  Navigation,
+  QrCode,
+  Sparkles,
+  Trophy,
+} from "lucide-react-native";
+import { camporeeInfo, HERO_IMAGE } from "../data";
+import { useCountdown } from "../hooks/useCamporeeHooks";
+import { useAppState } from "../state/AppState";
+import { FadeInView, PulseDot } from "../components/Motion";
+import { ProgressRing, SectionTitle } from "../components/ui";
+
+export function HomeScreen() {
+  const {
+    theme,
+    user,
+    navigate,
+    openOnMap,
+    attendedCount,
+    totalTrackedAttendance,
+    activities,
+    specialties,
+    rankedClubs,
+    posts,
+    toggleLikePost,
+    toggleSavePost,
+    countdownPreviewMode,
+    toggleCountdownPreview,
+  } = useAppState();
+
+  const countdown = useCountdown(camporeeInfo.startIso);
+  const currentActivity =
+    activities.find((a) => a.status === "now") ||
+    activities.find((a) => a.status === "upcoming") ||
+    activities[0];
+
+  const myClubRank = rankedClubs.findIndex((c) => c.name === user.clubName) + 1 || 4;
+  const inProgressSpecialties = specialties.filter(
+    (s) => s.enrolled && s.validationStatus !== "validated",
+  ).length;
+  const featuredPost = posts[0];
+  const remaining = Math.max(0, totalTrackedAttendance - attendedCount);
+  const isNow = currentActivity.status === "now";
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Minimal Greeting */}
+      <View style={styles.greetingRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.eyebrow, { color: theme.secondary }]}>
+            DÍA {camporeeInfo.currentDay} DE {camporeeInfo.totalDays} · SÁBADO 17 DE JULIO
+          </Text>
+          <Text style={[styles.hello, { color: theme.ink }]}>
+            Hola, {user.firstName}
+          </Text>
+          <Text style={[styles.greetingSub, { color: theme.muted }]}>
+            {user.clubName} · {user.category}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => navigate("profile")}
+          style={[
+            styles.avatar,
+            { backgroundColor: theme.primary },
+          ]}
+        >
+          <Text style={[styles.avatarText, { color: theme.primaryInk }]}>
+            {user.avatarInitials}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Refined Compact Hero */}
+      <FadeInView delay={30}>
+        <View style={styles.hero}>
+          <Image source={HERO_IMAGE} style={styles.heroImg} resizeMode="cover" />
+          <View style={styles.heroShade} />
+
+          <View style={styles.heroTop}>
+            <Pressable onPress={toggleCountdownPreview} style={styles.livePill}>
+              <PulseDot color={countdownPreviewMode ? "#EFC43B" : "#EFC43B"} size={6} />
+              <Text style={styles.livePillText}>
+                {countdownPreviewMode
+                  ? "CUENTA REGRESIVA"
+                  : `JORNADA ${camporeeInfo.currentDay} · EN VIVO`}
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.heroCopy}>
+            <Text style={styles.heroEvent}>{camporeeInfo.name}</Text>
+            <Text style={styles.heroMotto}>{camporeeInfo.motto}.</Text>
+
+            {countdownPreviewMode ? (
+              <View style={styles.countdownRow}>
+                {[
+                  ["Días", countdown.days],
+                  ["Horas", countdown.hours],
+                  ["Min", countdown.minutes],
+                  ["Seg", countdown.seconds],
+                ].map(([label, val]) => (
+                  <View key={String(label)} style={styles.countdownCell}>
+                    <Text style={styles.countdownVal}>{String(val).padStart(2, "0")}</Text>
+                    <Text style={styles.countdownLbl}>{label}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View style={styles.heroLocationRow}>
+                <View style={styles.locInline}>
+                  <MapPin size={12} color="#EFC43B" />
+                  <Text style={styles.heroLocText}>{camporeeInfo.location}</Text>
+                </View>
+                <Text style={styles.heroClubsText}>{camporeeInfo.clubsCount} clubes</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </FadeInView>
+
+      {/* Primary Digital Credential Bar (#102C36) */}
+      <Pressable
+        onPress={() => navigate("credential")}
+        style={[
+          styles.passCard,
+          { backgroundColor: theme.isDark ? "#142E38" : "#102C36" },
+        ]}
+      >
+        <View style={styles.passIcon}>
+          <QrCode size={19} color="#EFC43B" strokeWidth={2} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.passTitle}>Credencial digital</Text>
+          <Text style={styles.passSub}>
+            {user.uniqueCode} ·{" "}
+            {user.credentialStatus === "active" ? "Pase QR activo" : "Revisar estado"}
+          </Text>
+        </View>
+        <ChevronRight size={18} color="rgba(247,248,245,0.65)" />
+      </Pressable>
+
+      {/* Current / Next Activity — Clean Light Surface */}
+      <View
+        style={[
+          styles.activityCard,
+          { backgroundColor: theme.surface, borderColor: theme.line },
+        ]}
+      >
+        <View
+          style={[
+            styles.accentStripe,
+            { backgroundColor: isNow ? theme.accent : theme.secondary },
+          ]}
+        />
+        <View style={{ flex: 1, gap: 6 }}>
+          <View style={styles.rowBetween}>
+            <View style={styles.statusInline}>
+              <View
+                style={[
+                  styles.miniDot,
+                  { backgroundColor: isNow ? theme.accent : theme.secondary },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.activityEyebrow,
+                  { color: isNow ? theme.amber : theme.secondary },
+                ]}
+              >
+                {isNow ? "EN CURSO" : "PRÓXIMA"} · {currentActivity.time} – {currentActivity.endTime}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => openOnMap(currentActivity.locationId)}
+              style={[styles.mapLink, { backgroundColor: theme.bg }]}
+              hitSlop={6}
+            >
+              <Navigation size={11} color={theme.secondary} />
+              <Text style={[styles.mapLinkText, { color: theme.secondary }]}>Mapa</Text>
+            </Pressable>
+          </View>
+
+          <Pressable onPress={() => navigate("agenda")}>
+            <Text style={[styles.activityTitle, { color: theme.ink }]} numberOfLines={2}>
+              {currentActivity.title}
+            </Text>
+            <Text style={[styles.activityMeta, { color: theme.muted }]} numberOfLines={1}>
+              {currentActivity.place} · {currentActivity.leader}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Compact Attendance Progress */}
+      <Pressable
+        onPress={() => navigate("attendance")}
+        style={[
+          styles.attendanceRow,
+          { backgroundColor: theme.surface, borderColor: theme.line },
+        ]}
+      >
+        <ProgressRing value={attendedCount} max={totalTrackedAttendance} size={56} strokeWidth={5} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.attendanceTitle, { color: theme.ink }]}>
+            {remaining === 0 ? "Asistencia completa" : "Progreso de asistencia"}
+          </Text>
+          <Text style={[styles.attendanceSub, { color: theme.muted }]}>
+            {remaining === 0
+              ? "Todas las actividades registradas."
+              : `${remaining === 1 ? "Falta 1 actividad" : `Faltan ${remaining} actividades`} para tu meta.`}
+          </Text>
+        </View>
+        <ChevronRight size={17} color={theme.muted} />
+      </Pressable>
+
+      {/* Quick Access Grid */}
+      <View style={{ gap: 10 }}>
+        <SectionTitle title="Accesos rápidos" action="Explorar" onAction={() => navigate("explore")} />
+        <View style={styles.quickGrid}>
+          {[
+            {
+              screen: "specialties" as const,
+              title: "Especialidades",
+              sub: `${inProgressSpecialties} en progreso`,
+              icon: Sparkles,
+              accent: false,
+            },
+            {
+              screen: "map" as const,
+              title: "Mapa",
+              sub: "12 zonas · Offline",
+              icon: Map,
+              accent: false,
+            },
+            {
+              screen: "ranking" as const,
+              title: "Ranking",
+              sub: `Tu club: ${myClubRank}.º lugar`,
+              icon: Trophy,
+              accent: true,
+            },
+            {
+              screen: "passport" as const,
+              title: "Pasaporte",
+              sub: "Sellos y logros",
+              icon: Award,
+              accent: true,
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Pressable
+                key={item.screen}
+                onPress={() => navigate(item.screen)}
+                style={[
+                  styles.quickCell,
+                  { backgroundColor: theme.surface, borderColor: theme.line },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.quickIconBox,
+                    { backgroundColor: item.accent ? theme.accentSoft : theme.secondarySoft },
+                  ]}
+                >
+                  <Icon
+                    size={17}
+                    color={item.accent ? theme.amber : theme.secondary}
+                    strokeWidth={2}
+                  />
+                </View>
+                <View style={{ marginTop: 12 }}>
+                  <Text style={[styles.quickTitle, { color: theme.ink }]}>{item.title}</Text>
+                  <Text style={[styles.quickSub, { color: theme.muted }]} numberOfLines={1}>
+                    {item.sub}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Clean Featured Post */}
+      {featuredPost && (
+        <View style={{ gap: 10 }}>
+          <SectionTitle
+            title="Comunidad"
+            action="Ver todo"
+            onAction={() => navigate("community")}
+          />
+          <View
+            style={[
+              styles.newsCard,
+              { backgroundColor: theme.surface, borderColor: theme.line },
+            ]}
+          >
+            <Pressable onPress={() => navigate("community")}>
+              <Image
+                source={
+                  featuredPost.useLocalHero
+                    ? HERO_IMAGE
+                    : { uri: featuredPost.image || "" }
+                }
+                style={styles.newsImg}
+                resizeMode="cover"
+              />
+            </Pressable>
+            <View style={styles.newsBody}>
+              <Text style={[styles.newsEyebrow, { color: theme.secondary }]}>
+                {featuredPost.type.toUpperCase()} · {featuredPost.timeAgo}
+              </Text>
+              <Pressable onPress={() => navigate("community")}>
+                <Text style={[styles.newsTitle, { color: theme.ink }]}>
+                  {featuredPost.title}
+                </Text>
+                <Text numberOfLines={2} style={[styles.newsExcerpt, { color: theme.muted }]}>
+                  {featuredPost.body}
+                </Text>
+              </Pressable>
+              <View style={[styles.newsActions, { borderTopColor: theme.line }]}>
+                <Pressable
+                  onPress={() => toggleLikePost(featuredPost.id)}
+                  style={styles.actionPill}
+                >
+                  <Heart
+                    size={15}
+                    color={featuredPost.likedByMe ? theme.danger : theme.muted}
+                    fill={featuredPost.likedByMe ? theme.danger : "none"}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: featuredPost.likedByMe ? theme.danger : theme.muted,
+                    }}
+                  >
+                    {featuredPost.likes}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => toggleSavePost(featuredPost.id)}
+                  style={styles.actionPill}
+                >
+                  <Bookmark
+                    size={15}
+                    color={featuredPost.savedByMe ? theme.secondary : theme.muted}
+                    fill={featuredPost.savedByMe ? theme.secondary : "none"}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: featuredPost.savedByMe ? theme.secondary : theme.muted,
+                    }}
+                  >
+                    {featuredPost.savedByMe ? "Guardado" : "Guardar"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { paddingHorizontal: 20, paddingTop: 8, gap: 16, paddingBottom: 32 },
+  greetingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  eyebrow: { fontSize: 10, fontWeight: "700", letterSpacing: 1.1 },
+  hello: { fontSize: 24, fontWeight: "700", letterSpacing: -0.5, marginTop: 2 },
+  greetingSub: { fontSize: 13, marginTop: 1 },
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { fontWeight: "700", fontSize: 14 },
+
+  hero: {
+    height: 200,
+    borderRadius: 18,
+    overflow: "hidden",
+    backgroundColor: "#102C36",
+  },
+  heroImg: { width: "100%", height: "100%" },
+  heroShade: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: "rgba(16,44,54,0.62)",
+  },
+  heroTop: {
+    position: "absolute",
+    top: 14,
+    left: 14,
+    right: 14,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  livePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(16,44,54,0.72)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(247,248,245,0.22)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  livePillText: { fontSize: 10, fontWeight: "700", color: "#F7F8F5", letterSpacing: 0.7 },
+  heroCopy: { position: "absolute", left: 16, right: 16, bottom: 16 },
+  heroEvent: { color: "#EFC43B", fontSize: 11.5, fontWeight: "700", letterSpacing: 0.3 },
+  heroMotto: {
+    color: "#F7F8F5",
+    fontSize: 23,
+    fontWeight: "700",
+    lineHeight: 27,
+    letterSpacing: -0.5,
+    marginTop: 3,
+  },
+  heroLocationRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 8,
+  },
+  locInline: { flexDirection: "row", alignItems: "center", gap: 4, flex: 1 },
+  heroLocText: { color: "rgba(247,248,245,0.82)", fontSize: 11.5 },
+  heroClubsText: { color: "rgba(247,248,245,0.85)", fontSize: 11.5, fontWeight: "600" },
+  countdownRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 10,
+    backgroundColor: "rgba(16,44,54,0.58)",
+    padding: 8,
+    borderRadius: 12,
+  },
+  countdownCell: { flex: 1, alignItems: "center" },
+  countdownVal: { color: "#EFC43B", fontSize: 16, fontWeight: "700" },
+  countdownLbl: { color: "rgba(247,248,245,0.72)", fontSize: 9.5, fontWeight: "600" },
+
+  passCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: 16,
+  },
+  passIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 11,
+    backgroundColor: "rgba(247,248,245,0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  passTitle: { color: "#F7F8F5", fontSize: 14.5, fontWeight: "600" },
+  passSub: { color: "rgba(247,248,245,0.68)", fontSize: 12, marginTop: 1 },
+
+  activityCard: {
+    flexDirection: "row",
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 12,
+  },
+  accentStripe: {
+    width: 3,
+    borderRadius: 2,
+  },
+  rowBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  statusInline: { flexDirection: "row", alignItems: "center", gap: 6 },
+  miniDot: { width: 6, height: 6, borderRadius: 3 },
+  activityEyebrow: { fontSize: 10.5, fontWeight: "700", letterSpacing: 0.6 },
+  mapLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  mapLinkText: { fontSize: 11, fontWeight: "600" },
+  activityTitle: { fontSize: 15.5, fontWeight: "700", lineHeight: 20 },
+  activityMeta: { fontSize: 12, marginTop: 2 },
+
+  attendanceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+  },
+  attendanceTitle: { fontSize: 14.5, fontWeight: "700" },
+  attendanceSub: { fontSize: 12, marginTop: 2 },
+
+  quickGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  quickCell: {
+    width: "48.3%",
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  quickIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickTitle: { fontSize: 14, fontWeight: "600" },
+  quickSub: { fontSize: 11.5, marginTop: 2 },
+
+  newsCard: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
+  newsImg: { width: "100%", height: 138 },
+  newsBody: { padding: 14 },
+  newsEyebrow: { fontSize: 10, fontWeight: "700", letterSpacing: 0.8 },
+  newsTitle: { fontSize: 15.5, fontWeight: "700", lineHeight: 21, marginTop: 4 },
+  newsExcerpt: { fontSize: 13, marginTop: 4, lineHeight: 19 },
+  newsActions: {
+    flexDirection: "row",
+    gap: 18,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 12,
+    paddingTop: 10,
+  },
+  actionPill: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 28 },
+});

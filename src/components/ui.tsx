@@ -1,0 +1,733 @@
+import React, { useEffect } from "react";
+import type { ReactNode } from "react";
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ViewStyle,
+} from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { ArrowLeft, Award, ChevronRight, Compass, Moon, Search, Sun, X } from "lucide-react-native";
+import Svg, { Circle } from "react-native-svg";
+import { useAppState } from "../state/AppState";
+import { ScalePressable } from "./Motion";
+
+export function Button({
+  children,
+  onPress,
+  variant = "primary",
+  size = "md",
+  fullWidth = false,
+  disabled = false,
+  style,
+}: {
+  children: ReactNode;
+  onPress?: () => void;
+  variant?: "primary" | "secondary" | "soft" | "accent" | "ghost" | "danger";
+  size?: "sm" | "md";
+  fullWidth?: boolean;
+  disabled?: boolean;
+  style?: ViewStyle;
+}) {
+  const { theme } = useAppState();
+  const bgMap = {
+    primary: theme.primary,
+    secondary: theme.surface,
+    soft: theme.secondarySoft,
+    accent: theme.accent,
+    ghost: "transparent",
+    danger: theme.danger,
+  };
+  const textMap = {
+    primary: theme.primaryInk,
+    secondary: theme.ink,
+    soft: theme.secondary,
+    accent: theme.accentInk,
+    ghost: theme.secondary,
+    danger: "#FFFFFF",
+  };
+  const borderColor = variant === "secondary" ? theme.line : "transparent";
+
+  return (
+    <ScalePressable
+      onPress={onPress}
+      disabled={disabled}
+      style={[
+        styles.btn,
+        {
+          backgroundColor: bgMap[variant],
+          borderColor,
+          borderWidth: variant === "secondary" ? 1 : 0,
+          minHeight: size === "sm" ? 40 : 46,
+          paddingHorizontal: size === "sm" ? 14 : 18,
+          width: fullWidth ? "100%" : undefined,
+          opacity: disabled ? 0.45 : 1,
+        },
+        style,
+      ]}
+    >
+      {typeof children === "string" ? (
+        <Text style={[styles.btnText, { color: textMap[variant], fontSize: size === "sm" ? 13 : 14 }]}>
+          {children}
+        </Text>
+      ) : (
+        <View style={styles.btnInner}>{children}</View>
+      )}
+    </ScalePressable>
+  );
+}
+
+export function BrandMark() {
+  const { theme } = useAppState();
+  return (
+    <View style={styles.brandRow}>
+      <View
+        style={[
+          styles.brandIcon,
+          { backgroundColor: theme.isDark ? "#16303A" : "#102C36" },
+        ]}
+      >
+        <Compass size={16} color="#F7F8F5" strokeWidth={2.1} />
+      </View>
+      <View>
+        <Text style={[styles.brandName, { color: theme.ink }]}>
+          camporee<Text style={{ color: theme.accent }}>.</Text>
+        </Text>
+        <Text style={[styles.brandSub, { color: theme.muted }]}>CONNECT</Text>
+      </View>
+    </View>
+  );
+}
+
+export function PageHeader({
+  title,
+  subtitle,
+  back = false,
+  action,
+  onBack,
+}: {
+  title: string;
+  subtitle?: string;
+  back?: boolean;
+  action?: ReactNode;
+  onBack?: () => void;
+}) {
+  const { theme, goBack } = useAppState();
+  return (
+    <View style={styles.pageHeader}>
+      <View style={styles.pageHeaderLeft}>
+        {back && (
+          <Pressable
+            onPress={onBack || goBack}
+            accessibilityLabel="Volver"
+            style={styles.backBtn}
+          >
+            <ArrowLeft size={20} color={theme.ink} strokeWidth={2.1} />
+          </Pressable>
+        )}
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.pageTitle, { color: theme.ink }]} numberOfLines={2}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={[styles.pageSub, { color: theme.muted }]}>{subtitle}</Text>
+          ) : null}
+        </View>
+      </View>
+      {action ? <View>{action}</View> : null}
+    </View>
+  );
+}
+
+export function SectionTitle({
+  title,
+  action,
+  onAction,
+}: {
+  title: string;
+  action?: string;
+  onAction?: () => void;
+}) {
+  const { theme } = useAppState();
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={[styles.sectionTitle, { color: theme.ink }]}>{title}</Text>
+      {action ? (
+        <Pressable onPress={onAction} style={styles.sectionAction} disabled={!onAction}>
+          <Text style={[styles.sectionActionText, { color: theme.secondary }]}>{action}</Text>
+          {onAction ? <ChevronRight size={14} color={theme.secondary} /> : null}
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export function SearchInput({
+  value,
+  onChangeText,
+  placeholder,
+}: {
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder: string;
+}) {
+  const { theme } = useAppState();
+  return (
+    <View
+      style={[
+        styles.searchBox,
+        { backgroundColor: theme.surface, borderColor: theme.line },
+      ]}
+    >
+      <Search size={16} color={theme.muted} strokeWidth={2} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={theme.muted}
+        style={[styles.searchInput, { color: theme.ink }]}
+      />
+      {value.length > 0 && (
+        <Pressable onPress={() => onChangeText("")} style={styles.clearBtn}>
+          <X size={15} color={theme.muted} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+export function Chip({
+  active = false,
+  onPress,
+  label,
+}: {
+  active?: boolean;
+  onPress?: () => void;
+  label: string;
+}) {
+  const { theme } = useAppState();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.chip,
+        {
+          backgroundColor: active ? theme.primary : theme.surface,
+          borderColor: active ? theme.primary : theme.line,
+        },
+      ]}
+    >
+      <Text
+        style={[
+          styles.chipText,
+          { color: active ? theme.primaryInk : theme.muted },
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function ProgressBar({
+  value,
+  label,
+  showPercent = true,
+  tint,
+  trackColor,
+  labelColor,
+  percentColor,
+}: {
+  value: number;
+  label?: string;
+  showPercent?: boolean;
+  tint?: string;
+  trackColor?: string;
+  labelColor?: string;
+  percentColor?: string;
+}) {
+  const { theme } = useAppState();
+  const safe = Math.max(0, Math.min(100, Math.round(value)));
+  const progress = useSharedValue(safe);
+
+  useEffect(() => {
+    progress.value = withTiming(safe, {
+      duration: 360,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [safe, progress]);
+
+  const barStyle = useAnimatedStyle(() => ({
+    width: `${progress.value}%`,
+  }));
+
+  return (
+    <View style={{ width: "100%" }}>
+      {(label || showPercent) && (
+        <View style={styles.progressHeader}>
+          {label ? (
+            <Text style={[styles.progressLabel, { color: labelColor || theme.muted }]}>
+              {label}
+            </Text>
+          ) : (
+            <View />
+          )}
+          {showPercent ? (
+            <Text style={[styles.progressPct, { color: percentColor || theme.ink }]}>
+              {safe}%
+            </Text>
+          ) : null}
+        </View>
+      )}
+      <View style={[styles.progressTrack, { backgroundColor: trackColor || theme.surface2 }]}>
+        <Animated.View
+          style={[
+            styles.progressFill,
+            { backgroundColor: tint || theme.secondary },
+            barStyle,
+          ]}
+        />
+      </View>
+    </View>
+  );
+}
+
+export function ProgressRing({
+  value,
+  max,
+  size = 64,
+  strokeWidth = 5.5,
+  label,
+  sublabel,
+  tint,
+}: {
+  value: number;
+  max: number;
+  size?: number;
+  strokeWidth?: number;
+  label?: string;
+  sublabel?: string;
+  tint?: string;
+}) {
+  const { theme } = useAppState();
+  const r = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(1, value / Math.max(1, max)));
+  const strokeDashoffset = circumference * (1 - pct);
+
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size} height={size} style={{ transform: [{ rotate: "-90deg" }] }}>
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={theme.line}
+          strokeWidth={strokeWidth}
+        />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={tint || theme.secondary}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
+        />
+      </Svg>
+      <View style={styles.ringCenter}>
+        <Text style={[styles.ringLabel, { color: theme.ink }]}>{label ?? `${value}/${max}`}</Text>
+        {sublabel ? (
+          <Text style={[styles.ringSub, { color: theme.muted }]}>{sublabel}</Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+export function ListRow({
+  icon,
+  title,
+  detail,
+  badge,
+  onPress,
+  danger = false,
+  grouped = false,
+}: {
+  icon?: ReactNode;
+  title: string;
+  detail?: string;
+  badge?: string;
+  onPress?: () => void;
+  danger?: boolean;
+  grouped?: boolean;
+}) {
+  const { theme } = useAppState();
+  return (
+    <ScalePressable
+      onPress={onPress}
+      scaleTo={0.99}
+      style={[
+        grouped ? styles.listRowGrouped : styles.listRow,
+        !grouped && {
+          backgroundColor: danger ? theme.dangerSoft : theme.surface,
+          borderColor: danger ? `${theme.danger}30` : theme.line,
+        },
+      ]}
+    >
+      {icon ? (
+        <View
+          style={[
+            styles.rowIcon,
+            { backgroundColor: danger ? `${theme.danger}18` : theme.bg },
+          ]}
+        >
+          {icon}
+        </View>
+      ) : null}
+      <View style={{ flex: 1 }}>
+        <Text
+          style={[styles.rowTitle, { color: danger ? theme.danger : theme.ink }]}
+          numberOfLines={1}
+        >
+          {title}
+        </Text>
+        {detail ? (
+          <Text style={[styles.rowDetail, { color: theme.muted }]} numberOfLines={1}>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+      {badge ? (
+        <View style={[styles.rowBadge, { backgroundColor: theme.accentSoft }]}>
+          <Text style={[styles.rowBadgeText, { color: theme.isDark ? theme.accent : theme.ink }]}>
+            {badge}
+          </Text>
+        </View>
+      ) : null}
+      <ChevronRight size={16} color={theme.muted} strokeWidth={1.8} />
+    </ScalePressable>
+  );
+}
+
+export function ThemeToggleButton() {
+  const { dark, toggleDark, theme } = useAppState();
+  return (
+    <Pressable
+      onPress={toggleDark}
+      accessibilityLabel="Cambiar tema"
+      style={[
+        styles.iconBtn,
+        { backgroundColor: theme.surface, borderColor: theme.line },
+      ]}
+    >
+      {dark ? (
+        <Sun size={18} color={theme.accent} strokeWidth={2} />
+      ) : (
+        <Moon size={18} color={theme.ink} strokeWidth={2} />
+      )}
+    </Pressable>
+  );
+}
+
+export function AchievementUnlockModal() {
+  const { unlockedBadgeToast, dismissUnlockedBadge, theme } = useAppState();
+  return (
+    <Modal
+      visible={Boolean(unlockedBadgeToast)}
+      transparent
+      animationType="none"
+      onRequestClose={dismissUnlockedBadge}
+    >
+      <Animated.View entering={FadeIn.duration(180)} style={styles.unlockOverlay}>
+        <Animated.View
+          entering={FadeIn.duration(200).easing(Easing.out(Easing.cubic))}
+          style={[
+            styles.unlockCard,
+            { backgroundColor: theme.surface, borderColor: theme.line },
+          ]}
+        >
+          <View style={[styles.unlockIcon, { backgroundColor: theme.accentSoft }]}>
+            <Award size={28} color={theme.accent} strokeWidth={2.1} />
+          </View>
+          <Text style={[styles.unlockEyebrow, { color: theme.amber }]}>LOGRO DESBLOQUEADO</Text>
+          <Text style={[styles.unlockTitle, { color: theme.ink }]}>
+            {unlockedBadgeToast?.name}
+          </Text>
+          <Text style={[styles.unlockDesc, { color: theme.muted }]}>
+            {unlockedBadgeToast?.description}
+          </Text>
+          <Button fullWidth onPress={dismissUnlockedBadge} style={{ marginTop: 18 }}>
+            Continuar
+          </Button>
+        </Animated.View>
+      </Animated.View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  btn: {
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+  },
+  btnInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  btnText: {
+    fontWeight: "600",
+    letterSpacing: -0.1,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+  brandIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brandName: {
+    fontSize: 15.5,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+  },
+  brandSub: {
+    fontSize: 8,
+    fontWeight: "700",
+    letterSpacing: 1.6,
+    marginTop: 0.5,
+  },
+  pageHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  pageHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    flex: 1,
+    gap: 6,
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    marginLeft: -8,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pageTitle: {
+    fontSize: 23,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+    lineHeight: 28,
+  },
+  pageSub: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+  },
+  sectionAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 32,
+    gap: 2,
+  },
+  sectionActionText: {
+    fontSize: 12.5,
+    fontWeight: "600",
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    gap: 9,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    paddingVertical: 9,
+  },
+  clearBtn: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chip: {
+    minHeight: 34,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  progressHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 6,
+  },
+  progressLabel: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
+  progressPct: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 999,
+  },
+  ringCenter: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ringLabel: {
+    fontSize: 13.5,
+    fontWeight: "700",
+  },
+  ringSub: {
+    fontSize: 8.5,
+    fontWeight: "600",
+    letterSpacing: 0.7,
+  },
+  listRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  listRowGrouped: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 54,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  rowIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rowTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  rowDetail: {
+    fontSize: 12,
+    marginTop: 1.5,
+  },
+  rowBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  rowBadgeText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+  },
+  iconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  unlockOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(16,44,54,0.48)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  unlockCard: {
+    width: "100%",
+    maxWidth: 330,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: "center",
+  },
+  unlockIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  unlockEyebrow: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    letterSpacing: 1.3,
+  },
+  unlockTitle: {
+    fontSize: 19,
+    fontWeight: "700",
+    marginTop: 4,
+    textAlign: "center",
+  },
+  unlockDesc: {
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 19,
+    marginTop: 6,
+  },
+});

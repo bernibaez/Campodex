@@ -1,0 +1,130 @@
+import React from "react";
+import { View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AppShell } from "./src/layouts/AppShell";
+import { AppStateProvider, useAppState } from "./src/state/AppState";
+import { SkeletonBox } from "./src/components/Motion";
+import { AuthFlow } from "./src/screens/auth/AuthFlow";
+import { HomeScreen } from "./src/screens/HomeScreen";
+import { AgendaScreen } from "./src/screens/AgendaScreen";
+import { MapScreen } from "./src/screens/MapScreen";
+import { ExploreScreen } from "./src/screens/ExploreScreen";
+import { ProfileScreen } from "./src/screens/ProfileScreen";
+import { CredentialScreen } from "./src/screens/CredentialScreen";
+import { AttendanceScreen } from "./src/screens/AttendanceScreen";
+import { SpecialtiesScreen } from "./src/screens/SpecialtiesScreen";
+import { RankingScreen } from "./src/screens/RankingScreen";
+import { PassportScreen } from "./src/screens/PassportScreen";
+import { CommunityScreen } from "./src/screens/CommunityScreen";
+import { ClubScreen } from "./src/screens/ClubScreen";
+import { NotificationsScreen } from "./src/screens/NotificationsScreen";
+import { LostFoundScreen } from "./src/screens/LostFoundScreen";
+import { FoodScreen } from "./src/screens/FoodScreen";
+import { EmergencyScreen } from "./src/screens/EmergencyScreen";
+import { DevotionalScreen } from "./src/screens/DevotionalScreen";
+import { CertificatesScreen } from "./src/screens/CertificatesScreen";
+import { SettingsScreen } from "./src/screens/SettingsScreen";
+import { OrganizerDashboardScreen } from "./src/screens/organizer/OrganizerDashboardScreen";
+import { ScannerScreen } from "./src/screens/organizer/ScannerScreen";
+import { OrganizerRosterScreen } from "./src/screens/organizer/OrganizerRosterScreen";
+import { OrganizerContentScreen } from "./src/screens/organizer/OrganizerContentScreen";
+import { OrganizerEvaluationScreen } from "./src/screens/organizer/OrganizerEvaluationScreen";
+import type { Screen } from "./src/types";
+
+function ScreenRouter() {
+  const { hydrated, theme, isAuthenticated, screen, role } = useAppState();
+
+  if (!hydrated) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: theme.bg,
+          padding: 24,
+          justifyContent: "center",
+          gap: 16,
+        }}
+      >
+        <SkeletonBox width="45%" height={18} color={theme.surface2} />
+        <SkeletonBox width="100%" height={220} borderRadius={24} color={theme.surface2} />
+        <SkeletonBox width="100%" height={72} borderRadius={18} color={theme.surface2} />
+        <SkeletonBox width="100%" height={72} borderRadius={18} color={theme.surface2} />
+      </View>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <AuthFlow />;
+  }
+
+  const renderScreen = (current: Screen) => {
+    switch (current) {
+      case "home":
+        return role === "organizer" ? <OrganizerDashboardScreen /> : <HomeScreen />;
+      case "agenda":
+        return <AgendaScreen />;
+      case "map":
+        return <MapScreen />;
+      case "explore":
+        return <ExploreScreen />;
+      case "profile":
+        return <ProfileScreen />;
+      case "credential":
+        return <CredentialScreen />;
+      case "attendance":
+        return <AttendanceScreen />;
+      case "specialties":
+        return <SpecialtiesScreen />;
+      case "ranking":
+        return <RankingScreen />;
+      case "passport":
+        return <PassportScreen />;
+      case "community":
+        return <CommunityScreen />;
+      case "club":
+        return <ClubScreen />;
+      case "notifications":
+        return <NotificationsScreen />;
+      case "lost":
+        return <LostFoundScreen />;
+      case "food":
+        return <FoodScreen />;
+      case "emergency":
+        return <EmergencyScreen />;
+      case "devotional":
+        return <DevotionalScreen />;
+      case "certificates":
+        return <CertificatesScreen />;
+      case "settings":
+        return <SettingsScreen />;
+      case "organizer":
+        return <OrganizerDashboardScreen />;
+      case "scanner":
+        return <ScannerScreen />;
+      case "organizer-roster":
+        return <OrganizerRosterScreen />;
+      case "organizer-content":
+        return <OrganizerContentScreen />;
+      case "organizer-eval":
+        return <OrganizerEvaluationScreen />;
+    }
+  };
+
+  const isFocus = screen === "scanner";
+
+  return (
+    <AppShell hideNav={isFocus} hideTopBar={isFocus}>
+      {renderScreen(screen)}
+    </AppShell>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <AppStateProvider>
+        <ScreenRouter />
+      </AppStateProvider>
+    </SafeAreaProvider>
+  );
+}

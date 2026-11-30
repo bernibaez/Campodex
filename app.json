@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Camporee Connect",
+    "slug": "camporee-connect",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "camporeeconnect",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#173D32"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.iasd.camporeeconnect"
+    },
+    "android": {
+      "package": "org.iasd.camporeeconnect",
+      "adaptiveIcon": {
+        "backgroundColor": "#173D32"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
