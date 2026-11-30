@@ -205,7 +205,11 @@ export function AuthFlow() {
 
     if (isSupabaseConfigured && validEmail(email) && password.length >= 6) {
       setSubmitting(true);
-      await registerWithSupabase(email, password, cleanName);
+      await registerWithSupabase(email, password, cleanName, {
+        clubSlug: cl.id,
+        category,
+        position,
+      });
       setSubmitting(false);
     }
 

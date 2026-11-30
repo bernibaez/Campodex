@@ -31,12 +31,43 @@ import {
 } from "../data";
 import { storageService } from "../services/storageService";
 import {
+  addClubBudgetEntryRemote,
+  addClubCampPhotoRemote,
+  addClubEquipmentRemote,
+  addClubMealEntryRemote,
+  addClubMemberRemote,
+  addLostItemRemote,
+  addMapLocationRemote,
+  cancelEventRemote,
+  createEventRemote,
+  createSpecialtyRemote,
+  enrollSpecialtyRemote,
   fetchLiveCamporeeBootstrap,
+  markNotificationReadRemote,
+  publishAnnouncementRemote,
+  publishClubAnnouncementRemote,
+  recordAttendanceRemote,
+  recordClubEvaluationRemote,
+  replayOfflineOperationRemote,
+  reportEmergencyRemote,
+  restoreSupabaseSession,
+  reviewMasterGuideProgressRemote,
+  reviewRegistrationRemote,
+  sendNotificationRemote,
   signInWithSupabase,
   signOutSupabase,
   signUpWithSupabase,
+  submitMasterGuideProgressRemote,
+  submitRegistrationRemote,
+  toggleClubMemberMeetingRemote,
+  updateCamporeeRemote,
+  updateClubCampReferenceRemote,
+  updateEmergencyStatusRemote,
+  updateEventScheduleRemote,
+  writeAuditLogRemote,
+  type RemoteMutationResult,
 } from "../services/campconexApi";
-import { isSupabaseConfigured } from "../services/supabaseClient";
+import { isSupabaseConfigured, supabase } from "../services/supabaseClient";
 import { darkPalette, lightPalette, type ThemePalette } from "../theme/tokens";
 import {
   createAuthContext,
@@ -92,6 +123,7 @@ export interface AppStateValue {
     email: string,
     password: string,
     fullName: string,
+    orgSlugs?: { clubSlug?: string; category?: string; position?: string },
   ) => Promise<{ ok: boolean; error?: string }>;
   completeAuth: (profile: UserProfile) => void;
   logout: () => void;
@@ -555,6 +587,30 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (res.camporeePatch) {
       setCamporee((prev) => ({ ...prev, ...res.camporeePatch }));
     }
+    if (res.activities && res.activities.length > 0) {
+      setActivities((prev) => {
+        const byId = new Map(prev.map((a) => [a.id, a]));
+        for (const liveAct of res.activities!) {
+          const existing = byId.get(liveAct.id);
+          byId.set(liveAct.id, {
+            ...(existing || liveAct),
+            ...liveAct,
+            attendanceStatus: existing?.attendanceStatus || liveAct.attendanceStatus,
+            attendedAt: existing?.attendedAt || liveAct.attendedAt,
+          });
+        }
+        return Array.from(byId.values());
+      });
+    }
+    if (res.mapLocations && res.mapLocations.length > 0) {
+      setMapLocationsList((prev) => {
+        const byId = new Map(prev.map((m) => [m.id, m]));
+        for (const liveLoc of res.mapLocations!) {
+          byId.set(liveLoc.id, liveLoc);
+        }
+        return Array.from(byId.values());
+      });
+    }
     if (res.clubCampSites && res.clubCampSites.length > 0) {
       setClubCampSites((prev) => {
         const byClub = new Map(prev.map((s) => [s.clubId, s]));
@@ -579,6 +635,68 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         return Array.from(byKey.values());
       });
     }
+    if (res.specialties && res.specialties.length > 0) {
+      setSpecialties((prev) => {
+        const byId = new Map(prev.map((s) => [s.id, s]));
+        for (const liveSp of res.specialties!) {
+          const existing = byId.get(liveSp.id);
+          byId.set(liveSp.id, {
+            ...(existing || liveSp),
+            ...liveSp,
+            requirements:
+              liveSp.requirements.length > 0
+                ? liveSp.requirements
+                : existing?.requirements || [],
+            enrolled: existing?.enrolled ?? liveSp.enrolled,
+          });
+        }
+        return Array.from(byId.values());
+      });
+    }
+    if (res.masterGuideRequirements && res.masterGuideRequirements.length > 0) {
+      setMasterGuideRequirements((prev) => {
+        const byId = new Map(prev.map((r) => [r.id, r]));
+        for (const liveReq of res.masterGuideRequirements!) {
+          const existing = byId.get(liveReq.id);
+          byId.set(liveReq.id, {
+            ...(existing || liveReq),
+            ...liveReq,
+            status: res.hasLiveSession ? liveReq.status : existing?.status || liveReq.status,
+          });
+        }
+        return Array.from(byId.values());
+      });
+    }
+    if (res.posts && res.posts.length > 0) {
+      setPosts((prev) => {
+        const byTitle = new Map(prev.map((p) => [p.title, p]));
+        for (const livePost of res.posts!) {
+          if (!byTitle.has(livePost.title)) {
+            byTitle.set(livePost.title, livePost);
+          }
+        }
+        return Array.from(byTitle.values());
+      });
+    }
+    if (res.lostItems && res.lostItems.length > 0) {
+      setLostItems((prev) => {
+        const byTitle = new Map(prev.map((l) => [l.title, l]));
+        for (const liveItem of res.lostItems!) {
+          byTitle.set(liveItem.title, liveItem);
+        }
+        return Array.from(byTitle.values());
+      });
+    }
+    if (res.hasLiveSession) {
+      if (res.clubAnnouncements) setClubAnnouncements(res.clubAnnouncements);
+      if (res.clubEquipment) setClubEquipment(res.clubEquipment);
+      if (res.clubBudget) setClubBudget(res.clubBudget);
+      if (res.registrations) setRegistrations(res.registrations);
+      if (res.emergencyReports) setEmergencyReports(res.emergencyReports);
+      if (res.notifications) setNotifications(res.notifications);
+      if (res.roster && res.roster.length > 0) setRoster(res.roster);
+      if (res.auditLogs) setAuditLogs(res.auditLogs);
+    }
     return true;
   };
 
@@ -588,8 +706,52 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setSupabaseConnected(false);
       return;
     }
-    void refreshFromSupabase();
+    let mounted = true;
+    (async () => {
+      const liveProfile = await restoreSupabaseSession();
+      if (mounted && liveProfile) {
+        setUser(liveProfile);
+        setRoleState(liveProfile.role);
+        setIsAuthenticated(true);
+        setScreen(getDefaultHomeForRole(liveProfile.role));
+      }
+      if (mounted) await refreshFromSupabase();
+    })();
+
+    const sub = supabase?.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN") {
+        void refreshFromSupabase();
+      } else if (event === "SIGNED_OUT") {
+        setSupabaseConnected(false);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      sub?.data?.subscription?.unsubscribe();
+    };
   }, [hydrated, offlineMode]);
+
+  const persistRemote = (
+    action: string,
+    summary: string,
+    fn: () => Promise<RemoteMutationResult>,
+  ) => {
+    if (!isSupabaseConfigured) return;
+    if (offlineMode) {
+      enqueueOfflineOp(action, summary);
+      return;
+    }
+    void fn()
+      .then((res) => {
+        if (!res.ok && !res.skippedDemo) {
+          enqueueOfflineOp(action, `${summary} (pendiente de reintento)`);
+        }
+      })
+      .catch(() => {
+        enqueueOfflineOp(action, summary);
+      });
+  };
 
   const authCtx = useMemo(() => createAuthContext(user, role), [user, role]);
 
@@ -611,6 +773,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       },
       ...prev.slice(0, 39),
     ]);
+    if (!offlineMode && isSupabaseConfigured) {
+      void writeAuditLogRemote(user.fullName, role, action, resource);
+    }
   };
 
   const enqueueOfflineOp = (action: string, payloadSummary: string) => {
@@ -632,16 +797,21 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       notify("Sin conexión · Desactiva el modo offline para sincronizar");
       return;
     }
-    const pendingCount = offlineQueue.filter((op) => op.status === "pending").length;
-    if (pendingCount === 0) {
+    const pendingOps = offlineQueue.filter((op) => op.status === "pending");
+    if (pendingOps.length === 0) {
       notify("Todas las operaciones ya están sincronizadas");
       return;
+    }
+    if (isSupabaseConfigured) {
+      void Promise.all(
+        pendingOps.map((op) => replayOfflineOperationRemote(op, user.fullName, role)),
+      ).then(() => void refreshFromSupabase());
     }
     setOfflineQueue((prev) =>
       prev.map((op) => (op.status === "pending" ? { ...op, status: "synced" } : op)),
     );
-    logAudit("offline.sync", `${pendingCount} operaciones sincronizadas`);
-    notify(`${pendingCount} operaciones sincronizadas con éxito`);
+    logAudit("offline.sync", `${pendingOps.length} operaciones sincronizadas`);
+    notify(`${pendingOps.length} operaciones sincronizadas con Supabase`);
   };
 
   const navigate = (next: Screen) => {
@@ -682,6 +852,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return false;
     }
     setCamporee((prev) => ({ ...prev, ...patch }));
+    persistRemote("camporees.update", patch.name || camporee.name, () =>
+      updateCamporeeRemote(camporee.id, patch),
+    );
     logAudit("camporees.update", `Actualización de ${patch.name || camporee.name}`);
     notify("Configuración del camporee actualizada");
     return true;
@@ -800,6 +973,19 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       unlockBadge("b-asistencia");
     }
 
+    persistRemote(
+      canEventScan ? "attendance.scan" : "attendance.scan_club",
+      `${targetPerson.name} (${targetPerson.code})`,
+      () =>
+        recordAttendanceRemote({
+          camporeeSlug: camporee.id,
+          clubSlug: targetPerson.clubId,
+          activityExternalId: activityId,
+          mode,
+          recordScope: canEventScan ? "camporee_event" : "club_meeting",
+        }),
+    );
+
     logAudit(
       canEventScan ? "attendance.scan" : "attendance.scan_club",
       `${targetPerson.name} (${targetPerson.code}) · ${mode === "entry" ? "Entrada" : "Salida"}`,
@@ -822,6 +1008,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       attendanceStatus: "pending",
     };
     setActivities((prev) => [...prev, created]);
+    persistRemote("events.create", created.title, () => createEventRemote(camporee.id, created));
     setNotifications((prev) => [
       {
         id: `n-newact-${Date.now()}`,
@@ -852,6 +1039,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           ? { ...a, time: newTime, scheduleChanged: true, scheduleChangeNote: note }
           : a,
       ),
+    );
+    persistRemote("events.update", `${target?.title || activityId} → ${newTime}`, () =>
+      updateEventScheduleRemote(camporee.id, activityId, newTime, note),
     );
     if (target) {
       setNotifications((prev) => [
@@ -891,6 +1081,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             }
           : a,
       ),
+    );
+    persistRemote("events.delete", `Cancelada: ${target?.title || activityId}`, () =>
+      cancelEventRemote(camporee.id, activityId, reason),
     );
     if (target) {
       setNotifications((prev) => [
@@ -947,6 +1140,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       })),
     };
     setSpecialties((prev) => [created, ...prev]);
+    persistRemote("specialties.create", created.name, () =>
+      createSpecialtyRemote(camporee.id, created),
+    );
     logAudit("specialties.create", created.name);
     notify(`Especialidad "${created.name}" publicada`);
     return true;
@@ -1015,6 +1211,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             : Math.min(sp.totalSpots, sp.spotsAvailable + 1),
         };
       }),
+    );
+    persistRemote("specialties.enroll", specialtyId, () =>
+      enrollSpecialtyRemote(specialtyId, enrolledNow),
     );
     notify(
       enrolledNow
@@ -1133,6 +1332,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       },
       ...prev,
     ]);
+    persistRemote("master_guide.submit_evidence", reqId, () =>
+      submitMasterGuideProgressRemote(reqId, clean, evidencePhotoLabel),
+    );
     notify("Evidencia enviada para revisión (requiere aprobación de tu director)");
     return true;
   };
@@ -1186,6 +1388,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       },
       ...prev,
     ]);
+    persistRemote("master_guide.approve", `${reqId} → ${decision}`, () =>
+      reviewMasterGuideProgressRemote(reqId, decision, feedback.trim()),
+    );
     logAudit("master_guide.approve", `${reqItem?.title || reqId} → ${decision}`);
     notify(decision === "approved" ? "Requisito aprobado" : "Retroalimentación enviada");
     return true;
@@ -1249,6 +1454,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       comments: [],
     };
     setPosts((prev) => [created, ...prev]);
+    persistRemote("announcements.publish_event", created.title, () =>
+      publishAnnouncementRemote(camporee.id, created),
+    );
     setNotifications((prev) => [
       {
         id: `n-post-${Date.now()}`,
@@ -1305,6 +1513,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return updated.sort((a, b) => b.score - a.score);
     });
     const clubName = rankedClubs.find((c) => c.id === clubId)?.name || "Club";
+    persistRemote("scores.publish", `${clubName} · ${evaluation.competition}`, () =>
+      recordClubEvaluationRemote(camporee.id, clubId, evaluation),
+    );
     setNotifications((prev) => [
       {
         id: `n-rank-${Date.now()}`,
@@ -1397,6 +1608,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       notes: notes?.trim(),
     };
     setRegistrations((prev) => [req, ...prev]);
+    persistRemote("registrations.submit", `${user.clubName} (${memberNames.length})`, () =>
+      submitRegistrationRemote({
+        camporeeSlug: camporee.id,
+        clubSlug: user.clubId,
+        memberNames,
+        submittedByName: user.fullName,
+        notes: notes?.trim(),
+      }),
+    );
     setNotifications((prev) => [
       {
         id: `n-reg-sub-${Date.now()}`,
@@ -1431,6 +1651,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       prev.map((r) =>
         r.id === requestId ? { ...r, status: decision, reviewedBy: user.fullName } : r,
       ),
+    );
+    persistRemote("registrations.approve", `${target.clubName} → ${decision}`, () =>
+      reviewRegistrationRemote(requestId, decision, user.fullName),
     );
 
     if (decision === "approved") {
@@ -1495,6 +1718,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       createdAt: `Hoy · ${nowHHMM()}`,
     };
     setEmergencyReports((prev) => [created, ...prev]);
+    persistRemote("emergencies.report", `${created.type} · ${created.clubName}`, () =>
+      reportEmergencyRemote(camporee.id, user.clubId, created),
+    );
     setNotifications((prev) => [
       {
         id: `n-em-new-${Date.now()}`,
@@ -1536,6 +1762,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           : e,
       ),
     );
+    persistRemote("emergencies.manage", `${reportId} → ${status}`, () =>
+      updateEmergencyStatusRemote(reportId, status, assignedTo || user.fullName),
+    );
     if (target) {
       setNotifications((prev) => [
         {
@@ -1576,6 +1805,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       clubMeetingPresent: true,
     };
     setRoster((prev) => [created, ...prev]);
+    persistRemote("clubs.add_member", created.name, () =>
+      addClubMemberRemote(user.clubId, created),
+    );
     logAudit("clubs.manage_own", `Nuevo miembro: ${created.name} (${user.clubName})`);
     notify(`${created.name} registrado en ${user.clubName}`);
     return true;
@@ -1587,10 +1819,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       notify("Solo puedes registrar asistencia interna de tu propio club");
       return false;
     }
+    const nextPresent = !target.clubMeetingPresent;
     setRoster((prev) =>
       prev.map((p) =>
-        p.id === participantId ? { ...p, clubMeetingPresent: !p.clubMeetingPresent } : p,
+        p.id === participantId ? { ...p, clubMeetingPresent: nextPresent } : p,
       ),
+    );
+    persistRemote("clubs.meeting_attendance", target.name, () =>
+      toggleClubMemberMeetingRemote(target.code, nextPresent),
     );
     notify(`Asistencia interna actualizada · ${target.name}`);
     return true;
@@ -1611,6 +1847,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       pinned,
     };
     setClubAnnouncements((prev) => [created, ...prev]);
+    persistRemote("announcements.publish_club", created.title, () =>
+      publishClubAnnouncementRemote(
+        camporee.id,
+        user.clubId,
+        created.title,
+        created.body,
+        created.authorName,
+        pinned,
+      ),
+    );
     setNotifications((prev) => [
       {
         id: `n-ca-${Date.now()}`,
@@ -1636,6 +1882,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       { ...item, id: `eq-${Date.now()}`, clubId: user.clubId },
       ...prev,
     ]);
+    persistRemote("clubs.add_equipment", item.name, () =>
+      addClubEquipmentRemote(user.clubId, item),
+    );
     notify("Equipo agregado al inventario del club");
     return true;
   };
@@ -1646,6 +1895,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       { ...entry, id: `bg-${Date.now()}`, clubId: user.clubId },
       ...prev,
     ]);
+    persistRemote("clubs.add_budget", entry.concept, () =>
+      addClubBudgetEntryRemote(user.clubId, entry),
+    );
     notify("Movimiento registrado en presupuesto del club");
     return true;
   };
@@ -1655,7 +1907,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       notify("Solo organizadores pueden gestionar marcadores del mapa");
       return false;
     }
-    setMapLocationsList((prev) => [...prev, { ...loc, id: `loc-${Date.now()}` }]);
+    const created: MapLocation = { ...loc, id: `loc-${Date.now()}` };
+    setMapLocationsList((prev) => [...prev, created]);
+    persistRemote("map.manage", created.name, () => addMapLocationRemote(camporee.id, created));
     logAudit("map.manage", `Nuevo marcador: ${loc.name}`);
     notify(`Marcador "${loc.shortLabel}" publicado en CampMaps`);
     return true;
@@ -1677,6 +1931,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const markNotificationRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    if (!offlineMode && isSupabaseConfigured) {
+      void markNotificationReadRemote(id);
+    }
   };
 
   const markAllNotificationsRead = () => {
@@ -1684,6 +1941,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setNotifications((prev) =>
       prev.map((n) => (visibleIds.has(n.id) ? { ...n, read: true } : n)),
     );
+    if (!offlineMode && isSupabaseConfigured) {
+      roleNotifications.forEach((n) => {
+        if (!n.read) void markNotificationReadRemote(n.id);
+      });
+    }
     notify("Todas las notificaciones marcadas como leídas");
   };
 
@@ -1713,6 +1975,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       },
       ...prev,
     ]);
+    persistRemote("notifications.broadcast", title, () =>
+      sendNotificationRemote({ title, body, important, targetRoles, clubSlug: clubId }),
+    );
     logAudit("announcements.publish_event", `Alerta: ${title}`);
     notify("Alerta oficial difundida");
     return true;
@@ -1720,6 +1985,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const addLostItem = (item: Omit<LostItem, "id" | "reportedAt">) => {
     setLostItems((prev) => [{ ...item, id: `li-${Date.now()}`, reportedAt: "Ahora mismo" }, ...prev]);
+    persistRemote("lost_items.create", item.title, () => addLostItemRemote(camporee.id, item));
     notify("Reporte publicado en Objetos Perdidos");
   };
 
@@ -1773,6 +2039,32 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           : site,
       ),
     );
+    persistRemote("clubs.upload_camp_photos", `${targetSite.clubName} (${targetSite.parcelCode})`, async () => {
+      const res = await addClubCampPhotoRemote({
+        campSiteId,
+        clubSlug: targetSite.clubId,
+        imageUri: photo.imageUri,
+        caption: photo.caption,
+        authorName: newPhoto.authorName,
+        authorRole: newPhoto.authorRole,
+        updatedReferenceNote,
+      });
+      if (res.ok && res.uploadedUrl) {
+        setClubCampSites((prev) =>
+          prev.map((site) =>
+            site.id === campSiteId
+              ? {
+                  ...site,
+                  photos: site.photos.map((p) =>
+                    p.id === newPhoto.id ? { ...p, imageUri: res.uploadedUrl } : p,
+                  ),
+                }
+              : site,
+          ),
+        );
+      }
+      return res;
+    });
     logAudit("clubs.upload_camp_photos", `${targetSite.clubName} (${targetSite.parcelCode})`);
     notify("Foto del campamento publicada en el mapa");
     return true;
@@ -1801,6 +2093,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           : site,
       ),
     );
+    persistRemote("clubs.update_camp_reference", targetSite.clubName, () =>
+      updateClubCampReferenceRemote(campSiteId, targetSite.clubId, referenceNote.trim(), parcelCode),
+    );
     notify("Ubicación del club actualizada");
     return true;
   };
@@ -1821,6 +2116,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       }
       return [...prev, { ...entry, id: `cm-${Date.now()}` }];
     });
+    persistRemote("clubs.manage_menu", `${entry.type} · ${entry.dayLabel}`, () =>
+      addClubMealEntryRemote(camporee.id, entry),
+    );
     logAudit("clubs.manage_menu", `${entry.type} · ${entry.dayLabel}`);
     notify(`Menú de ${entry.type.toLowerCase()} guardado para tu club`);
     return true;
@@ -1879,11 +2177,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     email: string,
     password: string,
     fullName: string,
+    orgSlugs?: { clubSlug?: string; category?: string; position?: string },
   ): Promise<{ ok: boolean; error?: string }> => {
     if (offlineMode) {
       return { ok: false, error: "Sin conexión para registro en Supabase" };
     }
-    const res = await signUpWithSupabase(email, password, fullName);
+    const res = await signUpWithSupabase(email, password, fullName, orgSlugs);
     if (res.ok) setSupabaseConnected(true);
     return res;
   };
