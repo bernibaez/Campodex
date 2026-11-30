@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   Award,
   BadgeCheck,
@@ -9,6 +9,7 @@ import {
   Send,
   Upload,
 } from "lucide-react-native";
+import { CAMP_PHOTOS } from "../data";
 import { useAppState } from "../state/AppState";
 import type { MasterGuideRequirement } from "../types";
 import { BottomSheet } from "../components/BottomSheet";
@@ -41,7 +42,7 @@ export function MasterGuideFolderScreen() {
   const handleOpenEvidence = (req: MasterGuideRequirement) => {
     setSelectedReq(req);
     setEvidenceText(req.evidenceText || "");
-    setEvidenceDoc(req.evidencePhotoLabel || "Evidencia_CampConeX_2027.jpg");
+    setEvidenceDoc(req.evidencePhotoLabel || "Evidencia_Campodex_2027.jpg");
   };
 
   const handleSubmit = () => {
@@ -59,7 +60,13 @@ export function MasterGuideFolderScreen() {
       />
 
       {/* Progress Hero */}
-      <View style={styles.hero}>
+      <View style={[styles.hero, { overflow: "hidden", padding: 0 }]}>
+        <Image
+          source={CAMP_PHOTOS.masterGuide}
+          style={{ width: "100%", height: 148 }}
+          resizeMode="cover"
+        />
+        <View style={{ padding: 16 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroEyebrow}>EXPEDIENTE FORMATIVO · {user.clubName.toUpperCase()}</Text>
@@ -81,6 +88,7 @@ export function MasterGuideFolderScreen() {
             labelColor="rgba(247,248,245,0.75)"
             percentColor="#EFC43B"
           />
+        </View>
         </View>
       </View>
 

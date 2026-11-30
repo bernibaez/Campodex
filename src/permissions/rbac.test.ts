@@ -53,7 +53,7 @@ function test(name: string, fn: () => void) {
   console.log(`  PASS: ${name}`);
 }
 
-console.log("Ejecutando pruebas de autorización RBAC de CampConeX...");
+console.log("Ejecutando pruebas de autorización RBAC de Campodex...");
 
 // 1. Organizador — acceso autorizado y límites de alcance
 test("Organizador puede crear eventos y aprobar inscripciones en su camporee asignado", () => {
@@ -80,6 +80,9 @@ test("Director puede gestionar su propio club, menú, fotos e inscripciones", ()
   assertEqual(hasPermission(directorCtx, "clubs.manage_menu", { clubId: "cl-leones" }), true);
   assertEqual(hasPermission(directorCtx, "registrations.submit", { clubId: "cl-leones" }), true);
   assertEqual(hasPermission(directorCtx, "announcements.publish_club", { clubId: "cl-leones" }), true);
+  assertEqual(hasPermission(directorCtx, "specialties.enroll"), true);
+  assertEqual(hasPermission(directorCtx, "specialties.create", { camporeeId: "cc-firmes-2027" }), false);
+  assertEqual(canAccessScreen(directorCtx, "specialties"), true);
   assertEqual(canAccessScreen(directorCtx, "director"), true);
   assertEqual(canAccessScreen(directorCtx, "director-club"), true);
 });

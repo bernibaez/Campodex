@@ -410,7 +410,7 @@ export async function fetchLiveCamporeeBootstrap(): Promise<LiveBootstrapData> {
             category: e.category as Activity["category"],
             place: e.location_label,
             locationId: e.location_slug || "platform",
-            leader: e.leader_name || "Staff CampConeX",
+            leader: e.leader_name || "Staff Campodex",
             capacity: e.capacity || undefined,
             requirements: e.requirements || [],
             materials: e.materials || [],
@@ -1003,6 +1003,13 @@ export async function createSpecialtyRemote(
 export async function enrollSpecialtyRemote(
   specialtySlug: string,
   enroll: boolean,
+  enrollment?: {
+    fullName: string;
+    club: string;
+    zone: string;
+    qrCode: string;
+    qrPayload: string;
+  },
 ): Promise<RemoteMutationResult> {
   const uid = await ensureWriteSession();
   if (!uid || !supabase) return { ok: false, skippedDemo: true };
@@ -1016,7 +1023,16 @@ export async function enrollSpecialtyRemote(
 
   if (enroll) {
     const { error } = await supabase.from("specialty_enrollments").upsert(
-      { specialty_id: sp.data.id, profile_id: uid, validation_status: "pending" },
+      {
+        specialty_id: sp.data.id,
+        profile_id: uid,
+        validation_status: "pending",
+        qr_code: enrollment?.qrCode || null,
+        qr_payload: enrollment?.qrPayload || null,
+        participant_name: enrollment?.fullName || null,
+        club_name: enrollment?.club || null,
+        zone_name: enrollment?.zone || null,
+      },
       { onConflict: "specialty_id,profile_id" },
     );
     return error ? { ok: false, error: error.message } : { ok: true };
@@ -1026,6 +1042,23 @@ export async function enrollSpecialtyRemote(
     .delete()
     .eq("specialty_id", sp.data.id)
     .eq("profile_id", uid);
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function validateSpecialtyAttendanceRemote(
+  qrCode: string,
+): Promise<RemoteMutationResult> {
+  const uid = await ensureWriteSession();
+  if (!uid || !supabase) return { ok: false, skippedDemo: true };
+
+  const { error } = await supabase
+    .from("specialty_enrollments")
+    .update({
+      attendance_validated: true,
+      attendance_validated_at: new Date().toISOString(),
+      attendance_validated_by: uid,
+    })
+    .eq("qr_code", qrCode);
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 
@@ -1265,7 +1298,7 @@ export async function addClubCampPhotoRemote(params: {
   const uploadedUrl =
     (await uploadMediaToSupabaseStorage(params.imageUri, "club-photos", params.clubSlug)) ||
     params.imageUri ||
-    "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=900&q=80";
+    "asset:setup";
 
   const { data, error } = await supabase
     .from("club_camp_photos")

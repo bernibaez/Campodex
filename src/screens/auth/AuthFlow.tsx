@@ -30,11 +30,11 @@ import {
 } from "lucide-react-native";
 import {
   associations,
+  CAMP_PHOTOS,
   camporeeInfo,
   churches,
   clubsCatalog,
   districts,
-  HERO_IMAGE,
   unions,
 } from "../../data";
 import { useAppState } from "../../state/AppState";
@@ -50,13 +50,15 @@ type AuthStage = "splash" | "onboarding" | "login" | "register" | "recovery" | "
 const SLIDES = [
   {
     icon: TentTree,
-    eyebrow: "CAMPOREE CONNECT · 2027",
+    photo: CAMP_PHOTOS.formation,
+    eyebrow: "CAMPODEX · 2027",
     title: "Tu aventura, en un solo lugar.",
     description:
       "Agenda, mapa interactivo del campamento, especialidades y comunidad con un diseño claro y enfocado.",
   },
   {
     icon: Map,
+    photo: CAMP_PHOTOS.setup,
     eyebrow: "EXPLORA SIN PERDERTE",
     title: "Cada sendero te acerca.",
     description:
@@ -64,6 +66,7 @@ const SLIDES = [
   },
   {
     icon: ShieldCheck,
+    photo: CAMP_PHOTOS.masterGuide,
     eyebrow: "IDENTIDAD Y PROGRESO",
     title: "Participa con confianza.",
     description:
@@ -218,7 +221,7 @@ export function AuthFlow() {
       uniqueCode: `${prefix}-2027-${Math.floor(1000 + Math.random() * 8999)}`,
       fullName: cleanName,
       firstName: cleanName.split(/\s+/)[0],
-      email: email.trim() || "participante@campconex.demo",
+      email: email.trim() || "participante@campodex.demo",
       avatarInitials: getInitials(cleanName),
       role: "camper",
       category,
@@ -257,7 +260,7 @@ export function AuthFlow() {
         </Animated.View>
         <FadeInView delay={120}>
           <Text style={[styles.splashTitle, { textAlign: "center" }]}>
-            CampCone<Text style={{ color: "#EFC43B" }}>X</Text>
+            Campode<Text style={{ color: "#EFC43B" }}>x</Text>
           </Text>
           <Text style={[styles.splashSub, { textAlign: "center" }]}>MINISTERIO JUVENIL</Text>
           <Text style={styles.splashMotto}>
@@ -275,12 +278,12 @@ export function AuthFlow() {
       <SafeAreaView style={[styles.flex, { backgroundColor: theme.bg }]} edges={["bottom"]}>
         <StatusBar style="light" />
         <View style={styles.onboardPhotoWrap}>
-          <Image source={HERO_IMAGE} style={styles.onboardPhoto} resizeMode="cover" />
+          <Image source={slide.photo} style={styles.onboardPhoto} resizeMode="cover" />
           <View style={styles.photoOverlay} />
           <SafeAreaView edges={["top"]} style={styles.onboardTopBar}>
             <View style={styles.onboardBadge}>
               <Compass size={14} color="#EFC43B" />
-              <Text style={styles.onboardBadgeText}>Camporee Connect</Text>
+              <Text style={styles.onboardBadgeText}>Campodex</Text>
             </View>
             <Pressable onPress={() => setStage("login")} style={styles.skipBtn}>
               <Text style={styles.skipText}>Omitir</Text>
@@ -539,7 +542,7 @@ export function AuthFlow() {
                     {submitting
                       ? "Verificando en Supabase..."
                       : stage === "login"
-                        ? "Entrar a CampConeX"
+                        ? "Entrar a Campodex"
                         : stage === "register"
                           ? "Continuar a mi club"
                           : "Enviar enlace de recuperación"}

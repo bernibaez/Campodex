@@ -115,7 +115,7 @@ export function SettingsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.ink }}>
                 {supabaseConnected
-                  ? "Supabase conectado · CampConeX"
+                  ? "Supabase conectado · Campodex"
                   : isSupabaseConfigured
                     ? "Supabase en espera / offline"
                     : "Supabase no configurado"}

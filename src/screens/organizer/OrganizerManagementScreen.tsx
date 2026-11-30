@@ -53,7 +53,7 @@ export function OrganizerManagementScreen() {
   const canViewMedical = can("emergencies.view_medical");
 
   const handleExportReport = async () => {
-    const summary = `Reporte CampConeX · ${camporee.name}\nParticipantes: ${camporee.participantsCount}\nClubes: ${camporee.clubsCount}\nValidados en muestra: ${roster.filter((r) => r.checkedIn).length}/${roster.length}\nIncidentes: ${emergencyReports.length}\nRegistros de auditoría: ${auditLogs.length}`;
+    const summary = `Reporte Campodex · ${camporee.name}\nParticipantes: ${camporee.participantsCount}\nClubes: ${camporee.clubsCount}\nValidados en muestra: ${roster.filter((r) => r.checkedIn).length}/${roster.length}\nIncidentes: ${emergencyReports.length}\nRegistros de auditoría: ${auditLogs.length}`;
     try {
       await Share.share({ title: `Reporte ${camporee.name}`, message: summary });
     } catch {
@@ -196,10 +196,18 @@ export function OrganizerManagementScreen() {
             <View style={[styles.divider, { backgroundColor: theme.line }]} />
             <ListRow
               grouped
-              icon={<Sparkles size={17} color={theme.secondary} />}
-              title="Competencias, inspecciones y especialidades"
-              detail={`${rankedClubs.length} clubes evaluados`}
+              icon={<Award size={17} color={theme.secondary} />}
+              title="Publicar y gestionar especialidades"
+              detail={`${specialties.length} activas · Inscripción abierta a acampantes y directores`}
               badge={pendingSpecs > 0 ? `${pendingSpecs} pend.` : undefined}
+              onPress={() => navigate("specialties")}
+            />
+            <View style={[styles.divider, { backgroundColor: theme.line }]} />
+            <ListRow
+              grouped
+              icon={<Sparkles size={17} color={theme.secondary} />}
+              title="Competencias, inspecciones y validaciones"
+              detail={`${rankedClubs.length} clubes evaluados`}
               onPress={() => navigate("organizer-eval")}
             />
             <View style={[styles.divider, { backgroundColor: theme.line }]} />

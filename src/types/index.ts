@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react-native";
 
-/** Exactamente tres roles principales de CampConeX */
+/** Exactamente tres roles principales de Campodex */
 export type UserRole = "organizer" | "club_director" | "camper";
 
 export type Tab =
@@ -283,7 +283,13 @@ export interface SpecialtyEnrollment {
   fullName: string;
   club: string;
   zone: string;
+  role?: UserRole;
   enrolledAt: string;
+  qrCode: string;
+  qrPayload: string;
+  attendanceValidated?: boolean;
+  attendanceValidatedAt?: string;
+  attendanceValidatedBy?: string;
 }
 
 export interface Specialty {

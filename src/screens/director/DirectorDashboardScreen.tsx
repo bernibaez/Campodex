@@ -247,9 +247,11 @@ export function DirectorDashboardScreen() {
               Progreso formativo del club
             </Text>
           </View>
-          <Text style={{ fontSize: 11.5, color: theme.secondary, fontWeight: "600" }}>
-            {activeSpecs} especialidades
-          </Text>
+          <Pressable onPress={() => navigate("specialties")}>
+            <Text style={{ fontSize: 11.5, color: theme.secondary, fontWeight: "700" }}>
+              {activeSpecs} especialidades · Inscribirse →
+            </Text>
+          </Pressable>
         </View>
         <ProgressBar value={clubAttendancePct} label="Asistencia general del club" />
         <ProgressBar value={78} label="Cumplimiento de carpeta Guía Mayor" />

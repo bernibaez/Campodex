@@ -17,7 +17,7 @@ import {
   Share2,
   ShieldCheck,
 } from "lucide-react-native";
-import { HERO_IMAGE } from "../data";
+import { resolveCampImage } from "../data";
 import { useAppState } from "../state/AppState";
 import type { CommunityPost, PostType } from "../types";
 import { BottomSheet } from "../components/BottomSheet";
@@ -56,7 +56,7 @@ export function CommunityScreen() {
     try {
       await Share.share({
         title: post.title,
-        message: `${post.title}\n\n${post.body}\n— Camporee Connect (Firmes en la Fe 2027)`,
+        message: `${post.title}\n\n${post.body}\n— Campodex (Firmes en la Fe 2027)`,
       });
     } catch {
       // Cancelled
@@ -116,7 +116,7 @@ export function CommunityScreen() {
           >
             {(post.useLocalHero || post.image) && (
               <Image
-                source={post.useLocalHero ? HERO_IMAGE : { uri: post.image }}
+                source={resolveCampImage(post.image, post.useLocalHero, "stageTeam")}
                 style={styles.postImg}
                 resizeMode="cover"
               />

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import {
+  Award,
   Camera,
   CheckCircle2,
   ClipboardCheck,
@@ -255,6 +256,14 @@ export function DirectorManagementScreen() {
               title={`Fotos del campamento (${campSite?.parcelCode || "B-14"})`}
               detail="Subir fotos y referencia en CampMaps"
               onPress={() => openOnMap(campSite?.id || "clubs")}
+            />
+            <View style={[styles.divider, { backgroundColor: theme.line }]} />
+            <ListRow
+              grouped
+              icon={<Award size={17} color={theme.secondary} />}
+              title="Especialidades del camporee"
+              detail="Explorar catálogo e inscribirse en talleres"
+              onPress={() => navigate("specialties")}
             />
           </View>
 

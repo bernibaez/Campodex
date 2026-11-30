@@ -12,7 +12,7 @@ import {
   Users,
   Utensils,
 } from "lucide-react-native";
-import { clubsCatalog, HERO_IMAGE } from "../data";
+import { clubsCatalog, resolveCampImage } from "../data";
 import { useAppState } from "../state/AppState";
 import { Button, PageHeader, SectionTitle } from "../components/ui";
 
@@ -130,7 +130,7 @@ export function ClubScreen() {
                   style={[styles.campPhotoBox, { borderColor: theme.line }]}
                 >
                   <Image
-                    source={photo.useLocalHero ? HERO_IMAGE : { uri: photo.imageUri || "" }}
+                    source={resolveCampImage(photo.imageUri, photo.useLocalHero, "setup")}
                     style={styles.campPhoto}
                     resizeMode="cover"
                   />

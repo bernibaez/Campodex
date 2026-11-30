@@ -56,7 +56,7 @@ import {
   Utensils,
   X,
 } from "lucide-react-native";
-import { CAMP_PHOTO_PRESETS, HERO_IMAGE, mapLocations } from "../data";
+import { CAMP_PHOTO_PRESETS, mapLocations, resolveCampImage } from "../data";
 import { useAppState } from "../state/AppState";
 import type { ClubCampPhoto, ClubCampSite, MapCategory, MapLocation } from "../types";
 import { BottomSheet } from "../components/BottomSheet";
@@ -436,7 +436,7 @@ export function MapScreen() {
     try {
       await Share.share({
         title: activeTarget.name,
-        message: `Ubicación en Camporee Connect: ${activeTarget.name} (${activeTarget.subtitle}) — ${activeTarget.description}`,
+        message: `Ubicación en Campodex: ${activeTarget.name} (${activeTarget.subtitle}) — ${activeTarget.description}`,
       });
     } catch {
       notify("Ubicación copiada para compartir");
@@ -1121,11 +1121,7 @@ export function MapScreen() {
                   style={[styles.photoThumbWrap, { borderColor: theme.line }]}
                 >
                   <Image
-                    source={
-                      photo.useLocalHero
-                        ? HERO_IMAGE
-                        : { uri: photo.imageUri || "" }
-                    }
+                    source={resolveCampImage(photo.imageUri, photo.useLocalHero, "setup")}
                     style={styles.photoThumb}
                     resizeMode="cover"
                   />
@@ -1327,7 +1323,7 @@ export function MapScreen() {
                     ]}
                   >
                     <Image
-                      source={preset.useLocalHero ? HERO_IMAGE : { uri: preset.imageUri || "" }}
+                      source={resolveCampImage(preset.imageUri, preset.useLocalHero, "setup")}
                       style={styles.presetThumb}
                       resizeMode="cover"
                     />
@@ -1421,11 +1417,11 @@ export function MapScreen() {
           {viewerPhoto && (
             <View style={styles.viewerCard}>
               <Image
-                source={
-                  viewerPhoto.photo.useLocalHero
-                    ? HERO_IMAGE
-                    : { uri: viewerPhoto.photo.imageUri || "" }
-                }
+                source={resolveCampImage(
+                  viewerPhoto.photo.imageUri,
+                  viewerPhoto.photo.useLocalHero,
+                  "setup",
+                )}
                 style={styles.viewerImg}
                 resizeMode="cover"
               />

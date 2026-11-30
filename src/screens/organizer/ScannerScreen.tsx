@@ -26,13 +26,15 @@ export function ScannerScreen() {
     user,
     role,
     roster,
+    specialties,
     validateAttendanceForParticipant,
+    validateSpecialtyAttendanceByQr,
     goBack,
     notify,
     offlineMode,
   } = useAppState();
   const [scanState, setScanState] = useState<ScanStatus>("idle");
-  const [mode, setMode] = useState<"entry" | "exit">("entry");
+  const [mode, setMode] = useState<"entry" | "exit" | "specialty">("entry");
   const [lastPerson, setLastPerson] = useState<{ name: string; code: string; club?: string } | null>(
     null,
   );
@@ -43,8 +45,49 @@ export function ScannerScreen() {
   // Scope roster for Director strictly to their own club
   const scopedRoster =
     role === "club_director" ? roster.filter((r) => r.clubId === user.clubId) : roster;
+  const enrolledSpecialties = specialties.filter((s) => s.enrolled && s.enrollment);
 
   const runValidation = (code: string) => {
+    const upper = code.trim().toUpperCase();
+    // Auto-detecta QR de especialidad (SP-... o CAMPODEX:SP|...) o modo especialidad activo
+    if (
+      mode === "specialty" ||
+      upper.startsWith("SP-") ||
+      upper.startsWith("CAMPODEX:SP|")
+    ) {
+      const spRes = validateSpecialtyAttendanceByQr(code);
+      if (spRes.status === "success") {
+        setScanState("success");
+        setSessionCount((c) => c + 1);
+        setLastPerson({
+          name: `${spRes.participantName || "Participante"} · ${spRes.specialtyName || "Especialidad"}`,
+          code: spRes.qrCode || code,
+          club: "Asistencia especialidad",
+        });
+      } else if (spRes.status === "duplicate") {
+        setScanState("duplicate");
+        setLastPerson({
+          name: `${spRes.participantName || "Participante"} · ${spRes.specialtyName || "Especialidad"}`,
+          code: spRes.qrCode || code,
+          club: "Ya validada",
+        });
+        notify("Asistencia de especialidad ya registrada");
+      } else if (spRes.status === "queued_offline") {
+        setScanState("offline_error");
+        setLastPerson({
+          name: `${spRes.participantName || "Participante"} · ${spRes.specialtyName || "Especialidad"}`,
+          code: spRes.qrCode || code,
+          club: "Cola offline",
+        });
+        notify("Sin conexión · Asistencia de especialidad en cola");
+      } else {
+        setScanState("invalid");
+        setLastPerson({ name: "QR de especialidad no reconocido", code });
+        notify("QR de especialidad inválido o sin permiso");
+      }
+      return;
+    }
+
     const person = roster.find(
       (r) =>
         r.code.toUpperCase() === code.toUpperCase() ||
@@ -92,6 +135,17 @@ export function ScannerScreen() {
   };
 
   const scanNext = () => {
+    if (mode === "specialty") {
+      const pendingSp = enrolledSpecialties.find((s) => !s.enrollment?.attendanceValidated);
+      if (pendingSp?.enrollment?.qrPayload) {
+        return runValidation(pendingSp.enrollment.qrPayload);
+      }
+      const firstSp = enrolledSpecialties[0];
+      if (firstSp?.enrollment?.qrPayload) {
+        return runValidation(firstSp.enrollment.qrPayload);
+      }
+      return runValidation("SP-ERR-0000");
+    }
     const daniel = scopedRoster.find((r) => r.code === "GM-2027-0842");
     if (daniel && !daniel.checkedIn) return runValidation(daniel.code);
     const pending = scopedRoster.find((r) => !r.checkedIn && r.credentialStatus !== "expired");
@@ -137,19 +191,27 @@ export function ScannerScreen() {
         </View>
       </View>
 
-      {/* Entry / Exit Switcher */}
+      {/* Entry / Exit / Specialty QR Switcher */}
       <View style={styles.modeRow}>
-        {(
-          [
-            ["entry", "Control de entrada"],
-            ["exit", "Control de salida"],
-          ] as const
+        {(role === "organizer"
+          ? ([
+              ["entry", "Entrada"],
+              ["exit", "Salida"],
+              ["specialty", "QR Especialidad"],
+            ] as const)
+          : ([
+              ["entry", "Control de entrada"],
+              ["exit", "Control de salida"],
+            ] as const)
         ).map(([k, lbl]) => {
           const active = mode === k;
           return (
             <Pressable
               key={k}
-              onPress={() => setMode(k)}
+              onPress={() => {
+                setMode(k);
+                setScanState("idle");
+              }}
               style={[
                 styles.modeBtn,
                 active && { backgroundColor: "rgba(239,196,59,0.2)", borderColor: "#EFC43B" },
@@ -245,9 +307,11 @@ export function ScannerScreen() {
         <Button fullWidth variant="accent" onPress={scanNext}>
           <QrCode size={16} color="#102C36" />
           <Text style={{ color: "#102C36", fontWeight: "700" }}>
-            {scanState === "idle"
-              ? "Simular escaneo (Daniel Martínez)"
-              : "Escanear siguiente participante"}
+            {mode === "specialty"
+              ? "Escanear QR de especialidad"
+              : scanState === "idle"
+                ? "Simular escaneo (Daniel Martínez)"
+                : "Escanear siguiente participante"}
           </Text>
         </Button>
 
@@ -295,9 +359,51 @@ export function ScannerScreen() {
           <SearchInput
             value={manualQuery}
             onChangeText={setManualQuery}
-            placeholder="Ej. Daniel Martínez o GM-2027-0842"
+            placeholder="Ej. Daniel Martínez, GM-2027-0842 o SP-FAID-2027"
           />
-          {manualList.map((p) => (
+          {role === "organizer" && manualQuery.trim().toUpperCase().startsWith("SP-") && (
+            <Button
+              fullWidth
+              onPress={() => {
+                runValidation(manualQuery.trim());
+                setManualOpen(false);
+                setManualQuery("");
+              }}
+            >
+              Validar código QR de especialidad ({manualQuery.trim().toUpperCase()})
+            </Button>
+          )}
+          {role === "organizer" &&
+            mode === "specialty" &&
+            enrolledSpecialties.map((sp) => (
+              <View
+                key={`sp-${sp.id}`}
+                style={[
+                  styles.manRow,
+                  { backgroundColor: theme.surface, borderColor: theme.line },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13.5, fontWeight: "700", color: theme.ink }}>
+                    {sp.name}
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: theme.muted }}>
+                    {sp.enrollment?.qrCode} · {sp.enrollment?.fullName} ({sp.enrollment?.club})
+                  </Text>
+                </View>
+                <Button
+                  size="sm"
+                  variant={sp.enrollment?.attendanceValidated ? "soft" : "primary"}
+                  onPress={() => {
+                    if (sp.enrollment?.qrCode) runValidation(sp.enrollment.qrCode);
+                    setManualOpen(false);
+                  }}
+                >
+                  {sp.enrollment?.attendanceValidated ? "Validada" : "Validar QR"}
+                </Button>
+              </View>
+            ))}
+          {mode !== "specialty" && manualList.map((p) => (
             <View
               key={p.id}
               style={[

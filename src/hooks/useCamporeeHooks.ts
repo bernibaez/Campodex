@@ -38,6 +38,23 @@ export function useDynamicQrMatrix(uniqueCode: string) {
   };
 }
 
+export function useStaticQrMatrix(payload: string) {
+  return useMemo(() => {
+    const safePayload = payload.trim() || "CAMPODEX:DEMO";
+    const qr = QRCode.create(safePayload, { errorCorrectionLevel: "M" });
+    const size = qr.modules.size;
+    const rows: boolean[][] = [];
+    for (let r = 0; r < size; r += 1) {
+      const row: boolean[] = [];
+      for (let c = 0; c < size; c += 1) {
+        row.push(Boolean(qr.modules.get(r, c)));
+      }
+      rows.push(row);
+    }
+    return { size, rows };
+  }, [payload]);
+}
+
 export function useCountdown(targetIso: string) {
   const [timeLeft, setTimeLeft] = useState(() => formatCountdown(targetIso));
   useEffect(() => {

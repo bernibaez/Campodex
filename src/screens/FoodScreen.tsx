@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   AlertCircle,
   CheckCircle2,
@@ -13,7 +13,7 @@ import {
   QrCode,
   Utensils,
 } from "lucide-react-native";
-import { agendaDays } from "../data";
+import { agendaDays, CAMP_PHOTOS } from "../data";
 import { useDynamicQrMatrix } from "../hooks/useCamporeeHooks";
 import { useAppState } from "../state/AppState";
 import type { ClubMealEntry } from "../types";
@@ -159,7 +159,13 @@ export function FoodScreen() {
       {activeTab === "club" ? (
         <>
           {/* Club Kitchen Hero Card */}
-          <View style={styles.passHero}>
+          <View style={[styles.passHero, { overflow: "hidden", padding: 0 }]}>
+            <Image
+              source={CAMP_PHOTOS.kitchenTeam}
+              style={{ width: "100%", height: 132 }}
+              resizeMode="cover"
+            />
+            <View style={{ padding: 16 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
@@ -203,6 +209,7 @@ export function FoodScreen() {
                   </Text>
                 </Button>
               )}
+            </View>
             </View>
           </View>
 

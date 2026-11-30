@@ -1,7 +1,7 @@
 import type { Screen, UserProfile, UserRole } from "../types";
 
 /**
- * Permisos granulares de CampConeX (principio de mínimo privilegio y denegación por defecto).
+ * Permisos granulares de Campodex (principio de mínimo privilegio y denegación por defecto).
  */
 export type Permission =
   // Camporees
@@ -143,6 +143,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     "scores.read",
     "scores.request_review",
     "specialties.read",
+    "specialties.enroll",
     "master_guide.review_club",
     "master_guide.approve",
     "announcements.read",

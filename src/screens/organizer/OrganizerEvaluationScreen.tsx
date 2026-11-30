@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { CheckCircle2, Sparkles } from "lucide-react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { BookOpen, CheckCircle2, Plus, QrCode, Sparkles, Users } from "lucide-react-native";
 import { useAppState } from "../../state/AppState";
-import { Button, PageHeader } from "../../components/ui";
+import { Button, PageHeader, SectionTitle } from "../../components/ui";
+import { SpecialtyPublisherForm } from "../../components/SpecialtyPublisherForm";
 
 export function OrganizerEvaluationScreen() {
   const {
@@ -11,11 +12,15 @@ export function OrganizerEvaluationScreen() {
     recordClubEvaluation,
     specialties,
     validateSpecialtyByOrganizer,
+    validateSpecialtyAttendanceByQr,
     navigate,
+    notify,
   } = useAppState();
   const [tab, setTab] = useState<"competitions" | "specialties">("competitions");
   const [clubId, setClubId] = useState("cl-leones");
   const [score, setScore] = useState(96);
+  const [showPublishForm, setShowPublishForm] = useState(false);
+  const [qrInput, setQrInput] = useState("");
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -115,11 +120,105 @@ export function OrganizerEvaluationScreen() {
           </Button>
         </View>
       ) : (
-        <View style={{ gap: 10 }}>
-          {specialties
-            .filter((s) => s.enrolled)
-            .map((sp) => {
+        <View style={{ gap: 14 }}>
+          {/* Publicador de especialidades para Organizador */}
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+                <BookOpen size={16} color={theme.secondary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink }}>
+                    Publicar especialidad
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: theme.muted }}>
+                    Disponible para inscripción de acampantes y directores
+                  </Text>
+                </View>
+              </View>
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={() => setShowPublishForm((v) => !v)}
+              >
+                <Plus size={13} color={theme.ink} />
+                <Text style={{ fontSize: 11.5, fontWeight: "600", color: theme.ink }}>
+                  {showPublishForm ? "Ocultar" : "Nueva"}
+                </Text>
+              </Button>
+            </View>
+
+            {showPublishForm && (
+              <SpecialtyPublisherForm onPublished={() => setShowPublishForm(false)} />
+            )}
+          </View>
+
+          {/* Validador rápido de asistencia QR para evaluadores */}
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+                <QrCode size={16} color={theme.secondary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink }}>
+                    Validar asistencia por QR
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: theme.muted }}>
+                    Escanea o ingresa el código SP-XXXX del acampante o director
+                  </Text>
+                </View>
+              </View>
+              <Button size="sm" variant="secondary" onPress={() => navigate("scanner")}>
+                <QrCode size={13} color={theme.ink} />
+                <Text style={{ fontSize: 11.5, fontWeight: "600", color: theme.ink }}>Escáner</Text>
+              </Button>
+            </View>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <TextInput
+                value={qrInput}
+                onChangeText={setQrInput}
+                autoCapitalize="characters"
+                placeholder="Ej. SP-FAID-2027"
+                placeholderTextColor={theme.muted}
+                style={{
+                  flex: 1,
+                  borderWidth: 1,
+                  borderColor: theme.line,
+                  backgroundColor: theme.bg,
+                  color: theme.ink,
+                  borderRadius: 11,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  fontSize: 13,
+                }}
+              />
+              <Button
+                size="sm"
+                onPress={() => {
+                  const res = validateSpecialtyAttendanceByQr(qrInput);
+                  if (res.status === "success") {
+                    setQrInput("");
+                  } else if (res.status === "duplicate") {
+                    notify(`Asistencia ya validada (${res.qrCode})`);
+                  } else if (res.status === "invalid") {
+                    notify("Código QR de especialidad no encontrado");
+                  }
+                }}
+              >
+                Validar QR
+              </Button>
+            </View>
+          </View>
+
+          {/* Catálogo publicado */}
+          <SectionTitle
+            title="Especialidades publicadas"
+            action={`${specialties.length} activas`}
+            onAction={() => navigate("specialties")}
+          />
+          <View style={{ gap: 10 }}>
+            {specialties.map((sp) => {
               const validated = sp.validationStatus === "validated";
+              const qrValidated = Boolean(sp.enrollment?.attendanceValidated);
+              const enrolledCount = Math.max(0, sp.totalSpots - sp.spotsAvailable);
               return (
                 <View
                   key={sp.id}
@@ -127,28 +226,68 @@ export function OrganizerEvaluationScreen() {
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 10, fontWeight: "800", color: theme.natural }}>
-                      {sp.category.toUpperCase()}
+                      {sp.category.toUpperCase()} · {sp.difficulty.toUpperCase()}
                     </Text>
-                    <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink }}>
+                    <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink, marginTop: 2 }}>
                       {sp.name}
                     </Text>
-                    <Text style={{ fontSize: 12, color: theme.muted }}>Daniel Martínez</Text>
-                  </View>
-                  {validated ? (
-                    <View style={[styles.donePill, { backgroundColor: theme.accentSoft }]}>
-                      <CheckCircle2 size={12} color={theme.amber} />
-                      <Text style={{ fontSize: 11, fontWeight: "700", color: theme.amber }}>
-                        Validada
+                    <Text style={{ fontSize: 12, color: theme.muted, marginTop: 2 }}>
+                      {sp.instructor} · {sp.schedule}
+                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 4 }}>
+                      <Users size={11} color={theme.secondary} />
+                      <Text style={{ fontSize: 11.5, fontWeight: "600", color: theme.secondary }}>
+                        {enrolledCount}/{sp.totalSpots} inscritos ({sp.spotsAvailable} cupos libres)
                       </Text>
                     </View>
-                  ) : (
-                    <Button size="sm" onPress={() => validateSpecialtyByOrganizer(sp.id)}>
-                      Validar
-                    </Button>
+                    {sp.enrolled && sp.enrollment?.qrCode && (
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: "600",
+                          color: qrValidated ? theme.secondary : theme.amber,
+                          marginTop: 4,
+                        }}
+                      >
+                        QR {sp.enrollment.qrCode} ·{" "}
+                        {qrValidated
+                          ? `Asistencia validada (${sp.enrollment.attendanceValidatedAt})`
+                          : "Asistencia QR pendiente"}
+                      </Text>
+                    )}
+                  </View>
+                  {sp.enrolled && (
+                    <View style={{ gap: 6, alignItems: "flex-end" }}>
+                      {!qrValidated && sp.enrollment?.qrCode && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onPress={() => validateSpecialtyAttendanceByQr(sp.enrollment!.qrCode)}
+                        >
+                          <QrCode size={12} color={theme.ink} />
+                          <Text style={{ fontSize: 11, fontWeight: "700", color: theme.ink }}>
+                            Asistencia
+                          </Text>
+                        </Button>
+                      )}
+                      {validated ? (
+                        <View style={[styles.donePill, { backgroundColor: theme.accentSoft }]}>
+                          <CheckCircle2 size={12} color={theme.amber} />
+                          <Text style={{ fontSize: 11, fontWeight: "700", color: theme.amber }}>
+                            Validada
+                          </Text>
+                        </View>
+                      ) : (
+                        <Button size="sm" onPress={() => validateSpecialtyByOrganizer(sp.id)}>
+                          Aprobar
+                        </Button>
+                      )}
+                    </View>
                   )}
                 </View>
               );
             })}
+          </View>
         </View>
       )}
     </ScrollView>

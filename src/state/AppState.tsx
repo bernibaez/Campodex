@@ -64,6 +64,7 @@ import {
   updateClubCampReferenceRemote,
   updateEmergencyStatusRemote,
   updateEventScheduleRemote,
+  validateSpecialtyAttendanceRemote,
   writeAuditLogRemote,
   type RemoteMutationResult,
 } from "../services/campconexApi";
@@ -192,6 +193,12 @@ export interface AppStateValue {
     enrollmentInfo?: { fullName: string; club: string; zone: string },
   ) => void;
   validateSpecialtyByOrganizer: (specialtyId: string, feedback?: string) => boolean;
+  validateSpecialtyAttendanceByQr: (codeOrPayload: string) => {
+    status: "success" | "duplicate" | "invalid" | "denied" | "queued_offline";
+    specialtyName?: string;
+    participantName?: string;
+    qrCode?: string;
+  };
   completedSpecialtiesCount: number;
 
   masterGuideRequirements: MasterGuideRequirement[];
@@ -1140,6 +1147,19 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       })),
     };
     setSpecialties((prev) => [created, ...prev]);
+    setNotifications((prev) => [
+      {
+        id: `n-newsp-${Date.now()}`,
+        category: "Comunicado",
+        title: `Nueva especialidad · ${created.name}`,
+        body: `${created.schedule} · ${created.spotsAvailable} cupos disponibles (${created.instructor}).`,
+        timeAgo: "Ahora mismo",
+        read: false,
+        targetScreen: "specialties",
+        targetRoles: ["camper", "club_director"],
+      },
+      ...prev,
+    ]);
     persistRemote("specialties.create", created.name, () =>
       createSpecialtyRemote(camporee.id, created),
     );
@@ -1149,7 +1169,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const toggleSpecialtyRequirement = (specialtyId: string, reqId: string) => {
-    if (!hasPermission(authCtx, "specialties.enroll") && role === "camper") return;
+    if (!hasPermission(authCtx, "specialties.enroll")) return;
     setSpecialties((prev) =>
       prev.map((sp) => {
         if (sp.id !== specialtyId) return sp;
@@ -1183,43 +1203,190 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     enrollmentInfo?: { fullName: string; club: string; zone: string },
   ) => {
     if (!hasPermission(authCtx, "specialties.enroll")) {
-      notify("Solo acampantes pueden inscribirse a especialidades");
+      notify("Solo acampantes y directores pueden inscribirse a especialidades");
       return;
     }
     let enrolledNow = false;
     let enrolledName = "";
+    let generatedEnrollment: Specialty["enrollment"] | undefined;
     setSpecialties((prev) =>
       prev.map((sp) => {
         if (sp.id !== specialtyId) return sp;
-        enrolledNow = !sp.enrolled;
+        const wasEnrolled = sp.enrolled;
+        // Si se pasa formulario (inscripción o modificación), mantiene/activa inscripción; sin formulario, cancela
+        enrolledNow = enrollmentInfo ? true : !wasEnrolled;
         const nowStr = nowHHMM();
+        const prefix =
+          sp.id
+            .replace(/^sp-/i, "")
+            .replace(/[^a-zA-Z0-9]/g, "")
+            .slice(0, 4)
+            .toUpperCase() || "SPEC";
+        const qrCode =
+          sp.enrollment?.qrCode || `SP-${prefix}-${Math.floor(1000 + Math.random() * 8999)}`;
+        const qrPayload =
+          sp.enrollment?.qrPayload || `CAMPODEX:SP|${sp.id}|${qrCode}|${user.uniqueCode}`;
+
         const enrollment = enrolledNow
           ? {
-              fullName: enrollmentInfo?.fullName || user.fullName,
-              club: enrollmentInfo?.club || user.clubName,
-              zone: enrollmentInfo?.zone || user.districtName || "Zona Central",
-              enrolledAt: nowStr,
+              fullName: enrollmentInfo?.fullName || sp.enrollment?.fullName || user.fullName,
+              club: enrollmentInfo?.club || sp.enrollment?.club || user.clubName,
+              zone: enrollmentInfo?.zone || sp.enrollment?.zone || user.districtName || "Zona Central",
+              role,
+              enrolledAt: sp.enrollment?.enrolledAt || nowStr,
+              qrCode,
+              qrPayload,
+              attendanceValidated: sp.enrollment?.attendanceValidated ?? false,
+              attendanceValidatedAt: sp.enrollment?.attendanceValidatedAt,
+              attendanceValidatedBy: sp.enrollment?.attendanceValidatedBy,
             }
           : undefined;
+        generatedEnrollment = enrollment;
         enrolledName = enrollment?.fullName || "";
+        const spotsDelta = enrolledNow === wasEnrolled ? 0 : enrolledNow ? -1 : 1;
         return {
           ...sp,
           enrolled: enrolledNow,
           enrollment,
-          spotsAvailable: enrolledNow
-            ? Math.max(0, sp.spotsAvailable - 1)
-            : Math.min(sp.totalSpots, sp.spotsAvailable + 1),
+          spotsAvailable: Math.min(sp.totalSpots, Math.max(0, sp.spotsAvailable + spotsDelta)),
         };
       }),
     );
     persistRemote("specialties.enroll", specialtyId, () =>
-      enrollSpecialtyRemote(specialtyId, enrolledNow),
+      enrollSpecialtyRemote(
+        specialtyId,
+        enrolledNow,
+        generatedEnrollment
+          ? {
+              fullName: generatedEnrollment.fullName,
+              club: generatedEnrollment.club,
+              zone: generatedEnrollment.zone,
+              qrCode: generatedEnrollment.qrCode,
+              qrPayload: generatedEnrollment.qrPayload,
+            }
+          : undefined,
+      ),
     );
     notify(
       enrolledNow
-        ? `Inscripción confirmada para ${enrolledName || user.firstName}`
+        ? `Inscripción confirmada · QR ${generatedEnrollment?.qrCode || ""} listo para ${enrolledName || user.firstName}`
         : "Inscripción cancelada",
     );
+  };
+
+  const validateSpecialtyAttendanceByQr = (
+    codeOrPayload: string,
+  ): {
+    status: "success" | "duplicate" | "invalid" | "denied" | "queued_offline";
+    specialtyName?: string;
+    participantName?: string;
+    qrCode?: string;
+  } => {
+    const canValidate =
+      hasPermission(authCtx, "specialties.validate", { camporeeId: camporee.id }) ||
+      hasPermission(authCtx, "attendance.scan", { camporeeId: camporee.id });
+    if (!canValidate) {
+      notify("Solo evaluadores u organizadores pueden validar asistencia de especialidades");
+      return { status: "denied" };
+    }
+
+    const raw = codeOrPayload.trim().toUpperCase();
+    if (!raw) return { status: "invalid" };
+
+    // Soporta QR payload completo "CAMPODEX:SP|<id>|<qrCode>|<userCode>" o código corto "SP-XXXX-XXXX"
+    const parts = raw.startsWith("CAMPODEX:SP|") ? raw.split("|") : null;
+    const extractedId = parts?.[1]?.toLowerCase();
+    const extractedCode = parts?.[2] || raw;
+
+    const target = specialties.find((sp) => {
+      if (!sp.enrolled) return false;
+      const qr = sp.enrollment?.qrCode?.toUpperCase();
+      const payload = sp.enrollment?.qrPayload?.toUpperCase();
+      return (
+        (qr && (qr === extractedCode || qr === raw)) ||
+        (payload && payload === raw) ||
+        (extractedId && sp.id.toLowerCase() === extractedId) ||
+        sp.id.toLowerCase() === raw.toLowerCase()
+      );
+    });
+
+    if (!target) {
+      return { status: "invalid" };
+    }
+
+    const participantName = target.enrollment?.fullName || "Participante inscrito";
+    const qrCode =
+      target.enrollment?.qrCode ||
+      `SP-${target.id.slice(0, 4).toUpperCase()}-2027`;
+
+    if (target.enrollment?.attendanceValidated) {
+      return {
+        status: "duplicate",
+        specialtyName: target.name,
+        participantName,
+        qrCode,
+      };
+    }
+
+    if (offlineMode) {
+      enqueueOfflineOp("specialties.attendance_qr", `${target.name} · ${qrCode} (${participantName})`);
+      return {
+        status: "queued_offline",
+        specialtyName: target.name,
+        participantName,
+        qrCode,
+      };
+    }
+
+    const nowLabel = `Hoy · ${nowHHMM()}`;
+    setSpecialties((prev) =>
+      prev.map((sp) => {
+        if (sp.id !== target.id) return sp;
+        return {
+          ...sp,
+          validationStatus: sp.validationStatus === "not_submitted" ? "pending" : sp.validationStatus,
+          enrollment: {
+            fullName: participantName,
+            club: sp.enrollment?.club || "Leones de Judá",
+            zone: sp.enrollment?.zone || "Zona 2 (Central)",
+            role: sp.enrollment?.role || "camper",
+            enrolledAt: sp.enrollment?.enrolledAt || nowHHMM(),
+            qrCode,
+            qrPayload: sp.enrollment?.qrPayload || `CAMPODEX:SP|${sp.id}|${qrCode}|${user.uniqueCode}`,
+            attendanceValidated: true,
+            attendanceValidatedAt: nowLabel,
+            attendanceValidatedBy: user.fullName,
+          },
+        };
+      }),
+    );
+
+    setNotifications((prev) => [
+      {
+        id: `n-spatt-${Date.now()}`,
+        category: "Recordatorio",
+        title: `Asistencia validada · ${target.name}`,
+        body: `El evaluador ${user.fullName} escaneó tu QR (${qrCode}) a las ${nowHHMM()}.`,
+        timeAgo: "Ahora mismo",
+        read: false,
+        targetScreen: "specialties",
+        targetRoles: ["camper", "club_director"],
+      },
+      ...prev,
+    ]);
+
+    persistRemote("specialties.attendance_qr", `${target.name} · ${qrCode}`, () =>
+      validateSpecialtyAttendanceRemote(qrCode),
+    );
+    logAudit("specialties.attendance_qr", `${target.name} · ${participantName} (${qrCode})`);
+    notify(`Asistencia validada en ${target.name} (${participantName})`);
+
+    return {
+      status: "success",
+      specialtyName: target.name,
+      participantName,
+      qrCode,
+    };
   };
 
   const validateSpecialtyByOrganizer = (specialtyId: string, feedback?: string): boolean => {
@@ -2324,6 +2491,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       toggleSpecialtyRequirement,
       toggleSpecialtyEnrollment,
       validateSpecialtyByOrganizer,
+      validateSpecialtyAttendanceByQr,
       completedSpecialtiesCount,
       masterGuideRequirements,
       submitMasterGuideEvidence,
