@@ -1,24 +1,43 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   BadgeCheck,
   Building2,
   CalendarDays,
+  Camera,
+  ChevronRight,
   MapPin,
   ShieldCheck,
   Trophy,
   Users,
+  Utensils,
 } from "lucide-react-native";
-import { clubsCatalog } from "../data";
+import { clubsCatalog, HERO_IMAGE } from "../data";
 import { useAppState } from "../state/AppState";
 import { Button, PageHeader, SectionTitle } from "../components/ui";
 
 export function ClubScreen() {
-  const { theme, user, rankedClubs, roster, activities, navigate, openOnMap } = useAppState();
+  const {
+    theme,
+    user,
+    rankedClubs,
+    roster,
+    activities,
+    clubCampSites,
+    clubMenus,
+    navigate,
+    openOnMap,
+  } = useAppState();
   const club = clubsCatalog.find((c) => c.id === user.clubId) || clubsCatalog[0];
   const rankIdx = rankedClubs.findIndex((c) => c.name === club.name);
   const rankedClub = rankIdx >= 0 ? rankedClubs[rankIdx] : rankedClubs[0];
   const members = roster.filter((p) => p.club === club.name);
+
+  const myCampSite =
+    clubCampSites.find((s) => s.clubId === user.clubId) || clubCampSites[0];
+  const todayMeals = clubMenus.filter(
+    (m) => (m.clubId === user.clubId || m.clubId === "cl-leones") && m.dayId === "day-2",
+  );
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -61,15 +80,22 @@ export function ClubScreen() {
         </View>
       </View>
 
+      {/* Director & Camp Parcel Location + Photos */}
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View>
             <Text style={{ fontSize: 11, color: theme.muted }}>Dirección del club</Text>
             <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink }}>{club.director}</Text>
           </View>
-          <Button size="sm" variant="secondary" onPress={() => openOnMap("clubs")}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onPress={() => openOnMap(myCampSite?.id || "clubs")}
+          >
             <MapPin size={13} color={theme.secondary} />
-            <Text style={{ color: theme.ink, fontWeight: "600", fontSize: 12 }}>Sector B-14</Text>
+            <Text style={{ color: theme.ink, fontWeight: "600", fontSize: 12 }}>
+              {myCampSite ? `Parcela ${myCampSite.parcelCode}` : "Sector B-14"}
+            </Text>
           </Button>
         </View>
         <View style={[styles.churchRow, { borderTopColor: theme.line }]}>
@@ -78,7 +104,81 @@ export function ClubScreen() {
             {user.churchName} · {user.unionName}
           </Text>
         </View>
+
+        {myCampSite && myCampSite.photos.length > 0 && (
+          <View style={{ marginTop: 12, gap: 8 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                <Camera size={13} color={theme.secondary} />
+                <Text style={{ fontSize: 12, fontWeight: "700", color: theme.ink }}>
+                  Fotos del campamento ({myCampSite.photos.length})
+                </Text>
+              </View>
+              <Pressable onPress={() => openOnMap(myCampSite.id)}>
+                <Text style={{ fontSize: 11.5, fontWeight: "600", color: theme.secondary }}>
+                  Abrir en mapa
+                </Text>
+              </Pressable>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {myCampSite.photos.map((photo) => (
+                <Pressable
+                  key={photo.id}
+                  onPress={() => openOnMap(myCampSite.id)}
+                  style={[styles.campPhotoBox, { borderColor: theme.line }]}
+                >
+                  <Image
+                    source={photo.useLocalHero ? HERO_IMAGE : { uri: photo.imageUri || "" }}
+                    style={styles.campPhoto}
+                    resizeMode="cover"
+                  />
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
       </View>
+
+      {/* Club Food Menu Today Shortcut */}
+      <SectionTitle
+        title="Menú de comida del club"
+        action="Ver menú completo"
+        onAction={() => navigate("food")}
+      />
+      <Pressable
+        onPress={() => navigate("food")}
+        style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 10 }]}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={[styles.badgeIcon, { backgroundColor: theme.secondarySoft }]}>
+              <Utensils size={15} color={theme.secondary} />
+            </View>
+            <View>
+              <Text style={{ fontSize: 14, fontWeight: "700", color: theme.ink }}>
+                Hoy · Sábado 17
+              </Text>
+              <Text style={{ fontSize: 11.5, color: theme.muted }}>
+                {myCampSite?.kitchenArea || "Cocina del club"}
+              </Text>
+            </View>
+          </View>
+          <ChevronRight size={16} color={theme.muted} />
+        </View>
+        <View style={{ gap: 6 }}>
+          {todayMeals.slice(0, 3).map((meal) => (
+            <View key={meal.id} style={styles.mealPreviewRow}>
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: theme.secondary, width: 72 }}>
+                {meal.type}
+              </Text>
+              <Text style={{ fontSize: 12, color: theme.ink, flex: 1 }} numberOfLines={1}>
+                {meal.dishes[0]}
+              </Text>
+              <Text style={{ fontSize: 11, color: theme.muted }}>{meal.time.split(" – ")[0]}</Text>
+            </View>
+          ))}
+        </View>
+      </Pressable>
 
       <SectionTitle
         title="Puntuaciones recientes"
@@ -195,6 +295,19 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     marginTop: 12,
     paddingTop: 10,
+  },
+  campPhotoBox: {
+    width: 112,
+    height: 74,
+    borderRadius: 10,
+    overflow: "hidden",
+    borderWidth: 1,
+  },
+  campPhoto: { width: "100%", height: "100%" },
+  mealPreviewRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   row: {
     flexDirection: "row",

@@ -185,6 +185,46 @@ export interface MapLocation {
   emergency?: boolean;
 }
 
+export interface ClubCampPhoto {
+  id: string;
+  imageUri?: string;
+  useLocalHero?: boolean;
+  caption: string;
+  authorName: string;
+  authorRole: string;
+  uploadedAt: string;
+}
+
+export interface ClubCampSite {
+  id: string;
+  clubId: string;
+  clubName: string;
+  sector: string;
+  parcelCode: string;
+  x: number;
+  y: number;
+  distanceMeters: number;
+  walkMinutes: number;
+  director: string;
+  referenceNote: string;
+  kitchenArea: string;
+  photos: ClubCampPhoto[];
+}
+
+export interface ClubMealEntry {
+  id: string;
+  clubId: string;
+  dayId: string;
+  dayLabel: string;
+  type: "Desayuno" | "Almuerzo" | "Cena";
+  time: string;
+  dishes: string[];
+  drink: string;
+  kitchenLead: string;
+  notes?: string;
+  allergens: string[];
+}
+
 export type SpecialtyCategory =
   | "Naturaleza"
   | "Artes y habilidades manuales"

@@ -7,6 +7,8 @@ import {
   initialBadges,
   initialCertificates,
   initialChallenges,
+  initialClubCampSites,
+  initialClubMenus,
   initialLostItems,
   initialMeals,
   initialNotifications,
@@ -23,7 +25,10 @@ import type {
   Activity,
   AppNotification,
   CertificateItem,
+  ClubCampPhoto,
+  ClubCampSite,
   ClubEvaluation,
+  ClubMealEntry,
   CommunityPost,
   CredentialStatus,
   DailyChallenge,
@@ -125,6 +130,18 @@ export interface AppStateValue {
   meals: MealItem[];
   redeemMeal: (mealId: string) => void;
 
+  clubCampSites: ClubCampSite[];
+  isClubLeader: boolean;
+  addClubCampPhoto: (
+    campSiteId: string,
+    photo: Omit<ClubCampPhoto, "id" | "authorName" | "authorRole" | "uploadedAt">,
+    updatedReferenceNote?: string,
+  ) => void;
+  updateClubCampReference: (campSiteId: string, referenceNote: string, parcelCode?: string) => void;
+
+  clubMenus: ClubMealEntry[];
+  addClubMealEntry: (entry: Omit<ClubMealEntry, "id">) => void;
+
   devotionalCompleted: boolean;
   toggleDevotionalCompleted: () => void;
   prayers: PrayerRequest[];
@@ -165,6 +182,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<AppNotification[]>(initialNotifications);
   const [lostItems, setLostItems] = useState<LostItem[]>(initialLostItems);
   const [meals, setMeals] = useState<MealItem[]>(initialMeals);
+  const [clubCampSites, setClubCampSites] = useState<ClubCampSite[]>(initialClubCampSites);
+  const [clubMenus, setClubMenus] = useState<ClubMealEntry[]>(initialClubMenus);
   const [devotionalCompleted, setDevotionalCompleted] = useState(false);
   const [prayers, setPrayers] = useState<PrayerRequest[]>(initialPrayers);
   const [certificates, setCertificates] = useState<CertificateItem[]>(initialCertificates);
@@ -195,6 +214,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         sNotifs,
         sLost,
         sMeals,
+        sClubSites,
+        sClubMenus,
         sDev,
         sPrayers,
         sCerts,
@@ -216,6 +237,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         storageService.get("notifications", initialNotifications),
         storageService.get("lostItems", initialLostItems),
         storageService.get("meals", initialMeals),
+        storageService.get("clubCampSites", initialClubCampSites),
+        storageService.get("clubMenus", initialClubMenus),
         storageService.get("devotionalCompleted", false),
         storageService.get("prayers", initialPrayers),
         storageService.get("certificates", initialCertificates),
@@ -238,6 +261,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setNotifications(sNotifs);
       setLostItems(sLost);
       setMeals(sMeals);
+      setClubCampSites(sClubSites);
+      setClubMenus(sClubMenus);
       setDevotionalCompleted(sDev);
       setPrayers(sPrayers);
       setCertificates(sCerts);
@@ -268,6 +293,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     storageService.set("notifications", notifications);
     storageService.set("lostItems", lostItems);
     storageService.set("meals", meals);
+    storageService.set("clubCampSites", clubCampSites);
+    storageService.set("clubMenus", clubMenus);
     storageService.set("devotionalCompleted", devotionalCompleted);
     storageService.set("prayers", prayers);
     storageService.set("certificates", certificates);
@@ -290,6 +317,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     notifications,
     lostItems,
     meals,
+    clubCampSites,
+    clubMenus,
     devotionalCompleted,
     prayers,
     certificates,
@@ -734,6 +763,76 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     notify(`Entrega simulada registrada: ${target.type}`);
   };
 
+  const isClubLeader =
+    role === "organizer" ||
+    ["Director", "Director Asociado", "Consejero", "Instructor", "Secretario"].includes(
+      user.position,
+    );
+
+  const addClubCampPhoto = (
+    campSiteId: string,
+    photo: Omit<ClubCampPhoto, "id" | "authorName" | "authorRole" | "uploadedAt">,
+    updatedReferenceNote?: string,
+  ) => {
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const newPhoto: ClubCampPhoto = {
+      ...photo,
+      id: `cph-${Date.now()}`,
+      authorName: user.fullName,
+      authorRole: role === "organizer" ? "Organizador" : user.position,
+      uploadedAt: `Hoy · ${hhmm}`,
+    };
+    setClubCampSites((prev) =>
+      prev.map((site) =>
+        site.id === campSiteId
+          ? {
+              ...site,
+              referenceNote: updatedReferenceNote?.trim()
+                ? updatedReferenceNote.trim()
+                : site.referenceNote,
+              photos: [newPhoto, ...site.photos],
+            }
+          : site,
+      ),
+    );
+    notify("Foto del campamento publicada en el mapa");
+  };
+
+  const updateClubCampReference = (
+    campSiteId: string,
+    referenceNote: string,
+    parcelCode?: string,
+  ) => {
+    setClubCampSites((prev) =>
+      prev.map((site) =>
+        site.id === campSiteId
+          ? {
+              ...site,
+              referenceNote: referenceNote.trim() || site.referenceNote,
+              parcelCode: parcelCode?.trim() || site.parcelCode,
+            }
+          : site,
+      ),
+    );
+    notify("Ubicación del club actualizada");
+  };
+
+  const addClubMealEntry = (entry: Omit<ClubMealEntry, "id">) => {
+    setClubMenus((prev) => {
+      const existingIdx = prev.findIndex(
+        (m) => m.clubId === entry.clubId && m.dayId === entry.dayId && m.type === entry.type,
+      );
+      if (existingIdx >= 0) {
+        const next = [...prev];
+        next[existingIdx] = { ...entry, id: prev[existingIdx].id };
+        return next;
+      }
+      return [...prev, { ...entry, id: `cm-${Date.now()}` }];
+    });
+    notify(`Menú de ${entry.type.toLowerCase()} guardado para tu club`);
+  };
+
   const addPrayer = (text: string) => {
     const clean = text.trim();
     if (!clean) return;
@@ -788,6 +887,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setNotifications(initialNotifications);
     setLostItems(initialLostItems);
     setMeals(initialMeals);
+    setClubCampSites(initialClubCampSites);
+    setClubMenus(initialClubMenus);
     setDevotionalCompleted(false);
     setPrayers(initialPrayers);
     setCertificates(initialCertificates);
@@ -886,6 +987,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       addLostItem,
       meals,
       redeemMeal,
+      clubCampSites,
+      isClubLeader,
+      addClubCampPhoto,
+      updateClubCampReference,
+      clubMenus,
+      addClubMealEntry,
       devotionalCompleted,
       toggleDevotionalCompleted: () => {
         setDevotionalCompleted((prev) => {
@@ -931,6 +1038,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       unreadNotificationsCount,
       lostItems,
       meals,
+      clubCampSites,
+      isClubLeader,
+      clubMenus,
       devotionalCompleted,
       prayers,
       certificates,
