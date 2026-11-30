@@ -18,6 +18,7 @@ import {
   mapLocations,
 } from "../data";
 import { storageService } from "../services/storageService";
+import { authService } from "../services/authService";
 import { darkPalette, lightPalette, type ThemePalette } from "../theme/tokens";
 import type {
   Activity,
@@ -48,6 +49,8 @@ export interface AppStateValue {
   loginDemo: () => void;
   completeAuth: (profile: UserProfile) => void;
   logout: () => void;
+  /** Borra la cuenta real de la base de datos. Lanza un error si falla. */
+  deleteAccount: () => Promise<void>;
 
   screen: Screen;
   tab: Tab;
@@ -55,6 +58,8 @@ export interface AppStateValue {
   navigate: (next: Screen) => void;
   goBack: () => void;
   openOnMap: (locationId: string) => void;
+  selectedCamporeeId: string | null;
+  openCamporee: (camporeeId: string) => void;
   setSelectedMapLocationId: (locationId: string) => void;
 
   role: UserRole;
@@ -148,6 +153,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [tab, setTab] = useState<Tab>("home");
   const [history, setHistory] = useState<Screen[]>([]);
   const [selectedMapLocationId, setSelectedMapLocationId] = useState<string>(mapLocations[0].id);
+  const [selectedCamporeeId, setSelectedCamporeeId] = useState<string | null>(null);
 
   const [role, setRoleState] = useState<UserRole>("participant");
   const [dark, setDark] = useState(false);
@@ -243,6 +249,21 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setCertificates(sCerts);
       setRoster(sRoster);
       setHydrated(true);
+
+      // Cuentas reales: comprobar que la sesión de Supabase sigue viva y
+      // refrescar el perfil desde la base de datos.
+      if (sAuth && !sUser.isDemoAccount) {
+        try {
+          if (!(await authService.hasSession())) {
+            if (active) setIsAuthenticated(false);
+            return;
+          }
+          const fresh = await authService.fetchProfile();
+          if (active) setUser(fresh);
+        } catch {
+          // Sin conexión: se mantiene el perfil guardado en el dispositivo.
+        }
+      }
     })();
     return () => {
       active = false;
@@ -314,6 +335,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setHistory((prev) => prev.slice(0, -1));
     setScreen(previous);
     if (MAIN_TABS.includes(previous as Tab)) setTab(previous as Tab);
+  };
+
+  const openCamporee = (camporeeId: string) => {
+    setSelectedCamporeeId(camporeeId);
+    navigate("camporee");
   };
 
   const openOnMap = (locationId: string) => {
@@ -767,6 +793,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    if (!user.isDemoAccount) authService.signOut();
     setIsAuthenticated(false);
     setScreen("home");
     setTab("home");
@@ -774,9 +801,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     notify("Sesión cerrada correctamente");
   };
 
-  const resetDemoData = () => {
+  const resetLocalData = () => {
     storageService.clearAll();
-    setUser(demoUserProfile);
     setActivities(initialActivities);
     setFavorites([204, 205, 207]);
     setReminders([205, 207]);
@@ -793,7 +819,25 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setCertificates(initialCertificates);
     setRoster(initialRoster);
     setOfflineMode(false);
-    notify("Datos demostrativos restaurados");
+  };
+
+  const resetDemoData = () => {
+    resetLocalData();
+    if (user.isDemoAccount) setUser(demoUserProfile);
+    notify("Datos de la app restaurados");
+  };
+
+  const deleteAccount = async () => {
+    if (user.isDemoAccount) throw new Error("La cuenta demostrativa no se puede eliminar.");
+    await authService.deleteAccount();
+    resetLocalData();
+    setUser(demoUserProfile);
+    setRoleState("participant");
+    setIsAuthenticated(false);
+    setScreen("home");
+    setTab("home");
+    setHistory([]);
+    notify("Tu cuenta fue eliminada");
   };
 
   const theme = dark ? darkPalette : lightPalette;
@@ -807,12 +851,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       loginDemo,
       completeAuth,
       logout,
+      deleteAccount,
       screen,
       tab,
       selectedMapLocationId,
       navigate,
       goBack,
       openOnMap,
+      selectedCamporeeId,
+      openCamporee,
       setSelectedMapLocationId,
       role,
       setRole,
@@ -909,6 +956,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       screen,
       tab,
       selectedMapLocationId,
+      selectedCamporeeId,
       role,
       dark,
       offlineMode,

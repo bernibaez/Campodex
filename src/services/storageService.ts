@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const PREFIX = "camporee_connect_rn_v1_";
+const PREFIX = "campodex_v1_";
 
 export const storageService = {
   async get<T>(key: string, fallback: T): Promise<T> {

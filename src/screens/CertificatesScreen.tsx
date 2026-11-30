@@ -99,7 +99,7 @@ export function CertificatesScreen() {
           <View style={{ gap: 14 }}>
             <View style={styles.certSheet}>
               <Text style={{ fontSize: 10, fontWeight: "700", color: "#173D32", letterSpacing: 1.4 }}>
-                CAMPOREE CONNECT · {preview.camporee}
+                CAMPODEX · {preview.camporee}
               </Text>
               <Text style={{ fontSize: 19, fontWeight: "700", color: "#102C36", marginTop: 6 }}>
                 Certificado de {preview.type}

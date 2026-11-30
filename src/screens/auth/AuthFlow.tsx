@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -16,32 +17,45 @@ import {
   ArrowLeft,
   ArrowRight,
   Building2,
-  Check,
   CheckCircle2,
   Compass,
   KeyRound,
   Mail,
   Map,
+  Plus,
   ShieldCheck,
   Sparkles,
+  Square,
+  SquareCheck,
   TentTree,
   UserCheck,
   Users,
 } from "lucide-react-native";
-import {
-  associations,
-  camporeeInfo,
-  churches,
-  clubsCatalog,
-  districts,
-  HERO_IMAGE,
-  unions,
-} from "../../data";
+import { HERO_IMAGE } from "../../data";
 import { useAppState } from "../../state/AppState";
-import type { ClubPosition, MemberCategory, UserProfile } from "../../types";
-import { getInitials } from "../../utils/helpers";
+import type {
+  ClubPosition,
+  ClubType,
+  DbAssociation,
+  DbChurch,
+  DbClub,
+  DbZone,
+  MemberCategory,
+} from "../../types";
 import { FadeInView } from "../../components/Motion";
 import { Button } from "../../components/ui";
+import { BottomSheet } from "../../components/BottomSheet";
+import { SelectField } from "../../components/SelectField";
+import { LegalDocumentView } from "../../components/LegalDocumentView";
+import { catalogService } from "../../services/catalogService";
+import { isSupabaseConfigured } from "../../services/supabase";
+import {
+  ageFrom,
+  authService,
+  friendlyAuthError,
+  parseBirthDate,
+  suggestedCategory,
+} from "../../services/authService";
 import Animated, { Easing, FadeIn } from "react-native-reanimated";
 
 type AuthStage = "splash" | "onboarding" | "login" | "register" | "recovery" | "setup";
@@ -49,7 +63,7 @@ type AuthStage = "splash" | "onboarding" | "login" | "register" | "recovery" | "
 const SLIDES = [
   {
     icon: TentTree,
-    eyebrow: "CAMPOREE CONNECT · 2027",
+    eyebrow: "CAMPODEX",
     title: "Tu aventura, en un solo lugar.",
     description:
       "Agenda, mapa interactivo del campamento, especialidades y comunidad con un diseño claro y enfocado.",
@@ -71,7 +85,7 @@ const SLIDES = [
 ];
 
 const CATEGORIES: { value: MemberCategory; desc: string }[] = [
-  { value: "Aventurero", desc: "6 a 9 años · Descubrimiento y familia" },
+  { value: "Aventurero", desc: "4 a 9 años · Descubrimiento y familia" },
   { value: "Conquistador", desc: "10 a 15 años · Aventura y servicio" },
   { value: "Guía Mayor", desc: "16+ años · Liderazgo y formación" },
 ];
@@ -86,6 +100,17 @@ const POSITIONS: ClubPosition[] = [
   "Director",
 ];
 
+const CLUB_TYPES: ClubType[] = ["Conquistadores", "Aventureros", "Guías Mayores"];
+const SETUP_STEPS = 4;
+
+/** Inserta las barras mientras se escribe: 05082012 → 05/08/2012 */
+function maskDate(text: string) {
+  const digits = text.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
 export function AuthFlow() {
   const { theme, dark, loginDemo, completeAuth } = useAppState();
   const [stage, setStage] = useState<AuthStage>("splash");
@@ -94,17 +119,46 @@ export function AuthFlow() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [birthText, setBirthText] = useState("");
   const [recoverySent, setRecoverySent] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [formError, setFormError] = useState("");
+  const [infoMsg, setInfoMsg] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const [setupStep, setSetupStep] = useState(0);
-  const [unionId, setUnionId] = useState(unions[0].id);
-  const [associationId, setAssociationId] = useState(associations[0].id);
-  const [districtId, setDistrictId] = useState(districts[0].id);
-  const [churchId, setChurchId] = useState(churches[0].id);
-  const [clubId, setClubId] = useState(clubsCatalog[0].id);
-  const [category, setCategory] = useState<MemberCategory>("Guía Mayor");
-  const [position, setPosition] = useState<ClubPosition>("Consejero");
+  const [category, setCategory] = useState<MemberCategory>("Conquistador");
+  const [position, setPosition] = useState<ClubPosition>("Miembro");
+
+  // Catálogo desde la base de datos
+  const [associations, setAssociations] = useState<DbAssociation[]>([]);
+  const [zones, setZones] = useState<DbZone[]>([]);
+  const [clubs, setClubs] = useState<DbClub[]>([]);
+  const [churches, setChurches] = useState<DbChurch[]>([]);
+  const [loadingKey, setLoadingKey] = useState<"" | "assoc" | "zones" | "clubs" | "churches">("");
+  const [associationId, setAssociationId] = useState<string | null>(null);
+  const [zoneId, setZoneId] = useState<string | null>(null);
+  const [clubId, setClubId] = useState<string | null>(null);
+
+  // Alta de un club que aún no está en la lista
+  const [addingClub, setAddingClub] = useState(false);
+  const [newClubName, setNewClubName] = useState("");
+  const [newClubType, setNewClubType] = useState<ClubType>("Conquistadores");
+  const [newClubChurchId, setNewClubChurchId] = useState<string | null>(null);
+
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [guardianConsent, setGuardianConsent] = useState(false);
+  const [legalOpen, setLegalOpen] = useState<null | "terminos" | "privacidad">(null);
+
+  const birthIso = parseBirthDate(birthText);
+  const age = birthIso ? ageFrom(birthIso) : null;
+  const isMinor = age !== null && age < 18;
+
+  const association = associations.find((a) => a.id === associationId) ?? null;
+  const zone = zones.find((z) => z.id === zoneId) ?? null;
+  const club = clubs.find((c) => c.id === clubId) ?? null;
+  const needsZone = Boolean(association?.has_catalog);
 
   useEffect(() => {
     if (stage !== "splash") return;
@@ -112,99 +166,254 @@ export function AuthFlow() {
     return () => clearTimeout(t);
   }, [stage]);
 
-  const filteredAssocs = useMemo(() => associations.filter((a) => a.unionId === unionId), [unionId]);
-  const filteredDistricts = useMemo(
-    () => districts.filter((d) => d.associationId === associationId),
-    [associationId],
-  );
-  const filteredChurches = useMemo(
-    () => churches.filter((c) => c.districtId === districtId),
-    [districtId],
-  );
-  const filteredClubs = useMemo(
-    () => clubsCatalog.filter((c) => c.churchId === churchId),
-    [churchId],
+  // Cargar asociaciones al entrar al registro
+  useEffect(() => {
+    if (stage !== "setup" || associations.length > 0 || !isSupabaseConfigured) return;
+    setLoadingKey("assoc");
+    catalogService
+      .associations()
+      .then(setAssociations)
+      .catch((e) => setFormError(friendlyAuthError(e)))
+      .finally(() => setLoadingKey(""));
+  }, [stage, associations.length]);
+
+  // Al cambiar de asociación: cargar sus zonas
+  useEffect(() => {
+    setZones([]);
+    setZoneId(null);
+    if (!associationId) return;
+    setLoadingKey("zones");
+    catalogService
+      .zones(associationId)
+      .then(setZones)
+      .catch((e) => setFormError(friendlyAuthError(e)))
+      .finally(() => setLoadingKey(""));
+  }, [associationId]);
+
+  const loadClubs = async (selectId?: string) => {
+    if (!associationId) return;
+    setLoadingKey("clubs");
+    try {
+      const list = await catalogService.clubs(associationId, needsZone ? zoneId : null);
+      setClubs(list);
+      if (selectId) setClubId(selectId);
+    } catch (e) {
+      setFormError(friendlyAuthError(e));
+    } finally {
+      setLoadingKey("");
+    }
+  };
+
+  // Al cambiar de zona: cargar los clubes (filtrados por zona) y las iglesias
+  useEffect(() => {
+    setClubs([]);
+    setClubId(null);
+    setChurches([]);
+    setNewClubChurchId(null);
+    setAddingClub(false);
+    if (!associationId || (needsZone && !zoneId)) return;
+    loadClubs();
+    if (zoneId) {
+      catalogService.churches(zoneId).then(setChurches).catch(() => setChurches([]));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [associationId, zoneId, needsZone]);
+
+  const clubOptions = useMemo(
+    () =>
+      clubs.map((c) => ({
+        value: c.id,
+        label: c.name,
+        detail: [c.club_type, c.church?.name ? `Iglesia ${c.church.name}` : null, c.verified ? "Verificado" : null]
+          .filter(Boolean)
+          .join(" · "),
+      })),
+    [clubs],
   );
 
-  const selectUnion = (id: string) => {
-    setUnionId(id);
-    const a = associations.find((x) => x.unionId === id);
-    if (a) selectAssoc(a.id);
-  };
-  const selectAssoc = (id: string) => {
-    setAssociationId(id);
-    const d = districts.find((x) => x.associationId === id);
-    if (d) selectDistrict(d.id);
-  };
-  const selectDistrict = (id: string) => {
-    setDistrictId(id);
-    const ch = churches.find((x) => x.districtId === id);
-    if (ch) selectChurch(ch.id);
-  };
-  const selectChurch = (id: string) => {
-    setChurchId(id);
-    const cl = clubsCatalog.find((x) => x.churchId === id);
-    if (cl) setClubId(cl.id);
-  };
+  const churchOptions = useMemo(
+    () =>
+      churches.map((c) => ({
+        value: c.id,
+        label: c.name,
+        detail: c.district ? `${c.district.is_advanced ? "Avanzada" : "Distrito"} ${c.district.name}` : undefined,
+      })),
+    [churches],
+  );
 
   const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
-  const handleLogin = () => {
+  const goTo = (next: AuthStage) => {
+    setFormError("");
+    setInfoMsg("");
+    setStage(next);
+  };
+
+  const handleLogin = async () => {
     if (!validEmail(email)) return setFormError("Ingresa un correo electrónico válido.");
     if (password.length < 6) return setFormError("La contraseña debe tener al menos 6 caracteres.");
+    if (!isSupabaseConfigured) {
+      return setFormError("La base de datos aún no está configurada. Usa la cuenta demostrativa.");
+    }
     setFormError("");
-    loginDemo();
+    setBusy(true);
+    try {
+      const profile = await authService.signIn(email, password);
+      completeAuth(profile);
+    } catch (e) {
+      setFormError(friendlyAuthError(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleRegisterNext = () => {
-    if (fullName.trim().length < 3) return setFormError("Escribe tu nombre completo.");
+    if (fullName.trim().split(/\s+/).length < 2) return setFormError("Escribe tu nombre y apellido.");
     if (!validEmail(email)) return setFormError("Ingresa un correo electrónico válido.");
-    if (password.length < 6) return setFormError("Crea una contraseña de al menos 6 caracteres.");
+    if (password.length < 8) return setFormError("La contraseña debe tener al menos 8 caracteres.");
+    if (!birthIso || age === null) return setFormError("Escribe una fecha de nacimiento válida (DD/MM/AAAA).");
+    if (age < 4) return setFormError("La edad mínima para registrarse es 4 años.");
+    if (!isSupabaseConfigured) {
+      return setFormError("La base de datos aún no está configurada. Usa la cuenta demostrativa.");
+    }
     setFormError("");
+    setCategory(suggestedCategory(age));
     setSetupStep(0);
     setStage("setup");
   };
 
-  const handleRecovery = () => {
+  const handleRecovery = async () => {
     if (!validEmail(email)) return setFormError("Ingresa el correo registrado.");
+    if (!isSupabaseConfigured) return setFormError("La base de datos aún no está configurada.");
     setFormError("");
-    setRecoverySent(true);
+    setBusy(true);
+    try {
+      await authService.sendPasswordReset(email);
+      setRecoverySent(true);
+    } catch (e) {
+      setFormError(friendlyAuthError(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleConfirm = () => {
-    const u = unions.find((x) => x.id === unionId) || unions[0];
-    const a = associations.find((x) => x.id === associationId) || associations[0];
-    const d = districts.find((x) => x.id === districtId) || districts[0];
-    const ch = churches.find((x) => x.id === churchId) || churches[0];
-    const cl = clubsCatalog.find((x) => x.id === clubId) || clubsCatalog[0];
-    const cleanName = fullName.trim() || "Daniel Martínez";
-    const prefix = category === "Aventurero" ? "AV" : category === "Conquistador" ? "CQ" : "GM";
-
-    const profile: UserProfile = {
-      id: `usr-${Date.now()}`,
-      uniqueCode: `${prefix}-2027-${Math.floor(1000 + Math.random() * 8999)}`,
-      fullName: cleanName,
-      firstName: cleanName.split(/\s+/)[0],
-      email: email.trim() || "participante@camporee.demo",
-      avatarInitials: getInitials(cleanName),
-      category,
-      position,
-      unionId: u.id,
-      unionName: u.name,
-      associationId: a.id,
-      associationName: a.shortName,
-      districtId: d.id,
-      districtName: d.name.replace(/^Distrito\s+/i, ""),
-      churchId: ch.id,
-      churchName: ch.name,
-      clubId: cl.id,
-      clubName: cl.name,
-      credentialStatus: "active",
-      completedSpecialtiesBase: 12,
-      isDemoAccount: false,
-    };
-    completeAuth(profile);
+  /** Paso 2 de la recuperación: código del correo + contraseña nueva, todo dentro de la app. */
+  const handleResetWithCode = async () => {
+    if (!/^\d{6,10}$/.test(recoveryCode.trim())) return setFormError("Escribe el código numérico que te llegó por correo.");
+    if (newPassword.length < 8) return setFormError("La nueva contraseña debe tener al menos 8 caracteres.");
+    setFormError("");
+    setBusy(true);
+    try {
+      const profile = await authService.resetPasswordWithCode(email, recoveryCode, newPassword);
+      setRecoverySent(false);
+      setRecoveryCode("");
+      setNewPassword("");
+      completeAuth(profile);
+    } catch (e) {
+      setFormError(friendlyAuthError(e));
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const handleAddClub = async () => {
+    if (!associationId) return;
+    if (newClubName.trim().length < 3) return setFormError("Escribe el nombre del club.");
+    setFormError("");
+    setBusy(true);
+    try {
+      const id = await catalogService.registerClub({
+        associationId,
+        zoneId: needsZone ? zoneId : null,
+        name: newClubName,
+        clubType: newClubType,
+        churchId: newClubChurchId,
+      });
+      await loadClubs(id);
+      setAddingClub(false);
+      setNewClubName("");
+    } catch (e) {
+      setFormError(friendlyAuthError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stepError = (): string => {
+    if (setupStep === 0) {
+      if (!associationId) return "Selecciona tu asociación.";
+      if (needsZone && !zoneId) return "Selecciona tu zona.";
+    }
+    if (setupStep === 1 && !clubId) return "Selecciona tu club o agrégalo si no aparece.";
+    if (setupStep === 3) {
+      if (!acceptTerms) return "Debes aceptar los Términos y la Política de Privacidad.";
+      if (isMinor && !guardianConsent) return "Como eres menor de edad, tu padre, madre o tutor debe dar su consentimiento.";
+    }
+    return "";
+  };
+
+  const handleSetupNext = async () => {
+    const err = stepError();
+    if (err) return setFormError(err);
+    setFormError("");
+    if (setupStep < SETUP_STEPS - 1) return setSetupStep(setupStep + 1);
+
+    setBusy(true);
+    try {
+      const profile = await authService.signUp({
+        fullName,
+        email,
+        password,
+        birthDate: birthIso!,
+        associationId: associationId!,
+        zoneId: needsZone ? zoneId : null,
+        clubId: clubId!,
+        category,
+        position,
+        guardianConsent: isMinor ? guardianConsent : false,
+      });
+      if (profile) {
+        completeAuth(profile);
+      } else {
+        setPassword("");
+        setStage("login");
+        setInfoMsg(`Cuenta creada. Te enviamos un correo a ${email.trim()} para confirmarla; luego inicia sesión.`);
+      }
+    } catch (e) {
+      setFormError(friendlyAuthError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const inputStyle = [
+    styles.input,
+    { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink },
+  ];
+
+  const Checkbox = ({
+    checked,
+    onToggle,
+    children,
+  }: {
+    checked: boolean;
+    onToggle: () => void;
+    children: React.ReactNode;
+  }) => (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}
+    >
+      {checked ? (
+        <SquareCheck size={22} color={theme.secondary} />
+      ) : (
+        <Square size={22} color={theme.muted} />
+      )}
+      <View style={{ flex: 1 }}>{children}</View>
+    </Pressable>
+  );
 
   if (stage === "splash") {
     return (
@@ -218,11 +427,11 @@ export function AuthFlow() {
         </Animated.View>
         <FadeInView delay={120}>
           <Text style={[styles.splashTitle, { textAlign: "center" }]}>
-            camporee<Text style={{ color: "#EFC43B" }}>.</Text>
+            Campo<Text style={{ color: "#EFC43B" }}>Dex</Text>
           </Text>
-          <Text style={[styles.splashSub, { textAlign: "center" }]}>CONNECT</Text>
+          <Text style={[styles.splashSub, { textAlign: "center" }]}>CAMPOREES · RD</Text>
           <Text style={styles.splashMotto}>
-            {camporeeInfo.name} · {camporeeInfo.motto}
+            Tu camporee, en un solo lugar
           </Text>
         </FadeInView>
       </Pressable>
@@ -241,7 +450,7 @@ export function AuthFlow() {
           <SafeAreaView edges={["top"]} style={styles.onboardTopBar}>
             <View style={styles.onboardBadge}>
               <Compass size={14} color="#EFC43B" />
-              <Text style={styles.onboardBadgeText}>Camporee Connect</Text>
+              <Text style={styles.onboardBadgeText}>CampoDex</Text>
             </View>
             <Pressable onPress={() => setStage("login")} style={styles.skipBtn}>
               <Text style={styles.skipText}>Omitir</Text>
@@ -303,7 +512,11 @@ export function AuthFlow() {
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <ScrollView contentContainerStyle={styles.authScroll} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.authScroll}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={styles.authTopRow}>
             <Pressable
               onPress={() => {
@@ -313,16 +526,17 @@ export function AuthFlow() {
                   if (setupStep > 0) setSetupStep(setupStep - 1);
                   else setStage("register");
                 } else {
-                  setStage(stage === "login" ? "onboarding" : "login");
+                  goTo(stage === "login" ? "onboarding" : "login");
                 }
               }}
               style={styles.backIcon}
+              accessibilityLabel="Volver"
             >
               <ArrowLeft size={20} color={theme.ink} />
             </Pressable>
             <View style={[styles.pillTag, { backgroundColor: theme.surface, borderColor: theme.line }]}>
               <Text style={{ fontSize: 11, fontWeight: "600", color: theme.muted }}>
-                {stage === "setup" ? `Paso ${setupStep + 1} de 4` : "Firmes en la Fe 2027"}
+                {stage === "setup" ? `Paso ${setupStep + 1} de ${SETUP_STEPS}` : "CampoDex"}
               </Text>
             </View>
           </View>
@@ -345,10 +559,10 @@ export function AuthFlow() {
               </Text>
               <Text style={[styles.desc, { color: theme.muted }]}>
                 {stage === "login"
-                  ? "Accede a tu credencial, agenda y club en Firmes en la Fe 2027."
+                  ? "Accede a tu credencial, agenda y club."
                   : stage === "register"
-                    ? "Completa tus datos y vincula tu club adventista."
-                    : "Enviaremos un enlace demostrativo a tu correo."}
+                    ? "Completa tus datos; en el siguiente paso eliges tu asociación, zona y club."
+                    : "Te enviaremos un código para crear una nueva contraseña."}
               </Text>
 
               {stage !== "recovery" && (
@@ -361,14 +575,8 @@ export function AuthFlow() {
                   ).map(([k, label]) => (
                     <Pressable
                       key={k}
-                      onPress={() => {
-                        setFormError("");
-                        setStage(k);
-                      }}
-                      style={[
-                        styles.segmentBtn,
-                        stage === k && { backgroundColor: theme.surface },
-                      ]}
+                      onPress={() => goTo(k)}
+                      style={[styles.segmentBtn, stage === k && { backgroundColor: theme.surface }]}
                     >
                       <Text
                         style={{
@@ -384,11 +592,24 @@ export function AuthFlow() {
                 </View>
               )}
 
+              {!isSupabaseConfigured && (
+                <View style={[styles.errBox, { backgroundColor: theme.accentSoft }]}>
+                  <Text style={{ color: theme.ink, fontSize: 12.5 }}>
+                    Modo sin base de datos: falta el archivo .env con las claves de Supabase. Solo
+                    funciona la cuenta demostrativa.
+                  </Text>
+                </View>
+              )}
+
+              {infoMsg.length > 0 && (
+                <View style={[styles.errBox, { backgroundColor: theme.secondarySoft }]}>
+                  <Text style={{ color: theme.secondary, fontSize: 13, fontWeight: "600" }}>{infoMsg}</Text>
+                </View>
+              )}
+
               {formError.length > 0 && (
                 <View style={[styles.errBox, { backgroundColor: theme.dangerSoft }]}>
-                  <Text style={{ color: theme.danger, fontSize: 13, fontWeight: "600" }}>
-                    {formError}
-                  </Text>
+                  <Text style={{ color: theme.danger, fontSize: 13, fontWeight: "600" }}>{formError}</Text>
                 </View>
               )}
 
@@ -399,12 +620,11 @@ export function AuthFlow() {
                     <TextInput
                       value={fullName}
                       onChangeText={setFullName}
-                      placeholder="Ej. Daniel Martínez"
+                      placeholder="Ej. Daniel Martínez Rosario"
                       placeholderTextColor={theme.muted}
-                      style={[
-                        styles.input,
-                        { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink },
-                      ]}
+                      autoCapitalize="words"
+                      autoComplete="name"
+                      style={inputStyle}
                     />
                   </View>
                 )}
@@ -417,12 +637,10 @@ export function AuthFlow() {
                       onChangeText={setEmail}
                       keyboardType="email-address"
                       autoCapitalize="none"
-                      placeholder="nombre@club.org"
+                      autoComplete="email"
+                      placeholder="nombre@correo.com"
                       placeholderTextColor={theme.muted}
-                      style={[
-                        styles.input,
-                        { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink },
-                      ]}
+                      style={inputStyle}
                     />
                   </View>
                 )}
@@ -432,7 +650,7 @@ export function AuthFlow() {
                     <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                       <Text style={[styles.label, { color: theme.ink }]}>Contraseña</Text>
                       {stage === "login" && (
-                        <Pressable onPress={() => setStage("recovery")}>
+                        <Pressable onPress={() => goTo("recovery")}>
                           <Text style={{ fontSize: 12, fontWeight: "600", color: theme.secondary }}>
                             ¿La olvidaste?
                           </Text>
@@ -443,37 +661,80 @@ export function AuthFlow() {
                       value={password}
                       onChangeText={setPassword}
                       secureTextEntry
-                      placeholder="Mínimo 6 caracteres"
+                      autoComplete={stage === "register" ? "new-password" : "current-password"}
+                      placeholder={stage === "register" ? "Mínimo 8 caracteres" : "Tu contraseña"}
                       placeholderTextColor={theme.muted}
-                      style={[
-                        styles.input,
-                        { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink },
-                      ]}
+                      style={inputStyle}
                     />
+                  </View>
+                )}
+
+                {stage === "register" && (
+                  <View>
+                    <Text style={[styles.label, { color: theme.ink }]}>Fecha de nacimiento</Text>
+                    <TextInput
+                      value={birthText}
+                      onChangeText={(t) => setBirthText(maskDate(t))}
+                      keyboardType="number-pad"
+                      placeholder="DD/MM/AAAA"
+                      placeholderTextColor={theme.muted}
+                      maxLength={10}
+                      style={inputStyle}
+                    />
+                    {age !== null && (
+                      <Text style={{ fontSize: 12, color: theme.muted, marginTop: 5 }}>
+                        {age} años · categoría sugerida: {suggestedCategory(age)}
+                        {isMinor ? " · necesitarás el consentimiento de un tutor" : ""}
+                      </Text>
+                    )}
                   </View>
                 )}
 
                 {stage === "recovery" && recoverySent ? (
                   <View
-                    style={[
-                      styles.card,
-                      { backgroundColor: theme.surface, borderColor: theme.line, alignItems: "center" },
-                    ]}
+                    style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 12 }]}
                   >
-                    <Mail size={24} color={theme.secondary} />
-                    <Text style={{ fontSize: 16, fontWeight: "700", color: theme.ink, marginTop: 8 }}>
-                      Instrucciones enviadas
-                    </Text>
-                    <Text style={{ fontSize: 13, color: theme.muted, textAlign: "center", marginTop: 4 }}>
-                      Recuperación simulada enviada a {email}.
-                    </Text>
+                    <View style={{ alignItems: "center" }}>
+                      <Mail size={24} color={theme.secondary} />
+                      <Text style={{ fontSize: 16, fontWeight: "700", color: theme.ink, marginTop: 8 }}>
+                        Revisa tu correo
+                      </Text>
+                      <Text style={{ fontSize: 13, color: theme.muted, textAlign: "center", marginTop: 4 }}>
+                        Si {email.trim()} tiene una cuenta, le llegó un código. Escríbelo aquí junto con tu
+                        nueva contraseña.
+                      </Text>
+                    </View>
+                    <TextInput
+                      value={recoveryCode}
+                      onChangeText={(t) => setRecoveryCode(t.replace(/\D/g, "").slice(0, 10))}
+                      keyboardType="number-pad"
+                      placeholder="Código del correo"
+                      placeholderTextColor={theme.muted}
+                      autoComplete="one-time-code"
+                      style={inputStyle}
+                    />
+                    <TextInput
+                      value={newPassword}
+                      onChangeText={setNewPassword}
+                      secureTextEntry
+                      autoComplete="new-password"
+                      placeholder="Nueva contraseña (mínimo 8 caracteres)"
+                      placeholderTextColor={theme.muted}
+                      style={inputStyle}
+                    />
+                    <Button fullWidth disabled={busy} onPress={handleResetWithCode}>
+                      {busy ? (
+                        <ActivityIndicator color={theme.primaryInk} />
+                      ) : (
+                        <Text style={{ color: theme.primaryInk, fontWeight: "600" }}>Cambiar contraseña y entrar</Text>
+                      )}
+                    </Button>
                     <Button
                       fullWidth
                       variant="secondary"
-                      style={{ marginTop: 14 }}
                       onPress={() => {
                         setRecoverySent(false);
-                        setStage("login");
+                        goTo("login");
                       }}
                     >
                       Volver a iniciar sesión
@@ -482,32 +743,33 @@ export function AuthFlow() {
                 ) : (
                   <Button
                     fullWidth
+                    disabled={busy}
                     onPress={
-                      stage === "login"
-                        ? handleLogin
-                        : stage === "register"
-                          ? handleRegisterNext
-                          : handleRecovery
+                      stage === "login" ? handleLogin : stage === "register" ? handleRegisterNext : handleRecovery
                     }
                   >
-                    {stage === "login"
-                      ? "Entrar a Camporee Connect"
-                      : stage === "register"
-                        ? "Continuar a mi club"
-                        : "Enviar enlace de recuperación"}
+                    {busy ? (
+                      <ActivityIndicator color={theme.primaryInk} />
+                    ) : (
+                      <Text style={{ color: theme.primaryInk, fontWeight: "600" }}>
+                        {stage === "login"
+                          ? "Entrar a CampoDex"
+                          : stage === "register"
+                            ? "Continuar: elegir mi club"
+                            : "Enviarme un código"}
+                      </Text>
+                    )}
                   </Button>
                 )}
               </View>
 
               <View style={[styles.demoFooter, { borderTopColor: theme.line }]}>
                 <Text style={{ fontSize: 12, color: theme.muted, textAlign: "center", marginBottom: 10 }}>
-                  ¿Acceso instantáneo sin registro?
+                  ¿Solo quieres ver cómo funciona?
                 </Text>
                 <Button fullWidth variant="secondary" onPress={loginDemo}>
                   <UserCheck size={15} color={theme.secondary} />
-                  <Text style={{ color: theme.ink, fontWeight: "600" }}>
-                    Entrar como Daniel Martínez (Demo)
-                  </Text>
+                  <Text style={{ color: theme.ink, fontWeight: "600" }}>Entrar con la cuenta demostrativa</Text>
                 </Button>
               </View>
             </View>
@@ -516,7 +778,7 @@ export function AuthFlow() {
           {stage === "setup" && (
             <View style={{ marginTop: 12, gap: 14 }}>
               <View style={{ flexDirection: "row", gap: 6 }}>
-                {[0, 1, 2, 3].map((idx) => (
+                {Array.from({ length: SETUP_STEPS }, (_, idx) => (
                   <View
                     key={idx}
                     style={{
@@ -529,115 +791,200 @@ export function AuthFlow() {
                 ))}
               </View>
 
-              {setupStep === 0 && (
-                <View style={{ gap: 10 }}>
-                  <Text style={[styles.eyebrow, { color: theme.secondary }]}>ORGANIZACIÓN</Text>
-                  <Text style={[styles.h2, { color: theme.ink }]}>Unión y Asociación</Text>
-                  <Text style={[styles.label, { color: theme.muted }]}>Unión</Text>
-                  {unions.map((u) => (
-                    <Pressable
-                      key={u.id}
-                      onPress={() => selectUnion(u.id)}
-                      style={[
-                        styles.optionRow,
-                        {
-                          backgroundColor: unionId === u.id ? theme.secondarySoft : theme.surface,
-                          borderColor: unionId === u.id ? theme.secondary : theme.line,
-                        },
-                      ]}
-                    >
-                      <Text style={{ fontWeight: "600", color: theme.ink }}>{u.name}</Text>
-                      {unionId === u.id && <Check size={15} color={theme.secondary} />}
-                    </Pressable>
-                  ))}
+              {formError.length > 0 && (
+                <View style={[styles.errBox, { backgroundColor: theme.dangerSoft, marginTop: 0 }]}>
+                  <Text style={{ color: theme.danger, fontSize: 13, fontWeight: "600" }}>{formError}</Text>
+                </View>
+              )}
 
-                  <Text style={[styles.label, { color: theme.muted, marginTop: 6 }]}>
-                    Asociación o Misión
-                  </Text>
-                  {filteredAssocs.map((a) => (
-                    <Pressable
-                      key={a.id}
-                      onPress={() => selectAssoc(a.id)}
-                      style={[
-                        styles.optionRow,
-                        {
-                          backgroundColor: associationId === a.id ? theme.secondarySoft : theme.surface,
-                          borderColor: associationId === a.id ? theme.secondary : theme.line,
-                        },
-                      ]}
-                    >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                        <Building2 size={15} color={theme.secondary} />
-                        <Text style={{ fontWeight: "600", color: theme.ink }}>{a.name}</Text>
+              {setupStep === 0 && (
+                <View style={{ gap: 14 }}>
+                  <View>
+                    <Text style={[styles.eyebrow, { color: theme.secondary }]}>ORGANIZACIÓN</Text>
+                    <Text style={[styles.h2, { color: theme.ink }]}>Asociación y zona</Text>
+                    <Text style={[styles.desc, { color: theme.muted }]}>
+                      Unión Dominicana · elige el campo al que pertenece tu club.
+                    </Text>
+                  </View>
+
+                  <SelectField
+                    label="Asociación o misión"
+                    placeholder="Selecciona tu asociación"
+                    value={associationId}
+                    loading={loadingKey === "assoc"}
+                    options={associations.map((a) => ({ value: a.id, label: a.name, detail: a.code }))}
+                    onChange={(id) => {
+                      setFormError("");
+                      setAssociationId(id);
+                    }}
+                  />
+
+                  {association?.camporee_notes ? (
+                    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 4 }]}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        <TentTree size={14} color={theme.secondary} />
+                        <Text style={{ fontSize: 12, fontWeight: "700", color: theme.ink }}>Camporees</Text>
                       </View>
-                      {associationId === a.id && <Check size={15} color={theme.secondary} />}
-                    </Pressable>
-                  ))}
+                      <Text style={{ fontSize: 12, color: theme.muted, lineHeight: 17 }}>
+                        {association.camporee_notes}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {association && needsZone && (
+                    <SelectField
+                      label="Zona"
+                      placeholder="Selecciona tu zona"
+                      value={zoneId}
+                      loading={loadingKey === "zones"}
+                      options={zones.map((z) => ({ value: z.id, label: z.name }))}
+                      onChange={(id) => {
+                        setFormError("");
+                        setZoneId(id);
+                      }}
+                    />
+                  )}
+
+                  {association && !needsZone && (
+                    <View style={[styles.card, { backgroundColor: theme.accentSoft, borderColor: theme.line }]}>
+                      <Text style={{ fontSize: 12.5, color: theme.ink, lineHeight: 18 }}>
+                        Todavía no tenemos las zonas de la {association.name}. Puedes continuar y elegir
+                        o agregar tu club directamente.
+                      </Text>
+                    </View>
+                  )}
                 </View>
               )}
 
               {setupStep === 1 && (
-                <View style={{ gap: 10 }}>
-                  <Text style={[styles.eyebrow, { color: theme.secondary }]}>COMUNIDAD LOCAL</Text>
-                  <Text style={[styles.h2, { color: theme.ink }]}>Distrito, iglesia y club</Text>
-                  <Text style={[styles.label, { color: theme.muted }]}>Distrito</Text>
-                  {filteredDistricts.map((d) => (
-                    <Pressable
-                      key={d.id}
-                      onPress={() => selectDistrict(d.id)}
-                      style={[
-                        styles.optionRow,
-                        {
-                          backgroundColor: districtId === d.id ? theme.secondarySoft : theme.surface,
-                          borderColor: districtId === d.id ? theme.secondary : theme.line,
-                        },
-                      ]}
-                    >
-                      <Text style={{ fontWeight: "600", color: theme.ink }}>{d.name}</Text>
-                      {districtId === d.id && <Check size={15} color={theme.secondary} />}
-                    </Pressable>
-                  ))}
+                <View style={{ gap: 14 }}>
+                  <View>
+                    <Text style={[styles.eyebrow, { color: theme.secondary }]}>TU CLUB</Text>
+                    <Text style={[styles.h2, { color: theme.ink }]}>¿A qué club perteneces?</Text>
+                    <Text style={[styles.desc, { color: theme.muted }]}>
+                      {zone ? `Clubes de ${zone.name}` : association?.name}
+                    </Text>
+                  </View>
 
-                  <Text style={[styles.label, { color: theme.muted, marginTop: 4 }]}>Iglesia</Text>
-                  {filteredChurches.map((ch) => (
-                    <Pressable
-                      key={ch.id}
-                      onPress={() => selectChurch(ch.id)}
-                      style={[
-                        styles.optionRow,
-                        {
-                          backgroundColor: churchId === ch.id ? theme.secondarySoft : theme.surface,
-                          borderColor: churchId === ch.id ? theme.secondary : theme.line,
-                        },
-                      ]}
-                    >
-                      <Text style={{ fontWeight: "600", color: theme.ink }}>{ch.name}</Text>
-                      {churchId === ch.id && <Check size={15} color={theme.secondary} />}
-                    </Pressable>
-                  ))}
+                  {!addingClub && (
+                    <SelectField
+                      label="Club"
+                      placeholder={clubs.length ? "Busca y selecciona tu club" : "Aún no hay clubes en esta zona"}
+                      value={clubId}
+                      loading={loadingKey === "clubs"}
+                      options={clubOptions}
+                      searchable
+                      emptyText="Todavía nadie ha registrado clubes en esta zona. Sé el primero."
+                      onChange={(id) => {
+                        setFormError("");
+                        setClubId(id);
+                      }}
+                      footer={(close) => (
+                        <Button
+                          variant="soft"
+                          fullWidth
+                          onPress={() => {
+                            close();
+                            setAddingClub(true);
+                          }}
+                        >
+                          <Plus size={15} color={theme.secondary} />
+                          <Text style={{ color: theme.secondary, fontWeight: "700" }}>Mi club no aparece</Text>
+                        </Button>
+                      )}
+                    />
+                  )}
 
-                  <Text style={[styles.label, { color: theme.muted, marginTop: 4 }]}>Club</Text>
-                  {(filteredClubs.length > 0 ? filteredClubs : clubsCatalog.slice(0, 3)).map((cl) => (
-                    <Pressable
-                      key={cl.id}
-                      onPress={() => setClubId(cl.id)}
-                      style={[
-                        styles.optionRow,
-                        {
-                          backgroundColor: clubId === cl.id ? theme.secondarySoft : theme.surface,
-                          borderColor: clubId === cl.id ? theme.secondary : theme.line,
-                        },
-                      ]}
-                    >
-                      <View>
-                        <Text style={{ fontWeight: "600", color: theme.ink }}>{cl.name}</Text>
-                        <Text style={{ fontSize: 12, color: theme.muted }}>
-                          Dir. {cl.director} · {cl.memberCount} integrantes
+                  {!addingClub && club && (
+                    <View style={styles.confirmCard}>
+                      <Text style={{ color: "#EFC43B", fontSize: 10.5, fontWeight: "700", letterSpacing: 0.8 }}>
+                        CLUB DE {club.club_type.toUpperCase()}
+                      </Text>
+                      <Text style={{ color: "#F7F8F5", fontSize: 19, fontWeight: "700", marginTop: 4 }}>
+                        {club.name}
+                      </Text>
+                      {club.church ? (
+                        <Text style={{ color: "rgba(247,248,245,0.7)", fontSize: 12, marginTop: 2 }}>
+                          Iglesia {club.church.name}
                         </Text>
-                      </View>
-                      {clubId === cl.id && <Check size={15} color={theme.secondary} />}
+                      ) : null}
+                    </View>
+                  )}
+
+                  {!addingClub && (
+                    <Pressable onPress={() => setAddingClub(true)} style={{ alignSelf: "flex-start" }}>
+                      <Text style={{ color: theme.secondary, fontWeight: "700", fontSize: 13 }}>
+                        + Mi club no aparece en la lista
+                      </Text>
                     </Pressable>
-                  ))}
+                  )}
+
+                  {addingClub && (
+                    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 12 }]}>
+                      <Text style={{ fontSize: 15, fontWeight: "700", color: theme.ink }}>Agregar mi club</Text>
+                      <View>
+                        <Text style={[styles.label, { color: theme.ink }]}>Nombre del club</Text>
+                        <TextInput
+                          value={newClubName}
+                          onChangeText={setNewClubName}
+                          placeholder="Ej. Leones de Judá"
+                          placeholderTextColor={theme.muted}
+                          autoCapitalize="words"
+                          style={inputStyle}
+                        />
+                      </View>
+                      <View>
+                        <Text style={[styles.label, { color: theme.ink }]}>Tipo de club</Text>
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                          {CLUB_TYPES.map((t) => (
+                            <Pressable
+                              key={t}
+                              onPress={() => setNewClubType(t)}
+                              style={[
+                                styles.pillOption,
+                                {
+                                  borderColor: newClubType === t ? theme.primary : theme.line,
+                                  backgroundColor: newClubType === t ? theme.primary : theme.surface,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: "600",
+                                  color: newClubType === t ? theme.primaryInk : theme.ink,
+                                }}
+                              >
+                                {t}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      </View>
+                      {zoneId && (
+                        <SelectField
+                          label="Iglesia sede (opcional)"
+                          placeholder="¿En qué iglesia se reúne?"
+                          value={newClubChurchId}
+                          options={churchOptions}
+                          searchable
+                          onChange={setNewClubChurchId}
+                        />
+                      )}
+                      <Text style={{ fontSize: 11.5, color: theme.muted }}>
+                        El club quedará disponible para los demás miembros de tu zona y pendiente de
+                        verificación.
+                      </Text>
+                      <View style={{ flexDirection: "row", gap: 10 }}>
+                        <Button variant="secondary" style={{ flex: 1 }} onPress={() => setAddingClub(false)}>
+                          Cancelar
+                        </Button>
+                        <Button style={{ flex: 1 }} disabled={busy} onPress={handleAddClub}>
+                          {busy ? <ActivityIndicator color={theme.primaryInk} /> : "Agregar club"}
+                        </Button>
+                      </View>
+                    </View>
+                  )}
                 </View>
               )}
 
@@ -664,20 +1011,19 @@ export function AuthFlow() {
                       {category === c.value && <CheckCircle2 size={17} color={theme.secondary} />}
                     </Pressable>
                   ))}
-                  <Text style={[styles.label, { color: theme.muted, marginTop: 6 }]}>Cargo</Text>
+                  <Text style={[styles.label, { color: theme.muted, marginTop: 6 }]}>Cargo en el club</Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                     {POSITIONS.map((p) => (
                       <Pressable
                         key={p}
                         onPress={() => setPosition(p)}
-                        style={{
-                          paddingHorizontal: 13,
-                          paddingVertical: 9,
-                          borderRadius: 999,
-                          borderWidth: 1,
-                          borderColor: position === p ? theme.primary : theme.line,
-                          backgroundColor: position === p ? theme.primary : theme.surface,
-                        }}
+                        style={[
+                          styles.pillOption,
+                          {
+                            borderColor: position === p ? theme.primary : theme.line,
+                            backgroundColor: position === p ? theme.primary : theme.surface,
+                          },
+                        ]}
                       >
                         <Text
                           style={{
@@ -695,41 +1041,85 @@ export function AuthFlow() {
               )}
 
               {setupStep === 3 && (
-                <View style={{ gap: 12 }}>
+                <View style={{ gap: 14 }}>
                   <Text style={[styles.eyebrow, { color: theme.secondary }]}>CONFIRMACIÓN</Text>
-                  <Text style={[styles.h2, { color: theme.ink }]}>Todo listo para tu camporee</Text>
+                  <Text style={[styles.h2, { color: theme.ink }]}>Revisa tus datos</Text>
                   <View style={styles.confirmCard}>
                     <Text style={{ color: "#EFC43B", fontSize: 10.5, fontWeight: "700", letterSpacing: 0.8 }}>
                       {category.toUpperCase()} · {position.toUpperCase()}
                     </Text>
                     <Text style={{ color: "#F7F8F5", fontSize: 20, fontWeight: "700", marginTop: 4 }}>
-                      {fullName.trim() || "Daniel Martínez"}
+                      {fullName.trim()}
                     </Text>
                     <Text style={{ color: "rgba(247,248,245,0.7)", fontSize: 12, marginTop: 2 }}>
-                      {email}
+                      {email.trim()} · {birthText} ({age} años)
                     </Text>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12 }}>
                       <Users size={13} color="#EFC43B" />
-                      <Text style={{ color: "#F7F8F5", fontSize: 12, fontWeight: "600" }}>
-                        {(clubsCatalog.find((c) => c.id === clubId) || clubsCatalog[0]).name} ·{" "}
-                        {(associations.find((a) => a.id === associationId) || associations[0]).shortName}
+                      <Text style={{ color: "#F7F8F5", fontSize: 12, fontWeight: "600", flex: 1 }}>
+                        {club?.name ?? "—"}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
+                      <Building2 size={13} color="#EFC43B" />
+                      <Text style={{ color: "#F7F8F5", fontSize: 12, flex: 1 }}>
+                        {[association?.code, zone?.name].filter(Boolean).join(" · ")}
                       </Text>
                     </View>
                   </View>
+
+                  <Checkbox checked={acceptTerms} onToggle={() => setAcceptTerms((v) => !v)}>
+                    <Text style={{ fontSize: 13, color: theme.ink, lineHeight: 19 }}>
+                      He leído y acepto los{" "}
+                      <Text
+                        onPress={() => setLegalOpen("terminos")}
+                        style={{ color: theme.secondary, fontWeight: "700", textDecorationLine: "underline" }}
+                      >
+                        Términos y Condiciones
+                      </Text>{" "}
+                      y la{" "}
+                      <Text
+                        onPress={() => setLegalOpen("privacidad")}
+                        style={{ color: theme.secondary, fontWeight: "700", textDecorationLine: "underline" }}
+                      >
+                        Política de Privacidad
+                      </Text>
+                      .
+                    </Text>
+                  </Checkbox>
+
+                  {isMinor && (
+                    <Checkbox checked={guardianConsent} onToggle={() => setGuardianConsent((v) => !v)}>
+                      <Text style={{ fontSize: 13, color: theme.ink, lineHeight: 19 }}>
+                        Soy el padre, madre o tutor legal de este menor y autorizo su registro y el uso de
+                        sus datos según la Política de Privacidad.
+                      </Text>
+                    </Checkbox>
+                  )}
                 </View>
               )}
 
-              <Button
-                fullWidth
-                style={{ marginTop: 10 }}
-                onPress={() => (setupStep < 3 ? setSetupStep(setupStep + 1) : handleConfirm())}
-              >
-                {setupStep < 3 ? "Siguiente paso" : "Confirmar perfil y entrar"}
+              <Button fullWidth style={{ marginTop: 10 }} disabled={busy || addingClub} onPress={handleSetupNext}>
+                {busy ? (
+                  <ActivityIndicator color={theme.primaryInk} />
+                ) : (
+                  <Text style={{ color: theme.primaryInk, fontWeight: "600" }}>
+                    {setupStep < SETUP_STEPS - 1 ? "Siguiente paso" : "Crear mi cuenta"}
+                  </Text>
+                )}
               </Button>
             </View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <BottomSheet
+        open={legalOpen !== null}
+        onClose={() => setLegalOpen(null)}
+        title={legalOpen === "privacidad" ? "Política de Privacidad" : "Términos y Condiciones"}
+      >
+        {legalOpen && <LegalDocumentView slug={legalOpen} />}
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -881,5 +1271,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#102C36",
     borderRadius: 16,
     padding: 18,
+  },
+  pillOption: {
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1,
   },
 });

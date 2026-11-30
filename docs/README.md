@@ -1,0 +1,30 @@
+# Documentación de CampoDex
+
+CampoDex es una app móvil (y web) para los camporees de Aventureros, Conquistadores y Guías Mayores de la Iglesia Adventista en República Dominicana.
+
+| # | Documento | Para quién |
+|---|---|---|
+| 1 | [Qué es CampoDex](01-que-es-campodex.md) | Todos |
+| 2 | [Guía de uso](02-guia-de-uso.md) | Usuarios y líderes de club |
+| 3 | [Arquitectura del código](03-arquitectura.md) | Desarrolladores |
+| 4 | [Configurar la base de datos](04-configurar-base-de-datos.md) | Quien instala la app (**empieza aquí**) |
+| 5 | [Base de datos: tablas y seguridad](05-base-de-datos.md) | Desarrolladores |
+| 6 | [Datos y fuentes (catálogo, camporees, canciones)](06-datos-y-fuentes.md) | Quien mantiene la información |
+| 7 | [Legal y privacidad](07-legal-y-privacidad.md) | Responsables del proyecto |
+
+## Arranque rápido
+
+```powershell
+npm install
+npm run db:check     # comprueba la conexión con Supabase (después del paso 4)
+npm start            # QR para Expo Go en el celular
+npm run web          # versión navegador
+```
+
+| Comando | Qué hace |
+|---|---|
+| `npm start` | Inicia Expo (celular con Expo Go) |
+| `npm run web` | Abre la app en el navegador |
+| `npm run typecheck` | Revisa errores de TypeScript |
+| `npm run db:check` | Verifica `.env`, tablas, funciones y ajustes de Supabase |
+| `npm run db:build` | Regenera `supabase/setup.sql` desde los datos (`src/data`, `supabase/data`, `supabase/legal`) |

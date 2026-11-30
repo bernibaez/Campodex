@@ -73,8 +73,8 @@ export function ProfileScreen() {
     },
     {
       icon: Settings,
-      title: "Configuración y privacidad",
-      detail: "Tema, modo offline y preferencias",
+      title: "Configuración",
+      detail: "Cuenta, preferencias, privacidad y acerca de",
       screen: "settings" as const,
     },
   ];
@@ -116,8 +116,8 @@ export function ProfileScreen() {
               <Text style={[styles.orgVal, { color: theme.ink }]}>{user.clubName}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.orgLbl, { color: theme.muted }]}>DISTRITO</Text>
-              <Text style={[styles.orgVal, { color: theme.ink }]}>{user.districtName}</Text>
+              <Text style={[styles.orgLbl, { color: theme.muted }]}>{user.zoneName ? "ZONA" : "DISTRITO"}</Text>
+              <Text style={[styles.orgVal, { color: theme.ink }]}>{user.zoneName ?? (user.districtName || "—")}</Text>
             </View>
           </View>
           <View style={styles.orgPair}>
@@ -132,7 +132,7 @@ export function ProfileScreen() {
           </View>
           <View style={[styles.churchRow, { borderTopColor: theme.line }]}>
             <Building2 size={13} color={theme.secondary} />
-            <Text style={{ fontSize: 12, color: theme.muted, flex: 1 }}>{user.churchName}</Text>
+            <Text style={{ fontSize: 12, color: theme.muted, flex: 1 }}>{user.churchName || "Iglesia no indicada"}</Text>
           </View>
         </View>
       </View>

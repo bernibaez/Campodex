@@ -22,7 +22,12 @@ export type Screen =
   | "organizer-roster"
   | "organizer-content"
   | "organizer-eval"
-  | "settings";
+  | "settings"
+  | "camporees"
+  | "camporee"
+  | "about"
+  | "terms"
+  | "privacy";
 
 export type UserRole = "participant" | "organizer";
 export type MemberCategory = "Aventurero" | "Conquistador" | "Guía Mayor";
@@ -97,6 +102,88 @@ export interface UserProfile {
   credentialStatus: CredentialStatus;
   completedSpecialtiesBase: number;
   isDemoAccount: boolean;
+  /** Datos que vienen de la base de datos (cuentas reales). */
+  birthDate?: string; // AAAA-MM-DD
+  zoneId?: string;
+  zoneName?: string;
+  clubType?: ClubType;
+}
+
+export type ClubType = "Aventureros" | "Conquistadores" | "Guías Mayores";
+
+/** Catálogo que vive en Supabase. */
+export interface DbAssociation {
+  id: string;
+  code: string;
+  name: string;
+  territory: string | null;
+  camporee_notes: string | null;
+  has_catalog: boolean;
+}
+export interface DbZone {
+  id: string;
+  association_id: string;
+  name: string;
+}
+export interface DbChurch {
+  id: string;
+  name: string;
+  zone_id: string;
+  district: { name: string; is_advanced: boolean } | null;
+}
+export interface DbClub {
+  id: string;
+  name: string;
+  club_type: ClubType;
+  verified: boolean;
+  zone_id: string | null;
+  church: { id: string; name: string } | null;
+}
+export interface Camporee {
+  id: string;
+  association_id: string | null; // null = nacional / interamericano
+  title: string;
+  theme: string | null;
+  club_type: string | null;
+  scope: "Asociación" | "Nacional" | "Interamericano" | string;
+  start_date: string; // AAAA-MM-DD
+  end_date: string | null;
+  date_precision: "day" | "month" | "year";
+  venue: string | null;
+  city: string | null;
+  campers: number | null;
+  campers_note: string | null;
+  clubs: number | null;
+  baptisms: number | null;
+  highlights: string | null;
+  album_url: string | null;
+  album_kind: "event" | "general" | "video" | null;
+  source_url: string | null;
+  source_name: string | null;
+  cover_url: string | null;
+  gallery: string[];
+}
+
+export interface CamporeeSong {
+  id: string;
+  camporee_id: string;
+  kind: "oficial" | "zona" | "asociacion" | "otra";
+  zone_label: string | null;
+  association_id: string | null;
+  title: string;
+  artists: string | null;
+  youtube_id: string;
+  channel: string | null;
+  duration: string | null;
+  sort: number;
+}
+
+export interface LegalDocument {
+  slug: string;
+  title: string;
+  version: string;
+  content: string;
+  updated_at: string;
 }
 
 export interface CamporeeInfo {

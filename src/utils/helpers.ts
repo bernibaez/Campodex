@@ -30,7 +30,7 @@ export async function shareDemoCertificate(cert: CertificateItem): Promise<void>
   try {
     await Share.share({
       title: `Certificado · ${cert.title}`,
-      message: `CAMPOREE CONNECT — Certificado de ${cert.type}\nParticipante: ${cert.recipient}\nLogro: ${cert.title}\nEmisor: ${cert.issuer}\nFecha: ${cert.issuedDate}\nCódigo de verificación (Demo): ${cert.verificationId}`,
+      message: `CAMPODEX — Certificado de ${cert.type}\nParticipante: ${cert.recipient}\nLogro: ${cert.title}\nEmisor: ${cert.issuer}\nFecha: ${cert.issuedDate}\nCódigo de verificación (Demo): ${cert.verificationId}`,
     });
   } catch {
     // User cancelled share sheet

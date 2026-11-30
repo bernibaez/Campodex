@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "Camporee Connect",
-    "slug": "camporee-connect",
+    "name": "CampoDex",
+    "slug": "campodex",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "scheme": "camporeeconnect",
+    "scheme": "campodex",
     "newArchEnabled": true,
     "splash": {
       "backgroundColor": "#173D32"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.iasd.camporeeconnect"
+      "bundleIdentifier": "com.campodex.app"
     },
     "android": {
-      "package": "org.iasd.camporeeconnect",
+      "package": "com.campodex.app",
       "adaptiveIcon": {
         "backgroundColor": "#173D32"
       }

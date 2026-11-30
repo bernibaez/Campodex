@@ -133,8 +133,8 @@ export function CredentialScreen() {
               <Text style={styles.metaVal}>{user.clubName}</Text>
             </View>
             <View style={styles.metaCell}>
-              <Text style={styles.metaLbl}>DISTRITO</Text>
-              <Text style={styles.metaVal}>{user.districtName}</Text>
+              <Text style={styles.metaLbl}>{user.zoneName ? "ZONA" : "DISTRITO"}</Text>
+              <Text style={styles.metaVal}>{user.zoneName ?? (user.districtName || "—")}</Text>
             </View>
             <View style={styles.metaCell}>
               <Text style={styles.metaLbl}>ASOCIACIÓN</Text>
@@ -147,7 +147,7 @@ export function CredentialScreen() {
           </View>
           <View style={styles.churchWrap}>
             <Text style={styles.metaLbl}>IGLESIA LOCAL</Text>
-            <Text style={styles.metaVal}>{user.churchName}</Text>
+            <Text style={styles.metaVal}>{user.churchName || "No indicada"}</Text>
           </View>
         </View>
 

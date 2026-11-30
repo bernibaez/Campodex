@@ -1,0 +1,6050 @@
+{
+ "acd": [
+  {
+   "name": "Zona I",
+   "districts": [
+    {
+     "name": "Cambita Central",
+     "advanced": false,
+     "churches": [
+      [
+       "Cambita Central",
+       "IGL"
+      ],
+      [
+       "Altos de los Ubaldos",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "El Pueblecito",
+     "advanced": false,
+     "churches": [
+      [
+       "Buenas Nuevas",
+       "IGL"
+      ],
+      [
+       "Nueva Jerusaén (El Cajón)",
+       "IGL"
+      ],
+      [
+       "Luz de Esperanza",
+       "IGL"
+      ],
+      [
+       "Esperanza de Vida (Codetel)",
+       "IGL"
+      ],
+      [
+       "La Colonia",
+       "IGL"
+      ],
+      [
+       "Luz de Vida",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "La Toma",
+     "advanced": true,
+     "churches": [
+      [
+       "La Toma I",
+       "IGL"
+      ],
+      [
+       "La Toma II IGL",
+       null
+      ],
+      [
+       "Torre de Salvación",
+       "IGL"
+      ],
+      [
+       "Mucha Agua",
+       "IGL"
+      ],
+      [
+       "Botoncillo",
+       "IGL"
+      ],
+      [
+       "La Jaguita",
+       "GO"
+      ],
+      [
+       "Las Coles",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "El Cacao",
+     "advanced": true,
+     "churches": [
+      [
+       "El Cacao",
+       "IGL"
+      ],
+      [
+       "Valle de Salvación",
+       "IGL"
+      ],
+      [
+       "Sendero de Salvación (Los Hozaderos)",
+       "GO"
+      ],
+      [
+       "Tesoro de Cristo (Los Mineros)",
+       "GO"
+      ],
+      [
+       "Camino de Esperanza (Las Tres Veredas)",
+       "GO"
+      ],
+      [
+       "Pancholo",
+       "GO"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona II",
+   "districts": [
+    {
+     "name": "San Cristóbal Central",
+     "advanced": false,
+     "churches": [
+      [
+       "San Cristóbal",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Las Flores",
+     "advanced": false,
+     "churches": [
+      [
+       "Las Flores",
+       "IGL"
+      ],
+      [
+       "El Amor (Los Nova)",
+       "IGL"
+      ],
+      [
+       "Rayo de Luz (Los Molinas)",
+       "IGL"
+      ],
+      [
+       "Villa Progreso",
+       "GO"
+      ],
+      [
+       "Luz de Puerto Rico",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "Villa Esperanza",
+     "advanced": false,
+     "churches": [
+      [
+       "Villa Esperanza",
+       "IGL"
+      ],
+      [
+       "Arca de Salvación (San Antonio)",
+       "IGL"
+      ],
+      [
+       "Luz del Valle (Samangola)",
+       "GO"
+      ],
+      [
+       "Pregoneros del Reino (Loma de los Fructuosos)",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Manantial de Salvación",
+     "advanced": true,
+     "churches": [
+      [
+       "Manantial de Salvación",
+       "IGL"
+      ],
+      [
+       "Oasis de Salvación (Sainagua)",
+       "IGL"
+      ],
+      [
+       "Oasis de Amor",
+       "GO"
+      ],
+      [
+       "Puerta de Sión",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Madre Vieja Sur",
+     "advanced": false,
+     "churches": [
+      [
+       "Madre Vieja Sur",
+       "IGL"
+      ],
+      [
+       "Remanente de Cristo (Favidrio)",
+       "IGL"
+      ],
+      [
+       "Fuente de Paz",
+       "IGL"
+      ],
+      [
+       "Villa Mercedes",
+       "IGL"
+      ],
+      [
+       "Nueva Luz (Santes)",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Madre Vieja Norte",
+     "advanced": false,
+     "churches": [
+      [
+       "Madre Vieja Norte",
+       "IGL"
+      ],
+      [
+       "Manantial de Luz (Barrio Nuevo)",
+       "IGL"
+      ],
+      [
+       "Amisadai (Barrio David)",
+       "IGL"
+      ],
+      [
+       "Manantial de Luz II",
+       "IGL"
+      ],
+      [
+       "La Estrella",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Hatillo",
+     "advanced": true,
+     "churches": [
+      [
+       "Manantial en el Desierto (Hatillo Norte)",
+       "IGL"
+      ],
+      [
+       "Fuente de Esperanza (Doña Chucha)",
+       "IGL"
+      ],
+      [
+       "Nuevo Amanecer (Los Chivos)",
+       "IGL"
+      ],
+      [
+       "Arca de Noé (Km. 26)",
+       "IGL"
+      ],
+      [
+       "Hatillo Sur",
+       "GO"
+      ],
+      [
+       "Hatillo II",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Palenque",
+     "advanced": false,
+     "churches": [
+      [
+       "Sabana Grande Palenque",
+       "IGL"
+      ],
+      [
+       "Sabana Palenque",
+       "IGL"
+      ],
+      [
+       "Juan Barón",
+       "IGL"
+      ],
+      [
+       "Najayo",
+       "IGL"
+      ],
+      [
+       "Ofasa",
+       "IGL"
+      ],
+      [
+       "Los Cajuiles",
+       "GO"
+      ],
+      [
+       "Amiel",
+       "IGL"
+      ],
+      [
+       "Dios Dirá",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Pueblo Nuevo",
+     "advanced": false,
+     "churches": [
+      [
+       "Pueblo Nuevo",
+       "IGL"
+      ],
+      [
+       "El Cerro",
+       "IGL"
+      ],
+      [
+       "Nueva Vida (Conani)",
+       "IGL"
+      ],
+      [
+       "Nueva Esperanza (San Isidro)",
+       "IGL"
+      ],
+      [
+       "Pregoneros de la Verdad",
+       "GO"
+      ],
+      [
+       "Tesoros de Bella Vista",
+       "GO"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona III",
+   "districts": [
+    {
+     "name": "Bethel",
+     "advanced": false,
+     "churches": [
+      [
+       "Bethel I",
+       "IGL"
+      ],
+      [
+       "Bethel II",
+       "IGL"
+      ],
+      [
+       "La Fidelidad I",
+       "IGL"
+      ],
+      [
+       "Salem",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Las Caobas",
+     "advanced": false,
+     "churches": [
+      [
+       "Caoba I",
+       "IGL"
+      ],
+      [
+       "Caoba II",
+       "IGL"
+      ],
+      [
+       "Caoba III (El Caliche)",
+       "IGL"
+      ],
+      [
+       "Caoba IV",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Bethania",
+     "advanced": false,
+     "churches": [
+      [
+       "Bethania",
+       "IGL"
+      ],
+      [
+       "Las Palmas I",
+       "IGL"
+      ],
+      [
+       "Las Palmas II (Eliam)",
+       "IGL"
+      ],
+      [
+       "Reparto Rosa",
+       "IGL"
+      ],
+      [
+       "Pregoneros de Esperanza",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Esmirna",
+     "advanced": false,
+     "churches": [
+      [
+       "Esmirna I",
+       "IGL"
+      ],
+      [
+       "Esmirna II (La Mina)",
+       "IGL"
+      ],
+      [
+       "Renacer para Cristo",
+       "IGL"
+      ],
+      [
+       "El Milagro",
+       "IGL"
+      ],
+      [
+       "Esmirna III",
+       "GO"
+      ],
+      [
+       "Heraldos del Palmar",
+       "IGL"
+      ],
+      [
+       "Heraldos del Abanico",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Nuevo Edén",
+     "advanced": false,
+     "churches": [
+      [
+       "Nuevo Edén",
+       "IGL"
+      ],
+      [
+       "Filadelfia",
+       "IGL"
+      ],
+      [
+       "El Amor de Manoguayabo",
+       "IGL"
+      ],
+      [
+       "Villa Nazareth",
+       "IGL"
+      ],
+      [
+       "Faro del Edén",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Remanso de Paz",
+     "advanced": false,
+     "churches": [
+      [
+       "Remanso de Paz I",
+       "IGL"
+      ],
+      [
+       "Remanente de Paz II",
+       "IGL"
+      ],
+      [
+       "Remanso de Paz (Arroyo Bonito)",
+       "IGL"
+      ],
+      [
+       "Remanso de Paz III",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Jerusalén",
+     "advanced": false,
+     "churches": [
+      [
+       "Jerusalén",
+       "IGL"
+      ],
+      [
+       "Éfeso (Villa Aura Olimpo)",
+       "GO"
+      ],
+      [
+       "Fuente de Amor (La venta)",
+       "IGL"
+      ],
+      [
+       "Filipos",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Sinaí",
+     "advanced": true,
+     "churches": [
+      [
+       "Sinaí I",
+       "IGL"
+      ],
+      [
+       "Caballona (La Hermosa)",
+       "IGL"
+      ],
+      [
+       "Refugio Eterno",
+       "IGL"
+      ],
+      [
+       "Refugio de Paz (Roalba)",
+       "IGL"
+      ],
+      [
+       "Sinaí II",
+       "GO"
+      ],
+      [
+       "Morada de Dios",
+       "GO"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona IV",
+   "districts": [
+    {
+     "name": "Redención",
+     "advanced": false,
+     "churches": [
+      [
+       "La Redención",
+       "IGL"
+      ],
+      [
+       "Redención II",
+       "GO"
+      ],
+      [
+       "Redención III (El Brisal)",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Apocalipsis Central",
+     "advanced": false,
+     "churches": [
+      [
+       "Apocalipsis I",
+       "IGL"
+      ],
+      [
+       "Apocalipsis II",
+       "IGL"
+      ],
+      [
+       "Luz en las Mercedes",
+       "IGL"
+      ],
+      [
+       "Savica",
+       "IGL"
+      ],
+      [
+       "Apocalipsis III (Luz en la 41)",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Monte de Sión",
+     "advanced": false,
+     "churches": [
+      [
+       "Monte de Sión",
+       "IGL"
+      ],
+      [
+       "Faro de Sión",
+       "IGL"
+      ],
+      [
+       "Fuente de las Aguas Vivas",
+       "IGL"
+      ],
+      [
+       "Luz de Sión",
+       "IGL"
+      ],
+      [
+       "Roca de Sión",
+       "IGL"
+      ],
+      [
+       "Vislumbre de Sión",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Remanente",
+     "advanced": false,
+     "churches": [
+      [
+       "Remanente",
+       "IGL"
+      ],
+      [
+       "Renacer",
+       "IGL"
+      ],
+      [
+       "Primicia Pablo Mella",
+       "IGL"
+      ],
+      [
+       "Misioneros del Remanente",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Heraldos de Sión",
+     "advanced": false,
+     "churches": [
+      [
+       "Heraldos de Sión",
+       "IGL"
+      ],
+      [
+       "Fe de Sión",
+       "IGL"
+      ],
+      [
+       "Mensajeros de Sión",
+       "IGL"
+      ],
+      [
+       "Fuente de las Aguas",
+       "IGL"
+      ],
+      [
+       "Voz de Salvación I",
+       "IGL"
+      ],
+      [
+       "Voz de Salvación II",
+       "IGL"
+      ],
+      [
+       "Salvación en el Progreso",
+       "IGL"
+      ],
+      [
+       "Brisas de Paz",
+       "GO"
+      ],
+      [
+       "Luz en los Prados",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Ciudad Sátelite",
+     "advanced": true,
+     "churches": [
+      [
+       "Ciudad Satélite",
+       "IGL"
+      ],
+      [
+       "Redención IV (Villa Linda)",
+       "IGL"
+      ],
+      [
+       "Fe de Jesús II",
+       "IGL"
+      ],
+      [
+       "Peniel",
+       "IGL"
+      ],
+      [
+       "Herederos de Promesa",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "Villa Altagracia",
+     "advanced": true,
+     "churches": [
+      [
+       "Villa Altagracia",
+       "IGL"
+      ],
+      [
+       "Flor del Valle (Guananito)",
+       "IGL"
+      ],
+      [
+       "La Cuchilla",
+       "IGL"
+      ],
+      [
+       "Orión Villa Altagracia",
+       "IGL"
+      ],
+      [
+       "Roca Fuerte",
+       "GO"
+      ],
+      [
+       "Luz del Puerto",
+       "GNO"
+      ],
+      [
+       "Mogotes",
+       "GNO"
+      ],
+      [
+       "El Silencio",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "Luz de Apocalipsis",
+     "advanced": false,
+     "churches": [
+      [
+       "Luz de Apocalipsis",
+       "IGL"
+      ],
+      [
+       "Encuentro de Paz",
+       "IGL"
+      ],
+      [
+       "Nuevos Horizontes",
+       "IGL"
+      ],
+      [
+       "Vislumbre Celestial",
+       "IGL"
+      ],
+      [
+       "Monte de Sión II",
+       "IGL"
+      ],
+      [
+       "Amanecer de Sión",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Agape",
+     "advanced": true,
+     "churches": [
+      [
+       "Ágape",
+       "GO"
+      ],
+      [
+       "El Roi",
+       "GNO"
+      ],
+      [
+       "Monte Moria",
+       "GNO"
+      ],
+      [
+       "Luz del Alba",
+       "GO"
+      ],
+      [
+       "Luz de Bendición",
+       "GO"
+      ],
+      [
+       "Yacot",
+       "Proyecto"
+      ],
+      [
+       "Luz del camino",
+       "Proyecto"
+      ],
+      [
+       "El Chacaro (Antigua Bendición de Dios)",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Plenitud en Cristo",
+     "advanced": true,
+     "churches": [
+      [
+       "Plenitud en Cristo (Ciénaga)",
+       "IGL"
+      ],
+      [
+       "Valle de Canaán",
+       "IGL"
+      ],
+      [
+       "Perseverancia del 14",
+       "IGL"
+      ],
+      [
+       "Manantial de Esperanza (Villa Verde)",
+       "IGL"
+      ],
+      [
+       "Roca de Sion II",
+       "IGL"
+      ],
+      [
+       "Luz de Villa Ogando",
+       "GO"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona V",
+   "districts": [
+    {
+     "name": "30 de Mayo",
+     "advanced": false,
+     "churches": [
+      [
+       "Humildad I",
+       "IGL"
+      ],
+      [
+       "Humildad II",
+       "IGL"
+      ],
+      [
+       "Humildad III",
+       "IGL"
+      ],
+      [
+       "Humildad IV (Manresa)",
+       "IGL"
+      ],
+      [
+       "Humildad VI",
+       "IGL"
+      ],
+      [
+       "Humildad VII",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Luz Eterna",
+     "advanced": false,
+     "churches": [
+      [
+       "Iglesia Nueva",
+       "IGL"
+      ],
+      [
+       "Nuevo Renacer",
+       "IGL"
+      ],
+      [
+       "Luz de Bella Vista",
+       "IGL"
+      ],
+      [
+       "Bella Vista",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Mirador Sur",
+     "advanced": false,
+     "churches": [
+      [
+       "Mirador Sur",
+       "IGL"
+      ],
+      [
+       "Regalo de Dios",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Quisqueya II",
+     "advanced": false,
+     "churches": [
+      [
+       "Quisqueya II",
+       "IGL"
+      ],
+      [
+       "Los Praditos",
+       "IGL"
+      ],
+      [
+       "Manganagua",
+       "IGL"
+      ],
+      [
+       "Los Prados",
+       "GO"
+      ],
+      [
+       "San Gerónimo",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Pérgamo I",
+     "advanced": false,
+     "churches": [
+      [
+       "Franco Creol - (Mella)",
+       "IGL"
+      ],
+      [
+       "Pregón de Pérgamo - (Agustinita)",
+       "IGL"
+      ],
+      [
+       "Bethesda de Bayona",
+       "IGL"
+      ],
+      [
+       "Luz de Pérgamo (San Miguel)",
+       "IGL"
+      ],
+      [
+       "Horeb II (Buenos Aires Herrera)",
+       "IGL"
+      ],
+      [
+       "Morija (Los Girasoles Haitianos)",
+       "IGL"
+      ],
+      [
+       "Rios de Pérgamos",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Pérgamo II",
+     "advanced": false,
+     "churches": [
+      [
+       "Horeb I (Haitiana)",
+       "IGL"
+      ],
+      [
+       "Siloé I (Hato nuevo Siloé Haitiano)",
+       "IGL"
+      ],
+      [
+       "Siloé II (Palabé)",
+       "IGL"
+      ],
+      [
+       "Siloé III (Lechería Caballona)",
+       "IGL"
+      ],
+      [
+       "Siloé IV (El Catorce Haitiano)",
+       "GO"
+      ],
+      [
+       "Efrain I - (Los Alcarrizos)",
+       "IGL"
+      ],
+      [
+       "Efrain II - (Los Alcarrizos)",
+       "IGL"
+      ],
+      [
+       "Bienvenido - (Manoguayabo)",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Pérgamo III",
+     "advanced": true,
+     "churches": [
+      [
+       "Ebenezer - (Pintura)",
+       "IGL"
+      ],
+      [
+       "Eloime -(Haina)",
+       "GO"
+      ],
+      [
+       "El Naranjal Haina",
+       "IGL"
+      ],
+      [
+       "Siloé V (Café de Herrera)",
+       "IGL"
+      ],
+      [
+       "Mahanaím I - (Las Flores (San Cristobal)",
+       "IGL"
+      ],
+      [
+       "Ríos de Vida - (Canastica San Cristobal)",
+       "GO"
+      ],
+      [
+       "Shekinah",
+       "GO"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona VI",
+   "districts": [
+    {
+     "name": "Los Jardines",
+     "advanced": false,
+     "churches": [
+      [
+       "Los Jardines",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Quisqueya Central",
+     "advanced": false,
+     "churches": [
+      [
+       "Quisqueya",
+       "IGL"
+      ],
+      [
+       "El Millón Las Praderas",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "Piantini",
+     "advanced": false,
+     "churches": [
+      [
+       "Piantini",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Naco",
+     "advanced": false,
+     "churches": [
+      [
+       "Naco",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Gazcue",
+     "advanced": false,
+     "churches": [
+      [
+       "Gazcue",
+       "IGL"
+      ],
+      [
+       "DISTRITOS, IGLESIAS Y GRUPOS ORGANIZADOS ZONA",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona VII",
+   "districts": [
+    {
+     "name": "Haina I",
+     "advanced": false,
+     "churches": [
+      [
+       "Haina",
+       "IGL"
+      ],
+      [
+       "Cristo Fuente de Vida",
+       "IGL"
+      ],
+      [
+       "Manantial de Vida",
+       "IGL"
+      ],
+      [
+       "Vista Mar",
+       "IGL"
+      ],
+      [
+       "Embajadores de Vida",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Sabaneta",
+     "advanced": false,
+     "churches": [
+      [
+       "Sabaneta",
+       "IGL"
+      ],
+      [
+       "Valle de Esperanza",
+       "IGL"
+      ],
+      [
+       "La Feliciana",
+       "IGL"
+      ],
+      [
+       "Monte Largo I (Luz en monte largo)",
+       "IGL"
+      ],
+      [
+       "Luz en el Cajuilito",
+       "GO"
+      ],
+      [
+       "Luz en el Carril",
+       "GO"
+      ],
+      [
+       "Bendaño",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "Itabo-Nigua",
+     "advanced": true,
+     "churches": [
+      [
+       "Itabo",
+       "IGL"
+      ],
+      [
+       "Cambelén",
+       "IGL"
+      ],
+      [
+       "Puerta Blanca (Nigua)",
+       "IGL"
+      ],
+      [
+       "Esperanza de Salvación (Buenos Aires - Boca de Nigua)",
+       "IGL"
+      ],
+      [
+       "Luz que Resplandece (Yogo - Yogo)",
+       "IGL"
+      ],
+      [
+       "La Luz del Mundo",
+       "GO"
+      ],
+      [
+       "Remanente de Salvación (Loma de San Nicolás)",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Villa Lisa (Haina II)",
+     "advanced": false,
+     "churches": [
+      [
+       "Villa Lisa (Haina II)",
+       "IGL"
+      ],
+      [
+       "Barsequillo",
+       "IGL"
+      ],
+      [
+       "Camboya de Haina II",
+       "IGL"
+      ],
+      [
+       "Humildad V (Vista del Valle)",
+       "IGL"
+      ],
+      [
+       "Villa María",
+       "IGL"
+      ],
+      [
+       "Luz del Edén",
+       "IGL"
+      ],
+      [
+       "Barsequillo II (Los Cocos)",
+       "IGL"
+      ],
+      [
+       "Faro de Salvación",
+       "GO"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona VIII",
+   "districts": [
+    {
+     "name": "Linaje Real",
+     "advanced": false,
+     "churches": [
+      [
+       "Linaje Real",
+       "IGL"
+      ],
+      [
+       "Alto Arroyo Hondo",
+       "GO"
+      ],
+      [
+       "Revival Church",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "Arroyo Hondo",
+     "advanced": false,
+     "churches": [
+      [
+       "Arroyo Hondo Central",
+       "IGL"
+      ],
+      [
+       "Ríos de Esperanza",
+       "IGL"
+      ],
+      [
+       "Jardines Celestiales",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Colinas del Norte",
+     "advanced": false,
+     "churches": [
+      [
+       "Colinas del Norte",
+       "IGL"
+      ],
+      [
+       "Carmen Renata III",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Pantoja",
+     "advanced": false,
+     "churches": [
+      [
+       "Pantoja",
+       "IGL"
+      ],
+      [
+       "Los Humildes",
+       "IGL"
+      ],
+      [
+       "Nueva Canaán",
+       "IGL"
+      ],
+      [
+       "Camino de Luz (Palmarejito)",
+       "GO"
+      ],
+      [
+       "Fuente de Luz",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Ángeles de Luz",
+     "advanced": false,
+     "churches": [
+      [
+       "Ángeles de Luz",
+       "IGL"
+      ],
+      [
+       "Mensajeros de Luz",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Girasoles",
+     "advanced": false,
+     "churches": [
+      [
+       "Los Girasoles",
+       "IGL"
+      ],
+      [
+       "Los Girasoles II",
+       "IGL"
+      ],
+      [
+       "Los Girasoles III",
+       "IGL"
+      ],
+      [
+       "Roca Eterna",
+       "IGL"
+      ],
+      [
+       "Samaria (Reparto Samaria)",
+       "IGL"
+      ],
+      [
+       "Fuente de Salvación",
+       "GO"
+      ],
+      [
+       "El Fuerte Pregón II",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Maranatha",
+     "advanced": false,
+     "churches": [
+      [
+       "Maranatha",
+       "IGL"
+      ],
+      [
+       "Los Ángeles",
+       "IGL"
+      ],
+      [
+       "Rio Jordán",
+       "GO"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona IX",
+   "districts": [
+    {
+     "name": "La Paz",
+     "advanced": false,
+     "churches": [
+      [
+       "La Paz",
+       "IGL"
+      ],
+      [
+       "Yireh",
+       "IGL"
+      ],
+      [
+       "Huellas de Jesús",
+       "GO"
+      ],
+      [
+       "Luz de Paz",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Nazaret",
+     "advanced": false,
+     "churches": [
+      [
+       "Nazaret",
+       "IGL"
+      ],
+      [
+       "Luz de Nazaret",
+       "IGL"
+      ],
+      [
+       "La Voz de la Esperanza",
+       "IGL"
+      ],
+      [
+       "Puerto Isabela",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "Mella",
+     "advanced": false,
+     "churches": [
+      [
+       "Mella Central",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Misionera de Paz",
+     "advanced": false,
+     "churches": [
+      [
+       "Misionera de Paz",
+       "IGL"
+      ],
+      [
+       "Ciudad Nueva",
+       "IGL"
+      ],
+      [
+       "Tres Ángeles",
+       "IGL"
+      ],
+      [
+       "La Felicidad",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "La Agustina",
+     "advanced": false,
+     "churches": [
+      [
+       "La Agustina",
+       "IGL"
+      ],
+      [
+       "Fuerte Pregón",
+       "IGL"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona X",
+   "districts": [
+    {
+     "name": "Canastica",
+     "advanced": false,
+     "churches": [
+      [
+       "Canastica",
+       "IGL"
+      ],
+      [
+       "Enmanuel",
+       "IGL"
+      ],
+      [
+       "Faro de Amor",
+       "IGL"
+      ],
+      [
+       "Canastica II",
+       "IGL"
+      ],
+      [
+       "Colinas de bendición",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "Shalom Km 5",
+     "advanced": false,
+     "churches": [
+      [
+       "Shamlom Km 5",
+       "IGL"
+      ],
+      [
+       "La Altagracia (Fuente de Vida)",
+       "IGL"
+      ],
+      [
+       "El Cuatro (Faro de Luz)",
+       "IGL"
+      ],
+      [
+       "Faro de Esperanza (Cambita Uribe)",
+       "IGL"
+      ],
+      [
+       "Sterling",
+       "IGL"
+      ],
+      [
+       "Los Toros",
+       "IGL"
+      ],
+      [
+       "Faro de Bendición (El Fondo)",
+       "GO"
+      ],
+      [
+       "Shalom II",
+       "GO"
+      ]
+     ]
+    },
+    {
+     "name": "Sendero de Luz",
+     "advanced": false,
+     "churches": [
+      [
+       "Sendero de Luz (La Guandulera)",
+       "IGL"
+      ],
+      [
+       "Manantial de Amor (Moscú)",
+       "IGL"
+      ],
+      [
+       "Sendero de Luz II (5 de abril)",
+       "IGL"
+      ],
+      [
+       "Villa Fundación",
+       "IGL"
+      ],
+      [
+       "Sendero de Esperanza",
+       "GNO"
+      ],
+      [
+       "Manantial de Paz",
+       "GNO"
+      ],
+      [
+       "Manantial de Aguas Vivas",
+       "GNO"
+      ]
+     ]
+    },
+    {
+     "name": "Luz Divina",
+     "advanced": false,
+     "churches": [
+      [
+       "Luz Divina I (La Lechería)",
+       "IGL"
+      ],
+      [
+       "Luz Divina II",
+       "IGL"
+      ],
+      [
+       "Luz Divina III",
+       "GO"
+      ],
+      [
+       "Arca de Pacto (Doña Ana I)",
+       "IGL"
+      ],
+      [
+       "Doña Ana II",
+       "IGL"
+      ],
+      [
+       "Ingenio Nuevo",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Yaguate",
+     "advanced": false,
+     "churches": [
+      [
+       "Yaguate",
+       "IGL"
+      ],
+      [
+       "Semana Santa",
+       "IGL"
+      ],
+      [
+       "Mana de Yaguate",
+       "GO"
+      ],
+      [
+       "Lucas Días",
+       "GO"
+      ],
+      [
+       "Ministerios Carcelarios (Preventiva Hombres, Najayo Mujeres, Bienvenido |Carcel de menores| Batey, Carcel Ciudad del Niño |Caballona|)",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Hato Damas",
+     "advanced": false,
+     "churches": [
+      [
+       "Hato Damas",
+       "IGL"
+      ],
+      [
+       "El Amor de Dios (El Pomier)",
+       "IGL"
+      ],
+      [
+       "La Rosa",
+       "IGL"
+      ],
+      [
+       "Luz del Sendero (San Francisco)",
+       "GO"
+      ],
+      [
+       "Jamey",
+       "GNO"
+      ],
+      [
+       "Daza",
+       "GNO"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "adn": [
+  {
+   "name": "Zona I",
+   "districts": [
+    {
+     "name": "Central Santiago",
+     "advanced": false,
+     "churches": [
+      [
+       "Iglesia Central",
+       "IGL"
+      ],
+      [
+       "Canaan",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Orión",
+     "advanced": false,
+     "churches": [
+      [
+       "Orión Central",
+       "IGL"
+      ],
+      [
+       "Los Castillos",
+       null
+      ],
+      [
+       "Luz Celestial",
+       null
+      ],
+      [
+       "Yabanal",
+       null
+      ],
+      [
+       "Hato Mayor/Luz de Esperanza",
+       null
+      ],
+      [
+       "Sinaí",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Galilea",
+     "advanced": true,
+     "churches": [
+      [
+       "Galilea Barranquita",
+       "IGL"
+      ],
+      [
+       "Bethesda",
+       null
+      ],
+      [
+       "Villa Liberación",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Bethania",
+     "advanced": false,
+     "churches": [
+      [
+       "Bethania Central",
+       "IGL"
+      ],
+      [
+       "Vista Linda",
+       null
+      ],
+      [
+       "Horeb",
+       null
+      ],
+      [
+       "Filadelfia",
+       null
+      ],
+      [
+       "Manantial de Luz",
+       null
+      ],
+      [
+       "Los Prados",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Bella Vista",
+     "advanced": false,
+     "churches": [
+      [
+       "Arrollo Hondo/Bello Atardecer",
+       "IGL"
+      ],
+      [
+       "Luz del valla (la charca)",
+       null
+      ],
+      [
+       "Arroyo Hondo Abajo",
+       null
+      ],
+      [
+       "Avanzada Arroyo Hondo - Pr Gerson Hernández",
+       null
+      ],
+      [
+       "Ágape Central",
+       "IGL"
+      ],
+      [
+       "Maranatha 1",
+       null
+      ],
+      [
+       "Maranatha 2",
+       null
+      ],
+      [
+       "Rosa de Saron",
+       null
+      ],
+      [
+       "Emmanuel",
+       null
+      ],
+      [
+       "El camino",
+       null
+      ],
+      [
+       "La felicidad",
+       null
+      ],
+      [
+       "La Odisea",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Shalom",
+     "advanced": false,
+     "churches": [
+      [
+       "Haitiana Central",
+       "IGL"
+      ],
+      [
+       "Yapur Dumit I /La Fuente",
+       null
+      ],
+      [
+       "Yapur Dumit II",
+       null
+      ],
+      [
+       "Botoncillo",
+       null
+      ],
+      [
+       "Platanal",
+       null
+      ],
+      [
+       "Cuesta Abajo",
+       null
+      ],
+      [
+       "Barrio Lindo",
+       null
+      ],
+      [
+       "Estancia del Yaque",
+       null
+      ],
+      [
+       "Almacigos",
+       null
+      ],
+      [
+       "Pontezuela",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Shekinah",
+     "advanced": true,
+     "churches": [
+      [
+       "Los Salados Central",
+       "IGL"
+      ],
+      [
+       "Villa Gonzalez",
+       null
+      ],
+      [
+       "Gurabo",
+       null
+      ],
+      [
+       "Los Molinos",
+       null
+      ],
+      [
+       "Cecara",
+       null
+      ],
+      [
+       "Jacagua",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "La Sierra",
+     "advanced": true,
+     "churches": [
+      [
+       "Galaad central",
+       "IGL"
+      ],
+      [
+       "Galaad II",
+       null
+      ],
+      [
+       "El Rubio",
+       null
+      ],
+      [
+       "El camino, Janico",
+       null
+      ],
+      [
+       "Sabana Iglesia",
+       null
+      ],
+      [
+       "La Manacla",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona II",
+   "districts": [
+    {
+     "name": "Tamboril",
+     "advanced": false,
+     "churches": [
+      [
+       "Fuente de Vida Central",
+       "IGL"
+      ],
+      [
+       "Fuente de Salvación",
+       null
+      ],
+      [
+       "Fuente De Esperanza Don Pedro",
+       null
+      ],
+      [
+       "Jerusalén",
+       null
+      ],
+      [
+       "Rayo de Luz",
+       null
+      ],
+      [
+       "Capernaum Las Palomas",
+       null
+      ],
+      [
+       "Paraíso Licey",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Sion",
+     "advanced": false,
+     "churches": [
+      [
+       "Sión Central",
+       "IGL"
+      ],
+      [
+       "Jardines de Sión",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Amanecer",
+     "advanced": false,
+     "churches": [
+      [
+       "La Redención Central",
+       "IGL"
+      ]
+     ]
+    },
+    {
+     "name": "Moca",
+     "advanced": false,
+     "churches": [
+      [
+       "Los Rieles Central",
+       "IGL"
+      ],
+      [
+       "Evenezer",
+       null
+      ],
+      [
+       "Cecara",
+       null
+      ],
+      [
+       "Cordero de Dios",
+       null
+      ],
+      [
+       "Maranatha",
+       null
+      ],
+      [
+       "El edén",
+       null
+      ],
+      [
+       "Nuevo Amanecer",
+       null
+      ],
+      [
+       "Moca central",
+       "IGL"
+      ],
+      [
+       "Rosa de Saron",
+       null
+      ],
+      [
+       "La Fe",
+       null
+      ],
+      [
+       "Reconciliación",
+       null
+      ],
+      [
+       "Monte de la Jagua",
+       null
+      ],
+      [
+       "Shekina",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Jábaba",
+     "advanced": false,
+     "churches": [
+      [
+       "Jababa Central",
+       "IGL"
+      ],
+      [
+       "La Sabana",
+       null
+      ],
+      [
+       "Cacique",
+       null
+      ],
+      [
+       "La manzana",
+       null
+      ],
+      [
+       "Pioneros de Cristo",
+       null
+      ],
+      [
+       "Renacer",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Los Tres Angeles-(Moca II)",
+     "advanced": true,
+     "churches": [
+      [
+       "Los Tres Angeles Central",
+       "IGL"
+      ],
+      [
+       "San Víctor",
+       null
+      ],
+      [
+       "Villa Cafetalera",
+       null
+      ],
+      [
+       "La Puente",
+       null
+      ],
+      [
+       "El Catey",
+       null
+      ],
+      [
+       "Palma Herrada",
+       null
+      ],
+      [
+       "Villa Trina",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona III",
+   "districts": [
+    {
+     "name": "Belén",
+     "advanced": false,
+     "churches": [
+      [
+       "Belén Central",
+       "IGL"
+      ],
+      [
+       "Emanuel Rafey",
+       null
+      ],
+      [
+       "Quinigua",
+       null
+      ],
+      [
+       "Faro I",
+       null
+      ],
+      [
+       "Faro II",
+       null
+      ],
+      [
+       "Banegas",
+       null
+      ],
+      [
+       "Bethesda",
+       null
+      ],
+      [
+       "Jerusalén",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Libertad",
+     "advanced": false,
+     "churches": [
+      [
+       "Libertad central",
+       "IGL"
+      ],
+      [
+       "Monte de Sión",
+       null
+      ],
+      [
+       "La Cienega",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Caridad",
+     "advanced": false,
+     "churches": [
+      [
+       "Caridad Central",
+       "IGL"
+      ],
+      [
+       "Esperanza",
+       null
+      ],
+      [
+       "Israel",
+       null
+      ],
+      [
+       "Omega",
+       null
+      ],
+      [
+       "Remanente",
+       null
+      ],
+      [
+       "Getsemani",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Bethel",
+     "advanced": false,
+     "churches": [
+      [
+       "Bethel Central",
+       "IGL"
+      ],
+      [
+       "Renacer",
+       null
+      ],
+      [
+       "Esmirna",
+       null
+      ],
+      [
+       "La Fe",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Hermosa",
+     "advanced": false,
+     "churches": [
+      [
+       "La Hermosa Central",
+       "IGL"
+      ],
+      [
+       "La Piña",
+       null
+      ],
+      [
+       "Satelite, Manantial de Luz",
+       null
+      ],
+      [
+       "Alfa I",
+       null
+      ],
+      [
+       "Alfa II",
+       null
+      ],
+      [
+       "Amanecer",
+       null
+      ],
+      [
+       "Hermosa II",
+       null
+      ],
+      [
+       "Hermosa III",
+       null
+      ],
+      [
+       "Monte de Sión",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Navarrete",
+     "advanced": false,
+     "churches": [
+      [
+       "Navarrete Central",
+       "IGL"
+      ],
+      [
+       "Palmar Arriba",
+       null
+      ],
+      [
+       "La Tinaja",
+       null
+      ],
+      [
+       "Villa González",
+       null
+      ],
+      [
+       "Mizpa",
+       null
+      ],
+      [
+       "Capilla",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona IV",
+   "districts": [
+    {
+     "name": "Puerto Plata",
+     "advanced": false,
+     "churches": [
+      [
+       "Puerto Plata Central",
+       "IGL"
+      ],
+      [
+       "Cafemba",
+       null
+      ],
+      [
+       "El Javillar/Getsemani",
+       null
+      ],
+      [
+       "Rayo De Luz",
+       null
+      ],
+      [
+       "La Misericordia",
+       null
+      ],
+      [
+       "Principe de Paz",
+       null
+      ],
+      [
+       "Antorcha de Cristo",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Buen Pastor",
+     "advanced": false,
+     "churches": [
+      [
+       "Buen Pastor",
+       "IGL"
+      ],
+      [
+       "Monte de Sion",
+       null
+      ],
+      [
+       "Israel",
+       null
+      ],
+      [
+       "Bethel",
+       null
+      ],
+      [
+       "Manada Pequeña",
+       null
+      ],
+      [
+       "Emmanuel, San Marcos",
+       null
+      ],
+      [
+       "Getsemani",
+       null
+      ],
+      [
+       "Hija de Sion",
+       null
+      ],
+      [
+       "Lirios de los Valles",
+       null
+      ],
+      [
+       "Mensajera d Luz",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Rey de Reyes",
+     "advanced": false,
+     "churches": [
+      [
+       "Rey de Reyes",
+       "IGL"
+      ],
+      [
+       "Hija del Rey",
+       null
+      ],
+      [
+       "Valle de Paz",
+       null
+      ],
+      [
+       "Juan Pio",
+       null
+      ],
+      [
+       "La Union de Sosua",
+       null
+      ],
+      [
+       "Peniel",
+       null
+      ],
+      [
+       "Yasica",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Sosua",
+     "advanced": true,
+     "churches": [
+      [
+       "Los Algodones",
+       null
+      ],
+      [
+       "Montellano",
+       null
+      ],
+      [
+       "Sinaí (Muñoz)",
+       null
+      ],
+      [
+       "Sinaí 2",
+       null
+      ],
+      [
+       "Renacer, Rey de Reyes",
+       null
+      ],
+      [
+       "Bethel Sosua Haitiano)",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Luperon",
+     "advanced": false,
+     "churches": [
+      [
+       "Central Luperón",
+       "IGL"
+      ],
+      [
+       "Las Maras",
+       null
+      ],
+      [
+       "Candelon",
+       null
+      ],
+      [
+       "El Castillo",
+       null
+      ],
+      [
+       "Las Landras",
+       null
+      ],
+      [
+       "El Jamo",
+       null
+      ],
+      [
+       "Las Cruces",
+       null
+      ],
+      [
+       "Novillero",
+       null
+      ],
+      [
+       "Angostura",
+       null
+      ],
+      [
+       "Vuelta Larga",
+       null
+      ],
+      [
+       "Filadelfia",
+       null
+      ],
+      [
+       "Sendero de Esperanza",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Imbert",
+     "advanced": false,
+     "churches": [
+      [
+       "Ágape Central",
+       "IGL"
+      ],
+      [
+       "Colorada Abajo - Paraiso",
+       null
+      ],
+      [
+       "Saballo/Pilares de Fe",
+       null
+      ],
+      [
+       "Maimón/Las Tejadas/Herederos del Rey",
+       null
+      ],
+      [
+       "Galilea Colorada Arriba",
+       null
+      ],
+      [
+       "Altamira/Faro de Luz",
+       null
+      ],
+      [
+       "Quebrada Hobda / Roca Eterna",
+       null
+      ],
+      [
+       "Los Caños - Rio de Vida",
+       null
+      ],
+      [
+       "Barrabas (Bethel 2)",
+       null
+      ],
+      [
+       "Los Bonillas, ( Bethel )",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Gaspar Hernandez",
+     "advanced": false,
+     "churches": [
+      [
+       "Gaspar Hernandez",
+       "IGL"
+      ],
+      [
+       "Batey Ginebra",
+       null
+      ],
+      [
+       "Villa Progreso",
+       null
+      ],
+      [
+       "Cabarete",
+       null
+      ],
+      [
+       "Los Brazos",
+       null
+      ],
+      [
+       "Grupo Haitiano/Sabaneta",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Villa Isabela",
+     "advanced": false,
+     "churches": [
+      [
+       "Central Isabela",
+       "IGL"
+      ],
+      [
+       "Esmirna",
+       null
+      ],
+      [
+       "Belloso/La Paz",
+       null
+      ],
+      [
+       "Ranchito",
+       null
+      ],
+      [
+       "Cerro de Nava",
+       null
+      ],
+      [
+       "Proyecto Ama/Nuevo Esperanza",
+       null
+      ],
+      [
+       "Laguna Grande",
+       null
+      ],
+      [
+       "Estero Hondo",
+       null
+      ],
+      [
+       "Las Eneas",
+       null
+      ],
+      [
+       "La jaiba/Judà",
+       null
+      ],
+      [
+       "Dieguito/Ebenezer",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Mamey",
+     "advanced": false,
+     "churches": [
+      [
+       "Guananico Plantación",
+       "IGL"
+      ],
+      [
+       "Unigica",
+       null
+      ],
+      [
+       "Guananico Peniel",
+       null
+      ],
+      [
+       "Vista Alegre",
+       null
+      ],
+      [
+       "Navas",
+       null
+      ],
+      [
+       "Maranatha",
+       null
+      ],
+      [
+       "Gualete",
+       null
+      ],
+      [
+       "El Eden Hoya Grande",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona V",
+   "districts": [
+    {
+     "name": "Montecristi",
+     "advanced": false,
+     "churches": [
+      [
+       "Central Montecristi",
+       "IGL"
+      ],
+      [
+       "El vigiador",
+       null
+      ],
+      [
+       "Nuevo Amanecer",
+       null
+      ],
+      [
+       "Horeb",
+       null
+      ],
+      [
+       "Baitoal",
+       null
+      ],
+      [
+       "Villa García",
+       null
+      ],
+      [
+       "Palo Verde",
+       null
+      ],
+      [
+       "Agape",
+       null
+      ],
+      [
+       "Manzanillo",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Guayubín",
+     "advanced": true,
+     "churches": [
+      [
+       "Villa Vasquez",
+       "IGL"
+      ],
+      [
+       "La Esperanza",
+       null
+      ],
+      [
+       "Buen Hombre",
+       null
+      ],
+      [
+       "Castañuelas",
+       null
+      ],
+      [
+       "Los Limones",
+       null
+      ],
+      [
+       "La Felicidad",
+       null
+      ],
+      [
+       "N.J (haitiana)",
+       null
+      ],
+      [
+       "Las Matas de Sta Cruz",
+       null
+      ],
+      [
+       "Villa Vasquez -",
+       null
+      ],
+      [
+       "Pr.",
+       null
+      ],
+      [
+       "Romny Peñaló",
+       null
+      ],
+      [
+       "Guayubín",
+       "IGL"
+      ],
+      [
+       "Paz y Amor",
+       null
+      ],
+      [
+       "Luz y vida",
+       null
+      ],
+      [
+       "Santa Cruz",
+       null
+      ],
+      [
+       "Galilea",
+       null
+      ],
+      [
+       "Juan Gomez",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Dajabon",
+     "advanced": false,
+     "churches": [
+      [
+       "Dajabon",
+       "IGL"
+      ],
+      [
+       "Cañongo",
+       null
+      ],
+      [
+       "La Vigia",
+       null
+      ],
+      [
+       "El abanico",
+       null
+      ],
+      [
+       "Partido",
+       null
+      ],
+      [
+       "El pino",
+       null
+      ],
+      [
+       "Plan I",
+       null
+      ],
+      [
+       "Plan II",
+       null
+      ],
+      [
+       "La Avanzada",
+       null
+      ],
+      [
+       "El limón",
+       null
+      ],
+      [
+       "Loma de Cabrera",
+       null
+      ],
+      [
+       "Restauración",
+       null
+      ],
+      [
+       "Carrizal",
+       null
+      ],
+      [
+       "Josué (Grupo Haitiano)",
+       null
+      ],
+      [
+       "El Cajuil",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Santiago Rodriguez",
+     "advanced": false,
+     "churches": [
+      [
+       "Luz del Camino",
+       null
+      ],
+      [
+       "Los Quemados",
+       null
+      ],
+      [
+       "Monción",
+       "IGL"
+      ],
+      [
+       "Buena Fe (La Paz)",
+       null
+      ],
+      [
+       "El higuero",
+       null
+      ],
+      [
+       "Villa Los Almácigos",
+       null
+      ],
+      [
+       "La Lana",
+       null
+      ],
+      [
+       "La Leonor",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Esperanza",
+     "advanced": false,
+     "churches": [
+      [
+       "Esperanza Central",
+       "IGL"
+      ],
+      [
+       "Luz de Esperanza II",
+       null
+      ],
+      [
+       "Batey II",
+       null
+      ],
+      [
+       "Damajagua",
+       null
+      ],
+      [
+       "La Fe",
+       null
+      ],
+      [
+       "El amor /Laguna Salada",
+       null
+      ],
+      [
+       "Monte de los Olivos",
+       null
+      ],
+      [
+       "Jaibon I",
+       null
+      ],
+      [
+       "Jaibon II (Cielos Abiertos)",
+       null
+      ],
+      [
+       "Jaibon III (Clamor Final)",
+       null
+      ],
+      [
+       "Remanente/Cruce de Guayacanes",
+       null
+      ],
+      [
+       "Hatillo Palma",
+       null
+      ],
+      [
+       "La Guajaca",
+       null
+      ],
+      [
+       "Arroyo Caña",
+       null
+      ],
+      [
+       "Villa Elisa",
+       null
+      ],
+      [
+       "Derramadero",
+       null
+      ],
+      [
+       "Jicomé",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Mao",
+     "advanced": false,
+     "churches": [
+      [
+       "Mao Central",
+       "IGL"
+      ],
+      [
+       "La Unión",
+       null
+      ],
+      [
+       "Pueblo Nuevo",
+       null
+      ],
+      [
+       "Guatapanal",
+       null
+      ],
+      [
+       "Boruco",
+       null
+      ],
+      [
+       "Barrio Davíd",
+       null
+      ],
+      [
+       "Los Dos Olivos",
+       null
+      ],
+      [
+       "El Amor CC",
+       null
+      ],
+      [
+       "Luz en el Camino",
+       null
+      ],
+      [
+       "Nuevo Amanecer",
+       null
+      ],
+      [
+       "La Gloria de Dios",
+       null
+      ],
+      [
+       "Amina",
+       null
+      ],
+      [
+       "La Reforma",
+       null
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "adne": [
+  {
+   "name": "Zona I",
+   "districts": [
+    {
+     "name": "San Francisco 1",
+     "advanced": false,
+     "churches": [
+      [
+       "San Francisco Central",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "San Francisco 2",
+     "advanced": false,
+     "churches": [
+      [
+       "Esmirna",
+       null
+      ],
+      [
+       "Fari de Cristo",
+       null
+      ],
+      [
+       "Faro de Luz",
+       null
+      ],
+      [
+       "La Peña de Oreb",
+       null
+      ],
+      [
+       "Manantial de Fe",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "San Francisco 3",
+     "advanced": false,
+     "churches": [
+      [
+       "Maranatha",
+       null
+      ],
+      [
+       "Luz de Esperanza",
+       null
+      ],
+      [
+       "La Esperanza",
+       null
+      ],
+      [
+       "Mensajero de Paz",
+       null
+      ],
+      [
+       "Faro de Salvación",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "San Francisco 4",
+     "advanced": false,
+     "churches": [
+      [
+       "Manantial de Vida (La Piña)",
+       null
+      ],
+      [
+       "Espinola",
+       null
+      ],
+      [
+       "Nueva Jerusalen",
+       null
+      ],
+      [
+       "Los Jardines",
+       null
+      ],
+      [
+       "Valle de Sarón (Atabalero)",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Castillo",
+     "advanced": false,
+     "churches": [
+      [
+       "Jesús Salvador",
+       null
+      ],
+      [
+       "Bethania Yaiba",
+       null
+      ],
+      [
+       "La Fe de Jesús",
+       null
+      ],
+      [
+       "La Hermosa",
+       null
+      ],
+      [
+       "La Verdad Presente",
+       null
+      ],
+      [
+       "Nazaret",
+       null
+      ],
+      [
+       "Heroes de la Fe",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Salcedo",
+     "advanced": false,
+     "churches": [
+      [
+       "Salcedo",
+       null
+      ],
+      [
+       "Villa Tapia",
+       null
+      ],
+      [
+       "Tenares",
+       null
+      ],
+      [
+       "San José de Conuco",
+       null
+      ],
+      [
+       "Los Aracenes",
+       null
+      ],
+      [
+       "La Yaguisa",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona II",
+   "districts": [
+    {
+     "name": "Sonador",
+     "advanced": false,
+     "churches": [
+      [
+       "Sonador",
+       null
+      ],
+      [
+       "La Colonia 1",
+       null
+      ],
+      [
+       "La Colonia 2",
+       null
+      ],
+      [
+       "Nueva Jerusalén 1",
+       null
+      ],
+      [
+       "Nueva Jerusalén 2",
+       null
+      ],
+      [
+       "La Matita",
+       null
+      ],
+      [
+       "Las Palmas",
+       null
+      ],
+      [
+       "Los Dies Mandamientos",
+       null
+      ],
+      [
+       "Rincon de Yuboa",
+       null
+      ],
+      [
+       "Ingenio",
+       null
+      ],
+      [
+       "La Ceibita",
+       null
+      ],
+      [
+       "Franco Creole",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Bonao",
+     "advanced": false,
+     "churches": [
+      [
+       "Central Bonao",
+       null
+      ],
+      [
+       "Jayaco 1",
+       null
+      ],
+      [
+       "Jayaco 2",
+       null
+      ],
+      [
+       "Juma Bejucal",
+       null
+      ],
+      [
+       "Los Arroces",
+       null
+      ],
+      [
+       "Los Transformadores",
+       null
+      ],
+      [
+       "Cruce del Blanco",
+       null
+      ],
+      [
+       "Iglesia del 8",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Bonao 2",
+     "advanced": false,
+     "churches": [
+      [
+       "Alfa",
+       null
+      ],
+      [
+       "Omega",
+       null
+      ],
+      [
+       "Nuevo Edén",
+       null
+      ],
+      [
+       "Renacer",
+       null
+      ],
+      [
+       "Sinaí Haitiano",
+       null
+      ],
+      [
+       "Juma",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Piedra Blanca",
+     "advanced": false,
+     "churches": [
+      [
+       "Getsemaní",
+       null
+      ],
+      [
+       "Los Tres Ángeles",
+       null
+      ],
+      [
+       "Faro de Cristo",
+       null
+      ],
+      [
+       "Juan Adrián",
+       null
+      ],
+      [
+       "Luz de Esperanza",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Maimón",
+     "advanced": false,
+     "churches": [
+      [
+       "Jardín del Edén",
+       null
+      ],
+      [
+       "La Fe de Jesús",
+       null
+      ],
+      [
+       "Jardín Celestial",
+       null
+      ],
+      [
+       "El Nuevo Edén",
+       null
+      ],
+      [
+       "Caballero",
+       null
+      ],
+      [
+       "Huerto del Edén",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "UNAD",
+     "advanced": false,
+     "churches": [
+      [
+       "Iglesia Universitaria",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona III",
+   "districts": [
+    {
+     "name": "Arenoso",
+     "advanced": false,
+     "churches": [
+      [
+       "David",
+       null
+      ],
+      [
+       "Arenoso",
+       null
+      ],
+      [
+       "La Felicidad",
+       null
+      ],
+      [
+       "La Reforma",
+       null
+      ],
+      [
+       "Paraguay",
+       null
+      ],
+      [
+       "Perseverancia",
+       null
+      ],
+      [
+       "Villa Riva",
+       null
+      ],
+      [
+       "El Aguacate",
+       null
+      ],
+      [
+       "Yabacoa",
+       null
+      ],
+      [
+       "Emmanuel",
+       null
+      ],
+      [
+       "EL Amor",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Cabrera",
+     "advanced": false,
+     "churches": [
+      [
+       "Cabrera",
+       null
+      ],
+      [
+       "Cabrera Haitiano",
+       null
+      ],
+      [
+       "La Entrada",
+       null
+      ],
+      [
+       "La Llamada",
+       null
+      ],
+      [
+       "Las Abejas",
+       null
+      ],
+      [
+       "Rio San Juan",
+       null
+      ],
+      [
+       "Romerillo",
+       null
+      ],
+      [
+       "Nuevo Amanecer",
+       null
+      ],
+      [
+       "Nueva Luz",
+       null
+      ],
+      [
+       "La Jagua",
+       null
+      ],
+      [
+       "Abreu",
+       null
+      ],
+      [
+       "Bobita",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Las Coles",
+     "advanced": false,
+     "churches": [
+      [
+       "Ebenezer",
+       null
+      ],
+      [
+       "Jesús el Rey",
+       null
+      ],
+      [
+       "Vislumbre de Esperanza",
+       null
+      ],
+      [
+       "Bebedero (La Jagua)",
+       null
+      ],
+      [
+       "Arca de Salvación",
+       null
+      ],
+      [
+       "Arca de Noé (El Jobo)",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Nagua",
+     "advanced": false,
+     "churches": [
+      [
+       "Nagua Central",
+       null
+      ],
+      [
+       "El Factor",
+       null
+      ],
+      [
+       "Esmirna K3",
+       null
+      ],
+      [
+       "Las Cuarentas",
+       null
+      ],
+      [
+       "Las Quinientas",
+       null
+      ],
+      [
+       "Los Limones",
+       null
+      ],
+      [
+       "Pueblo Nuevo",
+       null
+      ],
+      [
+       "Radio Amanecer",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Nagua 2",
+     "advanced": false,
+     "churches": [
+      [
+       "Confraternidad",
+       null
+      ],
+      [
+       "Baoba del Piñal",
+       null
+      ],
+      [
+       "Jardín del Edén",
+       null
+      ],
+      [
+       "Laguna del Caimán",
+       null
+      ],
+      [
+       "Payita",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona IV",
+   "districts": [
+    {
+     "name": "Cotui 1",
+     "advanced": false,
+     "churches": [
+      [
+       "Cotui",
+       null
+      ],
+      [
+       "El Amor",
+       null
+      ],
+      [
+       "La Cruz",
+       null
+      ],
+      [
+       "La Estancia",
+       null
+      ],
+      [
+       "Sambrana",
+       null
+      ],
+      [
+       "Las Tres Bocas",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Cotui 2",
+     "advanced": false,
+     "churches": [
+      [
+       "Angelina",
+       null
+      ],
+      [
+       "Hernando Alonzo 1",
+       null
+      ],
+      [
+       "Hernando Alonzo 2",
+       null
+      ],
+      [
+       "Jima Arriba",
+       null
+      ],
+      [
+       "Las Guaranas",
+       null
+      ],
+      [
+       "Luz Angelical",
+       null
+      ],
+      [
+       "Luz Para nuestros Tiempos",
+       null
+      ],
+      [
+       "Nueva Luz",
+       null
+      ],
+      [
+       "Renacer",
+       null
+      ],
+      [
+       "Fantino Haitiano",
+       null
+      ],
+      [
+       "Jima Haitiano",
+       null
+      ],
+      [
+       "Las Guanas Haitiano",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Cotui 3",
+     "advanced": false,
+     "churches": [
+      [
+       "Esmirna",
+       null
+      ],
+      [
+       "Cevico",
+       null
+      ],
+      [
+       "Libertad en Cristo",
+       null
+      ],
+      [
+       "Maguaca",
+       null
+      ],
+      [
+       "Paralelos",
+       null
+      ],
+      [
+       "Plan Piloto",
+       null
+      ],
+      [
+       "Vista del Valle",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Cotui 4",
+     "advanced": false,
+     "churches": [
+      [
+       "Soledad 1",
+       null
+      ],
+      [
+       "Soledad 2",
+       null
+      ],
+      [
+       "El higuero",
+       null
+      ],
+      [
+       "Caridad",
+       null
+      ],
+      [
+       "Caridad 2",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona V",
+   "districts": [
+    {
+     "name": "Samana",
+     "advanced": false,
+     "churches": [
+      [
+       "Samana",
+       null
+      ],
+      [
+       "Renecer",
+       null
+      ],
+      [
+       "Remanente",
+       null
+      ],
+      [
+       "El Valle",
+       null
+      ],
+      [
+       "Tezon",
+       null
+      ],
+      [
+       "Bethania",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Samana 2",
+     "advanced": false,
+     "churches": [
+      [
+       "Redención",
+       null
+      ],
+      [
+       "Rancho Español",
+       null
+      ],
+      [
+       "Paraiso",
+       null
+      ],
+      [
+       "Los Algarrobos",
+       null
+      ],
+      [
+       "La Pascuala",
+       null
+      ],
+      [
+       "La Guazara",
+       null
+      ],
+      [
+       "Honduras",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Las Terrenas",
+     "advanced": false,
+     "churches": [
+      [
+       "Alfa y Omega",
+       null
+      ],
+      [
+       "Las Terrenas",
+       null
+      ],
+      [
+       "Luz y Esperanza",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Samana 3",
+     "advanced": false,
+     "churches": [
+      [
+       "Las Galeras",
+       null
+      ],
+      [
+       "Los Cacaos",
+       null
+      ],
+      [
+       "Loma Atravesada 1",
+       null
+      ],
+      [
+       "Loma Atravesada 2",
+       null
+      ],
+      [
+       "El Frances",
+       null
+      ],
+      [
+       "Carenero",
+       null
+      ],
+      [
+       "La Fe",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Sanchez",
+     "advanced": false,
+     "churches": [
+      [
+       "Sanchez",
+       null
+      ],
+      [
+       "Luz del Mundo",
+       null
+      ],
+      [
+       "La Majagua",
+       null
+      ],
+      [
+       "Majagual",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona VI",
+   "districts": [
+    {
+     "name": "La Vega",
+     "advanced": false,
+     "churches": [
+      [
+       "La Vega",
+       null
+      ],
+      [
+       "Ebenezer",
+       null
+      ],
+      [
+       "La Guama",
+       null
+      ],
+      [
+       "Maranatha",
+       null
+      ],
+      [
+       "Monte de los Olivos",
+       null
+      ],
+      [
+       "Villa Rosa",
+       null
+      ],
+      [
+       "La Carcel",
+       null
+      ],
+      [
+       "Arca del Pacto",
+       null
+      ],
+      [
+       "Ranchito",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "La Vega 2",
+     "advanced": false,
+     "churches": [
+      [
+       "El Cerro",
+       null
+      ],
+      [
+       "El Naranjal",
+       null
+      ],
+      [
+       "QUemado",
+       null
+      ],
+      [
+       "Guaco",
+       null
+      ],
+      [
+       "Guaco Haitiano",
+       null
+      ],
+      [
+       "Ranchito",
+       null
+      ],
+      [
+       "Rio Verde",
+       null
+      ],
+      [
+       "Sinaí",
+       null
+      ],
+      [
+       "Verdad y Vida",
+       null
+      ],
+      [
+       "Burende",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "La Vega 3",
+     "advanced": false,
+     "churches": [
+      [
+       "Peniel",
+       null
+      ],
+      [
+       "Bethel",
+       null
+      ],
+      [
+       "Cabullón",
+       null
+      ],
+      [
+       "Cabirmota",
+       null
+      ],
+      [
+       "Ebenezer 2",
+       null
+      ],
+      [
+       "Jerusalén",
+       null
+      ],
+      [
+       "Maranatha",
+       null
+      ],
+      [
+       "Maribel",
+       null
+      ],
+      [
+       "San Francisco Haitiano",
+       null
+      ],
+      [
+       "La Guama 2",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Constanza",
+     "advanced": false,
+     "churches": [
+      [
+       "Los Vereanos",
+       null
+      ],
+      [
+       "Arca de Salvación",
+       null
+      ],
+      [
+       "Bethesda",
+       null
+      ],
+      [
+       "La Descubierta",
+       null
+      ],
+      [
+       "La Pita",
+       null
+      ],
+      [
+       "Luz de Salvación",
+       null
+      ],
+      [
+       "Remanente",
+       null
+      ],
+      [
+       "Tireo",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Jarabacoa",
+     "advanced": false,
+     "churches": [
+      [
+       "Edén 1",
+       null
+      ],
+      [
+       "Edén 2",
+       null
+      ],
+      [
+       "Edén 3",
+       null
+      ],
+      [
+       "Los Dajaos",
+       null
+      ],
+      [
+       "Piedra Blanca",
+       null
+      ],
+      [
+       "Edén 4",
+       null
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "adose": [
+  {
+   "name": "Zona I",
+   "districts": [
+    {
+     "name": "La Fe",
+     "advanced": false,
+     "churches": [
+      [
+       "Amor Divino",
+       null
+      ],
+      [
+       "Esperanza de Vida",
+       null
+      ],
+      [
+       "Fuente de Vida",
+       null
+      ],
+      [
+       "La Fe",
+       null
+      ],
+      [
+       "La Fe de Jesús",
+       null
+      ],
+      [
+       "La Verdad Presente",
+       null
+      ],
+      [
+       "Lirio de los Valles",
+       null
+      ],
+      [
+       "Rosa de Saron",
+       null
+      ],
+      [
+       "Sendero de Amor",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Bethesda",
+     "advanced": false,
+     "churches": [
+      [
+       "Beracah",
+       null
+      ],
+      [
+       "Bethel",
+       null
+      ],
+      [
+       "Bethesda II",
+       null
+      ],
+      [
+       "Bethesda III",
+       null
+      ],
+      [
+       "Bethesda IV",
+       null
+      ],
+      [
+       "Bethesda V",
+       null
+      ],
+      [
+       "Bethesda VI",
+       null
+      ],
+      [
+       "Bethesda VIII",
+       null
+      ],
+      [
+       "Filadelfia",
+       null
+      ],
+      [
+       "La Perseverancia II",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Eben Ezer",
+     "advanced": false,
+     "churches": [
+      [
+       "Eben-Ezer",
+       null
+      ],
+      [
+       "El Amor",
+       null
+      ],
+      [
+       "La Trinitaria",
+       null
+      ],
+      [
+       "Simon Bolivar",
+       null
+      ],
+      [
+       "Vislumbre de Paz",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "La Caridad",
+     "advanced": false,
+     "churches": [
+      [
+       "Efeso I",
+       null
+      ],
+      [
+       "Efeso II",
+       null
+      ],
+      [
+       "La Caridad",
+       null
+      ],
+      [
+       "La Perseverancia",
+       null
+      ],
+      [
+       "Luz de Efeso",
+       null
+      ],
+      [
+       "Luz de la Caridad",
+       null
+      ],
+      [
+       "Luz Divina",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "La Esperanza",
+     "advanced": false,
+     "churches": [
+      [
+       "Esperanza II",
+       null
+      ],
+      [
+       "Esperanza III",
+       null
+      ],
+      [
+       "Esperanza IV",
+       null
+      ],
+      [
+       "La Esperanza",
+       null
+      ],
+      [
+       "Los Diez Mandamientos I",
+       null
+      ],
+      [
+       "Los Diez Mandamientos II",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Luz de Esperanza",
+     "advanced": false,
+     "churches": [
+      [
+       "La Bondad",
+       null
+      ],
+      [
+       "Luz de Esperanza I",
+       null
+      ],
+      [
+       "Luz de Esperanza II",
+       null
+      ],
+      [
+       "Luz de Esperanza III",
+       null
+      ],
+      [
+       "Luz de Esperanza IV",
+       null
+      ],
+      [
+       "Luz de Esperanza V",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona II - Ozama",
+   "districts": [
+    {
+     "name": "Alma Rosa",
+     "advanced": false,
+     "churches": [
+      [
+       "Alma Rosa",
+       null
+      ],
+      [
+       "Luz de Alma Rosa",
+       null
+      ],
+      [
+       "Luz de Cristo",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Effata",
+     "advanced": false,
+     "churches": [
+      [
+       "Bilingüe Intercultural para Sordos Effata",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "El Edén",
+     "advanced": false,
+     "churches": [
+      [
+       "El Edén",
+       null
+      ],
+      [
+       "Isabelita I",
+       null
+      ],
+      [
+       "Isabelita II",
+       null
+      ],
+      [
+       "Isabelita III",
+       null
+      ],
+      [
+       "Luz del Edén",
+       null
+      ],
+      [
+       "Manantial de Luz",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "El Faro",
+     "advanced": false,
+     "churches": [
+      [
+       "El Faro I",
+       null
+      ],
+      [
+       "El Faro II",
+       null
+      ],
+      [
+       "Los Tres Ojos",
+       null
+      ],
+      [
+       "Luz del Faro",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Villa Duarte",
+     "advanced": false,
+     "churches": [
+      [
+       "Las Américas",
+       null
+      ],
+      [
+       "Luz de Las Americas",
+       null
+      ],
+      [
+       "Monte Sinai",
+       null
+      ],
+      [
+       "Pueblo Nuevo (Bethel)",
+       null
+      ],
+      [
+       "Villa Duarte",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Ozama II",
+     "advanced": false,
+     "churches": [
+      [
+       "Luz de Ozama",
+       null
+      ],
+      [
+       "Molinuevo",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Ozama",
+     "advanced": false,
+     "churches": [
+      [
+       "Ozama",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Refugio",
+     "advanced": false,
+     "churches": [
+      [
+       "REFUGIO DIGITAL",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona II - San Isidro",
+   "districts": [
+    {
+     "name": "Brisas del Este",
+     "advanced": false,
+     "churches": [
+      [
+       "Arca de Salvación",
+       null
+      ],
+      [
+       "Brisa Celestial",
+       null
+      ],
+      [
+       "Brisas del Este",
+       null
+      ],
+      [
+       "Esperanza de Villa Eloísa",
+       null
+      ],
+      [
+       "Luz de Brisas",
+       null
+      ],
+      [
+       "Mensajera de Esperanza y Salvación",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Brisas de Amor",
+     "advanced": false,
+     "churches": [
+      [
+       "Brisas de Amor",
+       null
+      ],
+      [
+       "Prado Celestial",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Mendoza",
+     "advanced": false,
+     "churches": [
+      [
+       "Brisas de Mendoza",
+       null
+      ],
+      [
+       "Brisas del Edén",
+       null
+      ],
+      [
+       "Luz de Villa Carmen",
+       null
+      ],
+      [
+       "Mendoza I",
+       null
+      ],
+      [
+       "Mendoza II",
+       null
+      ],
+      [
+       "Mendoza III",
+       null
+      ],
+      [
+       "Refugio de Cristo",
+       null
+      ],
+      [
+       "Villa Carmen",
+       null
+      ],
+      [
+       "Villa Esfuerzo",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Las Campanas",
+     "advanced": false,
+     "churches": [
+      [
+       "Campana I",
+       null
+      ],
+      [
+       "Campana II",
+       null
+      ],
+      [
+       "Campana III",
+       null
+      ],
+      [
+       "Campana IV",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Franconia",
+     "advanced": false,
+     "churches": [
+      [
+       "Colirio de los Tres Ojos",
+       null
+      ],
+      [
+       "Corales del Sur",
+       null
+      ],
+      [
+       "Franconia",
+       null
+      ],
+      [
+       "Mirador del Este",
+       null
+      ],
+      [
+       "Valle del Señor",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Villa Esfuerzo",
+     "advanced": false,
+     "churches": [
+      [
+       "Cristo es el Camino (Frailes IX)",
+       null
+      ],
+      [
+       "Jesús El Gran Maestro",
+       null
+      ],
+      [
+       "Paraiso Escogido",
+       null
+      ],
+      [
+       "Pescadores de Hombres",
+       null
+      ],
+      [
+       "Pradera Celestial",
+       null
+      ],
+      [
+       "Villa Esfuerzo II",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Villa Faro",
+     "advanced": false,
+     "churches": [
+      [
+       "El Rosal I",
+       null
+      ],
+      [
+       "El Rosal II",
+       null
+      ],
+      [
+       "Villa Faro Central",
+       null
+      ],
+      [
+       "Villa Faro II",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Los Trinitarios",
+     "advanced": false,
+     "churches": [
+      [
+       "Los Trinitarios",
+       null
+      ],
+      [
+       "Los Trinitarios II",
+       null
+      ],
+      [
+       "Nuevo Despertar",
+       null
+      ],
+      [
+       "Proyecto Duarte",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Último Pregón",
+     "advanced": false,
+     "churches": [
+      [
+       "Luz de Vida",
+       null
+      ],
+      [
+       "Nueva Vida",
+       null
+      ],
+      [
+       "Ultimo Pregón",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona III",
+   "districts": [
+    {
+     "name": "Luz del Camino",
+     "advanced": false,
+     "churches": [
+      [
+       "Enmanuel de Genesis",
+       null
+      ],
+      [
+       "Luz del Camino I",
+       null
+      ],
+      [
+       "Luz Resplandeciente I",
+       null
+      ],
+      [
+       "Luz Resplandeciente II",
+       null
+      ],
+      [
+       "Vislumbre de Génesis",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Los Mina II",
+     "advanced": false,
+     "churches": [
+      [
+       "Fe de Paciencia",
+       null
+      ],
+      [
+       "La Paciencia",
+       null
+      ],
+      [
+       "Luz Celestial",
+       null
+      ],
+      [
+       "Luz de Paciencia",
+       null
+      ],
+      [
+       "Luz de Vietnam",
+       null
+      ],
+      [
+       "Mansedumbre I",
+       null
+      ],
+      [
+       "Mirador del Ozama",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Génesis",
+     "advanced": false,
+     "churches": [
+      [
+       "Genesis",
+       null
+      ],
+      [
+       "Luz del Camino II",
+       null
+      ],
+      [
+       "Mansedumbre II",
+       null
+      ],
+      [
+       "Moisés",
+       null
+      ],
+      [
+       "Remanente Fiel",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "La Misericordia",
+     "advanced": false,
+     "churches": [
+      [
+       "Koinonia Cristiana",
+       null
+      ],
+      [
+       "La Misericordia",
+       null
+      ],
+      [
+       "Luz en el Invi",
+       null
+      ],
+      [
+       "Luz Naciente",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Los Mina",
+     "advanced": false,
+     "churches": [
+      [
+       "Las Enfermeras",
+       null
+      ],
+      [
+       "Los Mina Central",
+       null
+      ],
+      [
+       "Nuevo Amanecer I",
+       null
+      ],
+      [
+       "Nuevo Amanecer II",
+       null
+      ],
+      [
+       "Rivera de Salvación",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Mi Hogar",
+     "advanced": false,
+     "churches": [
+      [
+       "Los Alpes",
+       null
+      ],
+      [
+       "Luz de los Alpes",
+       null
+      ],
+      [
+       "Luz de mi Hogar",
+       null
+      ],
+      [
+       "Mi Hogar",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Prados del Señor",
+     "advanced": false,
+     "churches": [
+      [
+       "Lucerna",
+       null
+      ],
+      [
+       "Luz de Prados I",
+       null
+      ],
+      [
+       "Prados del Señor",
+       null
+      ],
+      [
+       "Vista Hermosa",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Sol Naciente",
+     "advanced": false,
+     "churches": [
+      [
+       "Sol Naciente I",
+       null
+      ],
+      [
+       "Sol Naciente II",
+       null
+      ],
+      [
+       "Sol Naciente III",
+       null
+      ],
+      [
+       "Sol Naciente IV",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona IV - Sabana Perdida",
+   "districts": [
+    {
+     "name": "Sabana Perdida II",
+     "advanced": false,
+     "churches": [
+      [
+       "Canaan",
+       null
+      ],
+      [
+       "Centinelas del Maestro",
+       null
+      ],
+      [
+       "Las Colinas",
+       null
+      ],
+      [
+       "Luz de la Libertad",
+       null
+      ],
+      [
+       "Mejoramiento",
+       null
+      ],
+      [
+       "Sendas Antiguas",
+       null
+      ],
+      [
+       "Sinai",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Sabana Perdida I",
+     "advanced": false,
+     "churches": [
+      [
+       "Cerros de Luz",
+       null
+      ],
+      [
+       "La Jabilla",
+       null
+      ],
+      [
+       "Luz de los Palmares",
+       null
+      ],
+      [
+       "Luz de Orion - Sabana Perdida I",
+       null
+      ],
+      [
+       "Nueva Jerusalen - Sabana Perdida I",
+       null
+      ],
+      [
+       "Nuevo Horizonte",
+       null
+      ],
+      [
+       "Refugio Celestial",
+       null
+      ],
+      [
+       "Salomé Ureña",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Sabana Perdida III",
+     "advanced": false,
+     "churches": [
+      [
+       "El Arca",
+       null
+      ],
+      [
+       "Las Mercedes",
+       null
+      ],
+      [
+       "Luz del Majagual",
+       null
+      ],
+      [
+       "Tesoro de Luz II",
+       null
+      ],
+      [
+       "Vislumbre de Amor I",
+       null
+      ],
+      [
+       "Vislumbre de Amor II",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Tesoros de Luz",
+     "advanced": false,
+     "churches": [
+      [
+       "Hacienda Estrella",
+       null
+      ],
+      [
+       "Los Tres Angeles",
+       null
+      ],
+      [
+       "Manantial de Esperanza",
+       null
+      ],
+      [
+       "MANANTIAL DE ESPERANZA II",
+       null
+      ],
+      [
+       "Reconciliación",
+       null
+      ],
+      [
+       "Tesoro de Luz I",
+       null
+      ],
+      [
+       "Villa Esperanza",
+       null
+      ],
+      [
+       "Villa Primavera",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona IV - Villa Mella",
+   "districts": [
+    {
+     "name": "Getsemaní",
+     "advanced": false,
+     "churches": [
+      [
+       "Agape",
+       null
+      ],
+      [
+       "Getsemani I",
+       null
+      ],
+      [
+       "Getsemaní II",
+       null
+      ],
+      [
+       "Jardín de Getsemaní",
+       null
+      ],
+      [
+       "Luz de Getsemani",
+       null
+      ],
+      [
+       "Misionera de Amor",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Antorcha Encendida",
+     "advanced": false,
+     "churches": [
+      [
+       "Antorcha Encendida",
+       null
+      ],
+      [
+       "Faro Encendido",
+       null
+      ],
+      [
+       "Fe Encendida (Marañon II)",
+       null
+      ],
+      [
+       "Lampara Encendida",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Espada Encendida",
+     "advanced": false,
+     "churches": [
+      [
+       "Barquita Encendida",
+       null
+      ],
+      [
+       "Espada Encendida",
+       null
+      ],
+      [
+       "Esperanza Encendida",
+       null
+      ],
+      [
+       "Estrella Encendida",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Los Guaricanos",
+     "advanced": false,
+     "churches": [
+      [
+       "Brisa Divina",
+       null
+      ],
+      [
+       "Fe de los Martires I",
+       null
+      ],
+      [
+       "Fe de los Martires II",
+       null
+      ],
+      [
+       "Fe de los Martires III",
+       null
+      ],
+      [
+       "Fe de los Martires IV",
+       null
+      ],
+      [
+       "Los Guaricanos",
+       null
+      ],
+      [
+       "Luz de Belen I",
+       null
+      ],
+      [
+       "Luz de Belen II",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Buena Vista",
+     "advanced": false,
+     "churches": [
+      [
+       "Buena Vista I",
+       null
+      ],
+      [
+       "Buena Vista II",
+       null
+      ],
+      [
+       "Faro de Luz",
+       null
+      ],
+      [
+       "Jardínes de Cristo",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Ciudad del Cielo",
+     "advanced": false,
+     "churches": [
+      [
+       "Ciudad del Cielo",
+       null
+      ],
+      [
+       "Fe y Amor",
+       null
+      ],
+      [
+       "Jamaica",
+       null
+      ],
+      [
+       "Lluvias de Gracia",
+       null
+      ],
+      [
+       "Peniel",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Luz del Alba",
+     "advanced": false,
+     "churches": [
+      [
+       "Destellos de Esperanza",
+       null
+      ],
+      [
+       "La Fuente de Salvación",
+       null
+      ],
+      [
+       "Luz de Salvación",
+       null
+      ],
+      [
+       "Luz de Salvacion II",
+       null
+      ],
+      [
+       "Luz del Alba",
+       null
+      ],
+      [
+       "Luz Eterna",
+       null
+      ],
+      [
+       "Tierra de Valientes",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "El Alba",
+     "advanced": false,
+     "churches": [
+      [
+       "El Alba",
+       null
+      ],
+      [
+       "El Paraíso II",
+       null
+      ],
+      [
+       "Emmanuel - El Alba",
+       null
+      ],
+      [
+       "Fuente del Paraiso",
+       null
+      ],
+      [
+       "Luz de Canaán",
+       null
+      ],
+      [
+       "Luz de la Verdad",
+       null
+      ],
+      [
+       "Luz de los Morenos",
+       null
+      ],
+      [
+       "Luz del Paraíso",
+       null
+      ],
+      [
+       "Paraiso I - El Alba",
+       null
+      ],
+      [
+       "Portadores de Luz",
+       null
+      ],
+      [
+       "Principe de Paz - El Alba",
+       null
+      ],
+      [
+       "Siloh",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona V",
+   "districts": [
+    {
+     "name": "San Luis",
+     "advanced": false,
+     "churches": [
+      [
+       "Confianza en Jesus",
+       null
+      ],
+      [
+       "Esperanza en Jesús",
+       null
+      ],
+      [
+       "Prados de Luz",
+       null
+      ],
+      [
+       "Roca de Salvación",
+       null
+      ],
+      [
+       "Sabaneta",
+       null
+      ],
+      [
+       "San Luis",
+       null
+      ],
+      [
+       "Villa Naranjo",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Guerra",
+     "advanced": false,
+     "churches": [
+      [
+       "Cordero de Dios",
+       null
+      ],
+      [
+       "Estanque de Bethesda",
+       null
+      ],
+      [
+       "Estanque de Siloe",
+       null
+      ],
+      [
+       "Fe en Jesús",
+       null
+      ],
+      [
+       "Fuente de Paz",
+       null
+      ],
+      [
+       "Guerra",
+       null
+      ],
+      [
+       "Los Redimidos",
+       null
+      ],
+      [
+       "Luz de Bethel",
+       null
+      ],
+      [
+       "Perla de Gran Valor",
+       null
+      ],
+      [
+       "RENACER DE BELLA VISTA",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Luz del Bonito",
+     "advanced": false,
+     "churches": [
+      [
+       "Cristo Salvador",
+       null
+      ],
+      [
+       "Estancia Nueva",
+       null
+      ],
+      [
+       "Luz de Cristo Salvador",
+       null
+      ],
+      [
+       "Luz de Estancia Nueva",
+       null
+      ],
+      [
+       "Luz del Bonito",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "El Almirante",
+     "advanced": false,
+     "churches": [
+      [
+       "El Almirante",
+       null
+      ],
+      [
+       "Elohin",
+       null
+      ],
+      [
+       "Gerizín",
+       null
+      ],
+      [
+       "Lucero del Almirante",
+       null
+      ],
+      [
+       "Luz del Almirante",
+       null
+      ],
+      [
+       "Luz en la Corporanea",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "El Bonito",
+     "advanced": false,
+     "churches": [
+      [
+       "El Bonito",
+       null
+      ],
+      [
+       "Luz de Sión",
+       null
+      ],
+      [
+       "Luz del Remanente",
+       null
+      ],
+      [
+       "Prados de Esperanza",
+       null
+      ],
+      [
+       "Senda de Salvacion",
+       null
+      ],
+      [
+       "Tercer Angel",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Hainamosa",
+     "advanced": false,
+     "churches": [
+      [
+       "El Remanente - Hainamosa",
+       null
+      ],
+      [
+       "Hainamosa",
+       null
+      ],
+      [
+       "Invicea",
+       null
+      ],
+      [
+       "Nuevo Renacer I",
+       null
+      ],
+      [
+       "Nuevo Renacer II",
+       null
+      ],
+      [
+       "Pilares de Esperanza",
+       null
+      ],
+      [
+       "Profeta de Sabiduría",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "El Tamarindo",
+     "advanced": false,
+     "churches": [
+      [
+       "El Tamarindo",
+       null
+      ],
+      [
+       "La Santa Chekinah",
+       null
+      ],
+      [
+       "Liberado por amor",
+       null
+      ],
+      [
+       "Los Rosales",
+       null
+      ],
+      [
+       "Perla Antillana",
+       null
+      ],
+      [
+       "Villa Liberacion",
+       null
+      ],
+      [
+       "Villa Tropicalia",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona VI",
+   "districts": [
+    {
+     "name": "Frailes II",
+     "advanced": false,
+     "churches": [
+      [
+       "Arbol de Vida (Frailes IV)",
+       null
+      ],
+      [
+       "Frailes III",
+       null
+      ],
+      [
+       "Frailes X",
+       null
+      ],
+      [
+       "Los Molinos (Frailes VII)",
+       null
+      ],
+      [
+       "Los Molinos II",
+       null
+      ],
+      [
+       "Luz de los Frailes",
+       null
+      ],
+      [
+       "Luz de Nuevo Amanecer",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Orión",
+     "advanced": false,
+     "churches": [
+      [
+       "Arca de Noe",
+       null
+      ],
+      [
+       "Bethania I",
+       null
+      ],
+      [
+       "Bethania II",
+       null
+      ],
+      [
+       "Bethesda I",
+       null
+      ],
+      [
+       "Galaad",
+       null
+      ],
+      [
+       "Hebrón",
+       null
+      ],
+      [
+       "Luz de Orión",
+       null
+      ],
+      [
+       "Moriah",
+       null
+      ],
+      [
+       "Orión",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Frailes I",
+     "advanced": false,
+     "churches": [
+      [
+       "Barrio Nuevo",
+       null
+      ],
+      [
+       "Flor de los Valles",
+       null
+      ],
+      [
+       "Frailes I",
+       null
+      ],
+      [
+       "Frailes II - Urb. Celeste",
+       null
+      ],
+      [
+       "Frailes V",
+       null
+      ],
+      [
+       "Santuario de Amor",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Boca Chica I",
+     "advanced": false,
+     "churches": [
+      [
+       "Boca Chica I",
+       null
+      ],
+      [
+       "Boca Chica III",
+       null
+      ],
+      [
+       "Boca Chica IV",
+       null
+      ],
+      [
+       "Hogar Celestial I",
+       null
+      ],
+      [
+       "Monte de Sión",
+       null
+      ],
+      [
+       "Monte Horeb",
+       null
+      ],
+      [
+       "Villa Celestial",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Boca Chica II",
+     "advanced": false,
+     "churches": [
+      [
+       "Boca Chica II",
+       null
+      ],
+      [
+       "Brisas del Norte",
+       null
+      ],
+      [
+       "Caleta VII",
+       null
+      ],
+      [
+       "Hogar Celestial II",
+       null
+      ],
+      [
+       "Luz en Oriente",
+       null
+      ],
+      [
+       "Nueva Jerusalen - La Caleta",
+       null
+      ],
+      [
+       "Unidos en Cristo",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "La Caleta",
+     "advanced": false,
+     "churches": [
+      [
+       "Caleta II",
+       null
+      ],
+      [
+       "Caleta III",
+       null
+      ],
+      [
+       "Caleta IV",
+       null
+      ],
+      [
+       "Caleta IX Casa de Oracion",
+       null
+      ],
+      [
+       "Caleta V",
+       null
+      ],
+      [
+       "Caleta VIII",
+       null
+      ],
+      [
+       "EL PEDREGAL DE CRISTO",
+       null
+      ],
+      [
+       "La Caleta",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Ciudad Juan Bosch",
+     "advanced": false,
+     "churches": [
+      [
+       "Ciudad Juan Bosch",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Valiente",
+     "advanced": false,
+     "churches": [
+      [
+       "El Paraiso - Valiente",
+       null
+      ],
+      [
+       "El Santuario",
+       null
+      ],
+      [
+       "Luz de los Olivos",
+       null
+      ],
+      [
+       "Luz del Santuario",
+       null
+      ],
+      [
+       "Paraíso Divino",
+       null
+      ],
+      [
+       "Puerta de Sion",
+       null
+      ],
+      [
+       "Valiente",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "La Ureña",
+     "advanced": false,
+     "churches": [
+      [
+       "La Ureña I",
+       null
+      ],
+      [
+       "La Ureña II",
+       null
+      ],
+      [
+       "La Ureña III",
+       null
+      ],
+      [
+       "La Ureña IV",
+       null
+      ],
+      [
+       "Ureña V",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Zona VII",
+   "districts": [
+    {
+     "name": "Bayaguana",
+     "advanced": false,
+     "churches": [
+      [
+       "Bayaguana",
+       null
+      ],
+      [
+       "Copey",
+       null
+      ],
+      [
+       "Corozal",
+       null
+      ],
+      [
+       "Luz en el Desierto",
+       null
+      ],
+      [
+       "Maranatha",
+       null
+      ],
+      [
+       "Mi Nuevo Hogar",
+       null
+      ],
+      [
+       "Paz en la Tormenta",
+       null
+      ],
+      [
+       "Pilancón",
+       null
+      ],
+      [
+       "Sabana al Medio",
+       null
+      ],
+      [
+       "SIERRA DE AGUA",
+       null
+      ],
+      [
+       "Vida en Cristo",
+       null
+      ],
+      [
+       "Vida Nueva",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Monte Plata",
+     "advanced": false,
+     "churches": [
+      [
+       "Bethsada",
+       null
+      ],
+      [
+       "Corona de Cristo",
+       null
+      ],
+      [
+       "Don Juan",
+       null
+      ],
+      [
+       "El Cacique",
+       null
+      ],
+      [
+       "El Hatillo",
+       null
+      ],
+      [
+       "Fuente de Salvacion - Monte Plata",
+       null
+      ],
+      [
+       "La Cárcel",
+       null
+      ],
+      [
+       "Luisa Blanca",
+       null
+      ],
+      [
+       "Luz y Vida",
+       null
+      ],
+      [
+       "Nueva Esperanza",
+       null
+      ],
+      [
+       "Nuevo Amanecer - Monte Plata",
+       null
+      ],
+      [
+       "Sendero de Paz",
+       null
+      ],
+      [
+       "Vislumbre de Sión",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Sabana Grande de Boyá",
+     "advanced": false,
+     "churches": [
+      [
+       "Caminando con Jesús",
+       null
+      ],
+      [
+       "El Remanente - Monte Plata",
+       null
+      ],
+      [
+       "Hato de San Pedro",
+       null
+      ],
+      [
+       "Las Piñas",
+       null
+      ],
+      [
+       "Pueblo Nuevo, Sabana Grande de Boyá",
+       null
+      ],
+      [
+       "Renacer de Gonzalo",
+       null
+      ],
+      [
+       "Rincón Claro",
+       null
+      ],
+      [
+       "Sabana Grande de Boya",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Río Boyá",
+     "advanced": false,
+     "churches": [
+      [
+       "Chirino",
+       null
+      ],
+      [
+       "El Coco",
+       null
+      ],
+      [
+       "La Oración",
+       null
+      ],
+      [
+       "La Reforma",
+       null
+      ],
+      [
+       "Rio Boyá",
+       null
+      ],
+      [
+       "Yabacoa",
+       null
+      ]
+     ]
+    },
+    {
+     "name": "Yamasá",
+     "advanced": false,
+     "churches": [
+      [
+       "El Paraiso - Yamasa",
+       null
+      ],
+      [
+       "El Remanente - La Cuaba",
+       null
+      ],
+      [
+       "La Palmita - Luz del Paraiso",
+       null
+      ],
+      [
+       "Leon de Juda",
+       null
+      ],
+      [
+       "Luz y Paz",
+       null
+      ],
+      [
+       "Peralvillo",
+       null
+      ],
+      [
+       "Principe de Paz- Jaguey",
+       null
+      ],
+      [
+       "Sol de Justicia",
+       null
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

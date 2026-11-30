@@ -24,7 +24,7 @@ export function ClubScreen() {
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
       <PageHeader
         title={club.name}
-        subtitle={`${user.districtName} · ${user.associationName}`}
+        subtitle={[user.zoneName ?? user.districtName, user.associationName].filter(Boolean).join(" · ")}
         back
       />
 
@@ -75,7 +75,7 @@ export function ClubScreen() {
         <View style={[styles.churchRow, { borderTopColor: theme.line }]}>
           <Building2 size={13} color={theme.secondary} />
           <Text style={{ fontSize: 12, color: theme.muted, flex: 1 }}>
-            {user.churchName} · {user.unionName}
+            {[user.churchName, user.unionName].filter(Boolean).join(" · ")}
           </Text>
         </View>
       </View>
