@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import {
-  Check,
   CloudOff,
+  Database,
   LogOut,
   Moon,
   RotateCcw,
@@ -11,6 +11,7 @@ import {
   Wifi,
 } from "lucide-react-native";
 import { useAppState } from "../state/AppState";
+import { isSupabaseConfigured } from "../services/supabaseClient";
 import { Button, PageHeader, SectionTitle } from "../components/ui";
 
 export function SettingsScreen() {
@@ -22,13 +23,27 @@ export function SettingsScreen() {
     toggleOfflineMode,
     offlineQueue,
     syncOfflineQueue,
+    supabaseConnected,
+    refreshFromSupabase,
     resetDemoData,
     logout,
     notify,
   } = useAppState();
   const [notifSchedule, setNotifSchedule] = useState(true);
   const [notifResults, setNotifResults] = useState(true);
+  const [checkingDb, setCheckingDb] = useState(false);
   const pendingOps = offlineQueue.filter((o) => o.status === "pending").length;
+
+  const handleCheckSupabase = async () => {
+    setCheckingDb(true);
+    const ok = await refreshFromSupabase();
+    setCheckingDb(false);
+    notify(
+      ok
+        ? "Conectado a Supabase · Datos sincronizados"
+        : "No se pudo conectar con Supabase (modo local activo)",
+    );
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -70,11 +85,60 @@ export function SettingsScreen() {
                 Simular modo offline
               </Text>
               <Text style={{ fontSize: 12, color: theme.muted }}>
-                {offlineMode ? "Trabajando sin conexión" : "Conectado (simulado)"}
+                {offlineMode
+                  ? "Trabajando sin conexión"
+                  : supabaseConnected
+                    ? "Conectado en vivo a Supabase"
+                    : "Conectado (caché local)"}
               </Text>
             </View>
           </View>
           <Switch value={offlineMode} onValueChange={toggleOfflineMode} />
+        </View>
+
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: 10,
+            borderRadius: 10,
+            backgroundColor: supabaseConnected ? theme.secondarySoft : theme.surface2,
+            gap: 8,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+            <Database
+              size={15}
+              color={supabaseConnected ? theme.secondary : theme.muted}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.ink }}>
+                {supabaseConnected
+                  ? "Supabase conectado · CampConeX"
+                  : isSupabaseConfigured
+                    ? "Supabase en espera / offline"
+                    : "Supabase no configurado"}
+              </Text>
+              <Text style={{ fontSize: 11, color: theme.muted }}>
+                {supabaseConnected
+                  ? "PostgreSQL + RLS activo (us-east-1)"
+                  : "Los datos locales permanecen disponibles"}
+              </Text>
+            </View>
+          </View>
+          {isSupabaseConfigured && !offlineMode && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={checkingDb}
+              onPress={() => {
+                void handleCheckSupabase();
+              }}
+            >
+              {checkingDb ? "Probando..." : "Sincronizar"}
+            </Button>
+          )}
         </View>
 
         <View style={[styles.offList, { backgroundColor: theme.surface2 }]}>
@@ -154,8 +218,9 @@ export function SettingsScreen() {
           </Text>
         </View>
         <Text style={{ fontSize: 12, color: theme.muted, marginTop: 6, lineHeight: 18 }}>
-          Los datos se guardan en AsyncStorage local del dispositivo. No existe mensajería abierta
-          entre adultos y menores y los QR son identificadores ficticios demostrativos.
+          Los datos se sincronizan con Supabase PostgreSQL protegido por Row Level Security (RLS) y
+          se respaldan en AsyncStorage para operación offline. No existe mensajería abierta entre
+          adultos y menores.
         </Text>
       </View>
 

@@ -30,6 +30,13 @@ import {
   mapLocations as initialMapLocations,
 } from "../data";
 import { storageService } from "../services/storageService";
+import {
+  fetchLiveCamporeeBootstrap,
+  signInWithSupabase,
+  signOutSupabase,
+  signUpWithSupabase,
+} from "../services/campconexApi";
+import { isSupabaseConfigured } from "../services/supabaseClient";
 import { darkPalette, lightPalette, type ThemePalette } from "../theme/tokens";
 import {
   createAuthContext,
@@ -80,8 +87,16 @@ export interface AppStateValue {
   updateCamporeeInfo: (patch: Partial<CamporeeInfo>) => boolean;
 
   loginDemo: (initialRole?: UserRole) => void;
+  loginWithSupabase: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  registerWithSupabase: (
+    email: string,
+    password: string,
+    fullName: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
   completeAuth: (profile: UserProfile) => void;
   logout: () => void;
+  supabaseConnected: boolean;
+  refreshFromSupabase: () => Promise<boolean>;
 
   screen: Screen;
   tab: Tab;
@@ -298,6 +313,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [role, setRoleState] = useState<UserRole>("camper");
   const [dark, setDark] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
+  const [supabaseConnected, setSupabaseConnected] = useState(false);
   const [offlineQueue, setOfflineQueue] = useState<OfflineOperation[]>(initialOfflineQueue);
   const [countdownPreviewMode, setCountdownPreviewMode] = useState(false);
 
@@ -526,6 +542,54 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     roster,
     auditLogs,
   ]);
+
+  const refreshFromSupabase = async (): Promise<boolean> => {
+    if (offlineMode || !isSupabaseConfigured) {
+      setSupabaseConnected(false);
+      return false;
+    }
+    const res = await fetchLiveCamporeeBootstrap();
+    setSupabaseConnected(res.connected);
+    if (!res.connected) return false;
+
+    if (res.camporeePatch) {
+      setCamporee((prev) => ({ ...prev, ...res.camporeePatch }));
+    }
+    if (res.clubCampSites && res.clubCampSites.length > 0) {
+      setClubCampSites((prev) => {
+        const byClub = new Map(prev.map((s) => [s.clubId, s]));
+        for (const liveSite of res.clubCampSites!) {
+          const existing = byClub.get(liveSite.clubId);
+          byClub.set(liveSite.clubId, {
+            ...(existing || liveSite),
+            ...liveSite,
+            photos: liveSite.photos.length > 0 ? liveSite.photos : existing?.photos || [],
+          });
+        }
+        return Array.from(byClub.values());
+      });
+    }
+    if (res.clubMenus && res.clubMenus.length > 0) {
+      setClubMenus((prev) => {
+        const keyOf = (m: ClubMealEntry) => `${m.clubId}::${m.dayId}::${m.type}`;
+        const byKey = new Map(prev.map((m) => [keyOf(m), m]));
+        for (const liveMenu of res.clubMenus!) {
+          byKey.set(keyOf(liveMenu), liveMenu);
+        }
+        return Array.from(byKey.values());
+      });
+    }
+    return true;
+  };
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (offlineMode || !isSupabaseConfigured) {
+      setSupabaseConnected(false);
+      return;
+    }
+    void refreshFromSupabase();
+  }, [hydrated, offlineMode]);
 
   const authCtx = useMemo(() => createAuthContext(user, role), [user, role]);
 
@@ -1788,6 +1852,42 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     notify(`Bienvenido, ${profile.firstName} (${ROLE_LABELS[initialRole]})`);
   };
 
+  const loginWithSupabase = async (
+    email: string,
+    password: string,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (offlineMode) {
+      return { ok: false, error: "Estás en modo offline. Desactívalo o usa el acceso demostrativo." };
+    }
+    const res = await signInWithSupabase(email, password);
+    if (!res.profile) {
+      return { ok: false, error: res.error || "Credenciales inválidas" };
+    }
+    setUser(res.profile);
+    setRoleState(res.profile.role);
+    setIsAuthenticated(true);
+    setSupabaseConnected(true);
+    setHistory([]);
+    const startScreen = getDefaultHomeForRole(res.profile.role);
+    setScreen(startScreen);
+    setTab("home");
+    notify(`Sesión Supabase iniciada · ${res.profile.firstName} (${ROLE_LABELS[res.profile.role]})`);
+    return { ok: true };
+  };
+
+  const registerWithSupabase = async (
+    email: string,
+    password: string,
+    fullName: string,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (offlineMode) {
+      return { ok: false, error: "Sin conexión para registro en Supabase" };
+    }
+    const res = await signUpWithSupabase(email, password, fullName);
+    if (res.ok) setSupabaseConnected(true);
+    return res;
+  };
+
   const completeAuth = (profile: UserProfile) => {
     // En registro abierto siempre inicia como acampante (nunca escalación directa de rol)
     const safeProfile: UserProfile = { ...profile, role: "camper" };
@@ -1801,6 +1901,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    void signOutSupabase();
     setIsAuthenticated(false);
     setHistory([]);
     notify("Sesión cerrada correctamente");
@@ -1854,8 +1955,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       camporee,
       updateCamporeeInfo,
       loginDemo,
+      loginWithSupabase,
+      registerWithSupabase,
       completeAuth,
       logout,
+      supabaseConnected,
+      refreshFromSupabase,
       screen,
       tab,
       selectedMapLocationId,
@@ -1995,6 +2100,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       role,
       dark,
       offlineMode,
+      supabaseConnected,
       offlineQueue,
       toast,
       unlockedBadgeToast,

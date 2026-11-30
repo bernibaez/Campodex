@@ -38,6 +38,7 @@ import {
   unions,
 } from "../../data";
 import { useAppState } from "../../state/AppState";
+import { isSupabaseConfigured } from "../../services/supabaseClient";
 import type { ClubPosition, MemberCategory, UserProfile } from "../../types";
 import { getInitials } from "../../utils/helpers";
 import { FadeInView } from "../../components/Motion";
@@ -87,7 +88,15 @@ const POSITIONS: ClubPosition[] = [
 ];
 
 export function AuthFlow() {
-  const { theme, dark, loginDemo, completeAuth } = useAppState();
+  const {
+    theme,
+    dark,
+    loginDemo,
+    loginWithSupabase,
+    registerWithSupabase,
+    completeAuth,
+    supabaseConnected,
+  } = useAppState();
   const [stage, setStage] = useState<AuthStage>("splash");
   const [slideIdx, setSlideIdx] = useState(0);
 
@@ -96,6 +105,7 @@ export function AuthFlow() {
   const [password, setPassword] = useState("");
   const [recoverySent, setRecoverySent] = useState(false);
   const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const [setupStep, setSetupStep] = useState(0);
   const [unionId, setUnionId] = useState(unions[0].id);
@@ -149,10 +159,23 @@ export function AuthFlow() {
 
   const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!validEmail(email)) return setFormError("Ingresa un correo electrónico válido.");
     if (password.length < 6) return setFormError("La contraseña debe tener al menos 6 caracteres.");
     setFormError("");
+    if (isSupabaseConfigured) {
+      setSubmitting(true);
+      const res = await loginWithSupabase(email, password);
+      setSubmitting(false);
+      if (!res.ok) {
+        const msg =
+          res.error && res.error.toLowerCase().includes("invalid login credentials")
+            ? "Correo o contraseña incorrectos. Registra una cuenta o usa el selector demostrativo."
+            : res.error || "No se pudo iniciar sesión en Supabase.";
+        setFormError(msg);
+      }
+      return;
+    }
     loginDemo();
   };
 
@@ -171,7 +194,7 @@ export function AuthFlow() {
     setRecoverySent(true);
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     const u = unions.find((x) => x.id === unionId) || unions[0];
     const a = associations.find((x) => x.id === associationId) || associations[0];
     const d = districts.find((x) => x.id === districtId) || districts[0];
@@ -179,6 +202,12 @@ export function AuthFlow() {
     const cl = clubsCatalog.find((x) => x.id === clubId) || clubsCatalog[0];
     const cleanName = fullName.trim() || "Daniel Martínez";
     const prefix = category === "Aventurero" ? "AV" : category === "Conquistador" ? "CQ" : "GM";
+
+    if (isSupabaseConfigured && validEmail(email) && password.length >= 6) {
+      setSubmitting(true);
+      await registerWithSupabase(email, password, cleanName);
+      setSubmitting(false);
+    }
 
     const profile: UserProfile = {
       id: `usr-${Date.now()}`,
@@ -328,7 +357,11 @@ export function AuthFlow() {
             </Pressable>
             <View style={[styles.pillTag, { backgroundColor: theme.surface, borderColor: theme.line }]}>
               <Text style={{ fontSize: 11, fontWeight: "600", color: theme.muted }}>
-                {stage === "setup" ? `Paso ${setupStep + 1} de 4` : "Firmes en la Fe 2027"}
+                {stage === "setup"
+                  ? `Paso ${setupStep + 1} de 4`
+                  : supabaseConnected
+                    ? "Supabase conectado · 2027"
+                    : "Firmes en la Fe 2027"}
               </Text>
             </View>
           </View>
@@ -488,19 +521,24 @@ export function AuthFlow() {
                 ) : (
                   <Button
                     fullWidth
+                    disabled={submitting}
                     onPress={
                       stage === "login"
-                        ? handleLogin
+                        ? () => {
+                            void handleLogin();
+                          }
                         : stage === "register"
                           ? handleRegisterNext
                           : handleRecovery
                     }
                   >
-                    {stage === "login"
-                      ? "Entrar a Camporee Connect"
-                      : stage === "register"
-                        ? "Continuar a mi club"
-                        : "Enviar enlace de recuperación"}
+                    {submitting
+                      ? "Verificando en Supabase..."
+                      : stage === "login"
+                        ? "Entrar a CampConeX"
+                        : stage === "register"
+                          ? "Continuar a mi club"
+                          : "Enviar enlace de recuperación"}
                   </Button>
                 )}
               </View>
@@ -747,10 +785,18 @@ export function AuthFlow() {
 
               <Button
                 fullWidth
+                disabled={submitting}
                 style={{ marginTop: 10 }}
-                onPress={() => (setupStep < 3 ? setSetupStep(setupStep + 1) : handleConfirm())}
+                onPress={() => {
+                  if (setupStep < 3) setSetupStep(setupStep + 1);
+                  else void handleConfirm();
+                }}
               >
-                {setupStep < 3 ? "Siguiente paso" : "Confirmar perfil y entrar"}
+                {submitting
+                  ? "Creando cuenta..."
+                  : setupStep < 3
+                    ? "Siguiente paso"
+                    : "Confirmar perfil y entrar"}
               </Button>
             </View>
           )}
