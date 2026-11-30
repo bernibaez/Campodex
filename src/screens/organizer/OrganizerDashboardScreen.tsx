@@ -1,195 +1,266 @@
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
+  AlertTriangle,
   Award,
   BarChart3,
-  BellRing,
-  CalendarCog,
+  CalendarClock,
+  CalendarPlus,
+  CheckSquare,
   ChevronRight,
+  MapPin,
+  Megaphone,
   QrCode,
   ShieldCheck,
   Sparkles,
-  TentTree,
-  UserRound,
+  Trophy,
   Users,
 } from "lucide-react-native";
-import { camporeeInfo, clubsCatalog } from "../../data";
 import { useAppState } from "../../state/AppState";
-import { ListRow, ProgressBar, SectionTitle } from "../../components/ui";
+import { useCurrentCamporee } from "../../hooks/useCurrentCamporee";
+import { ProgressBar, SectionTitle } from "../../components/ui";
 
 export function OrganizerDashboardScreen() {
   const {
     theme,
+    user,
     navigate,
-    setRole,
     roster,
+    activities,
     specialties,
-    notifications,
     rankedClubs,
+    registrations,
+    emergencyReports,
   } = useAppState();
+  const { camporee, pendingRegistrationsCount, openIncidentsCount } = useCurrentCamporee();
 
   const checkedInRoster = roster.filter((r) => r.checkedIn).length;
   const totalPresent = 992 + checkedInRoster;
-  const attendancePct = Math.round((totalPresent / camporeeInfo.participantsCount) * 100);
-  const pendingSpecs = specialties.filter((s) => s.validationStatus === "pending").length;
-
-  const opsRows = [
-    {
-      icon: Users,
-      title: "Participantes y clubes",
-      detail: `${checkedInRoster}/${roster.length} en bloque · ${camporeeInfo.clubsCount} clubes`,
-      screen: "organizer-roster" as const,
-    },
-    {
-      icon: Sparkles,
-      title: "Evaluar competencias y especialidades",
-      detail: `Ranking en vivo (${rankedClubs.length} clubes) y aprobación`,
-      badge: pendingSpecs > 0 ? `${pendingSpecs} pend.` : undefined,
-      screen: "organizer-eval" as const,
-    },
-    {
-      icon: CalendarCog,
-      title: "Eventos, noticias y alertas",
-      detail: `Horarios, comunicados · ${notifications.length} avisos`,
-      screen: "organizer-content" as const,
-    },
-    {
-      icon: BellRing,
-      title: "Centro de notificaciones",
-      detail: "Revisar historial de alertas",
-      screen: "notifications" as const,
-    },
-  ];
+  const attendancePct = Math.min(
+    100,
+    Math.round((totalPresent / Math.max(1, camporee.participantsCount)) * 100),
+  );
+  const liveActivities = activities.filter((a) => a.status === "now" && !a.cancelled);
+  const nextActivities = activities.filter((a) => a.status === "upcoming" && !a.cancelled).slice(0, 2);
+  const activeSpecsCount = specialties.length;
+  const topClub = [...rankedClubs].sort((a, b) => b.score - a.score)[0];
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      {/* Operations Header */}
       <View style={styles.headRow}>
         <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+          <View style={styles.eyebrowRow}>
             <ShieldCheck size={12} color={theme.secondary} />
-            <Text style={{ fontSize: 10, fontWeight: "700", color: theme.secondary, letterSpacing: 0.9 }}>
-              PANEL ORGANIZADORES
+            <Text style={[styles.eyebrow, { color: theme.secondary }]}>
+              CENTRO DE OPERACIONES · {user.firstName.toUpperCase()}
             </Text>
           </View>
-          <Text style={{ fontSize: 22, fontWeight: "700", color: theme.ink, marginTop: 2, letterSpacing: -0.4 }}>
-            {camporeeInfo.name}
-          </Text>
-          <Text style={{ fontSize: 12.5, color: theme.muted }}>
-            Día {camporeeInfo.currentDay} de {camporeeInfo.totalDays} · Operaciones en vivo
+          <Text style={[styles.title, { color: theme.ink }]}>{camporee.name}</Text>
+          <Text style={[styles.subtitle, { color: theme.muted }]}>
+            Día {camporee.currentDay} de {camporee.totalDays} · {camporee.associationsCount || 4} asociaciones · {camporee.location.split(" · ")[0]}
           </Text>
         </View>
+      </View>
+
+      {/* Clean 2x2 Key Indicators */}
+      <View style={styles.kpiGrid}>
+        <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <Text style={[styles.kpiLabel, { color: theme.muted }]}>PARTICIPANTES</Text>
+          <Text style={[styles.kpiVal, { color: theme.ink }]}>
+            {camporee.participantsCount.toLocaleString("es-DO")}
+          </Text>
+          <Text style={[styles.kpiMeta, { color: theme.secondary }]}>
+            {attendancePct}% asistencia hoy
+          </Text>
+        </View>
+
+        <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <Text style={[styles.kpiLabel, { color: theme.muted }]}>CLUBES</Text>
+          <Text style={[styles.kpiVal, { color: theme.ink }]}>{camporee.clubsCount}</Text>
+          <Text style={[styles.kpiMeta, { color: theme.muted }]}>
+            {camporee.districtsCount} distritos · {camporee.associationsCount || 4} asoc.
+          </Text>
+        </View>
+
         <Pressable
-          onPress={() => setRole("participant")}
-          style={[
-            styles.roleBtn,
-            { backgroundColor: theme.surface, borderColor: theme.line },
-          ]}
+          onPress={() => navigate("org-manage")}
+          style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.line }]}
         >
-          <UserRound size={13} color={theme.secondary} />
-          <Text style={{ fontSize: 11.5, fontWeight: "600", color: theme.ink }}>Participante</Text>
+          <Text style={[styles.kpiLabel, { color: theme.muted }]}>INSCRIPCIONES</Text>
+          <Text
+            style={[
+              styles.kpiVal,
+              { color: pendingRegistrationsCount > 0 ? theme.amber : theme.ink },
+            ]}
+          >
+            {pendingRegistrationsCount} pend.
+          </Text>
+          <Text style={[styles.kpiMeta, { color: theme.muted }]}>
+            {registrations.length} solicitudes totales
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => navigate("org-manage")}
+          style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.line }]}
+        >
+          <Text style={[styles.kpiLabel, { color: theme.muted }]}>INCIDENTES</Text>
+          <Text
+            style={[
+              styles.kpiVal,
+              { color: openIncidentsCount > 0 ? theme.danger : theme.secondary },
+            ]}
+          >
+            {openIncidentsCount} abiertos
+          </Text>
+          <Text style={[styles.kpiMeta, { color: theme.muted }]}>
+            {emergencyReports.length} registrados (demo)
+          </Text>
         </Pressable>
       </View>
 
-      <View
-        style={[
-          styles.kpiStrip,
-          { backgroundColor: theme.surface, borderColor: theme.line },
-        ]}
-      >
-        <View style={styles.kpiCell}>
-          <Text style={{ fontSize: 10, fontWeight: "700", color: theme.muted, letterSpacing: 0.7 }}>
-            PARTICIPANTES
-          </Text>
-          <Text style={{ fontSize: 22, fontWeight: "700", color: theme.ink, marginTop: 3 }}>
-            {camporeeInfo.participantsCount.toLocaleString("es-DO")}
-          </Text>
-          <Text style={{ fontSize: 11.5, fontWeight: "600", color: theme.secondary, marginTop: 2 }}>
-            {totalPresent} presentes hoy
-          </Text>
-        </View>
-        <View style={[styles.kpiDivider, { backgroundColor: theme.line }]} />
-        <View style={styles.kpiCell}>
-          <Text style={{ fontSize: 10, fontWeight: "700", color: theme.muted, letterSpacing: 0.7 }}>
-            CLUBES
-          </Text>
-          <Text style={{ fontSize: 22, fontWeight: "700", color: theme.ink, marginTop: 3 }}>
-            {camporeeInfo.clubsCount}
-          </Text>
-          <Text style={{ fontSize: 11.5, color: theme.muted, marginTop: 2 }}>
-            {camporeeInfo.districtsCount} distritos · {clubsCatalog.length} muestra
-          </Text>
-        </View>
-      </View>
-
+      {/* Primary Action: QR Scanner */}
       <Pressable onPress={() => navigate("scanner")} style={styles.scanCta}>
         <View style={styles.scanIcon}>
           <QrCode size={21} color="#102C36" />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: "#EFC43B", fontSize: 9.5, fontWeight: "700", letterSpacing: 1 }}>
-            CONTROL DE ASISTENCIA
-          </Text>
-          <Text style={{ color: "#F7F8F5", fontSize: 15.5, fontWeight: "700", marginTop: 2 }}>
-            Escanear credenciales QR
-          </Text>
-          <Text style={{ color: "rgba(247,248,245,0.72)", fontSize: 12 }}>
-            Registro consecutivo · Validación manual
-          </Text>
+          <Text style={styles.scanEyebrow}>CONTROL DE ASISTENCIA</Text>
+          <Text style={styles.scanTitle}>Escanear credenciales CampID</Text>
+          <Text style={styles.scanSub}>Entrada/salida · Prevención de duplicados</Text>
         </View>
         <ChevronRight size={18} color="rgba(247,248,245,0.65)" />
       </Pressable>
 
-      <View style={{ gap: 8 }}>
-        <SectionTitle title="Gestión operativa" />
-        <View
+      {/* Operational Alerts Banner when pending items exist */}
+      {(pendingRegistrationsCount > 0 || openIncidentsCount > 0) && (
+        <Pressable
+          onPress={() => navigate("org-manage")}
           style={[
-            styles.groupCard,
-            { backgroundColor: theme.surface, borderColor: theme.line },
+            styles.alertStrip,
+            { backgroundColor: theme.accentSoft, borderColor: theme.line },
           ]}
         >
-          {opsRows.map((row, idx) => {
-            const Icon = row.icon;
+          <AlertTriangle size={16} color={theme.amber} />
+          <Text style={{ flex: 1, fontSize: 12.5, color: theme.ink, lineHeight: 18 }}>
+            <Text style={{ fontWeight: "700" }}>Atención operativa: </Text>
+            {pendingRegistrationsCount} inscripción(es) por aprobar y {openIncidentsCount} incidente(s) en seguimiento.
+          </Text>
+          <ChevronRight size={15} color={theme.amber} />
+        </Pressable>
+      )}
+
+      {/* Quick Actions */}
+      <View style={{ gap: 8 }}>
+        <SectionTitle title="Acciones rápidas" />
+        <View style={styles.quickRow}>
+          {[
+            { label: "Eventos", icon: CalendarPlus, target: "org-events" as const },
+            { label: "Clubes", icon: Users, target: "organizer-roster" as const },
+            { label: "Evaluar", icon: Sparkles, target: "organizer-eval" as const },
+            { label: "Alertas", icon: Megaphone, target: "organizer-content" as const },
+          ].map((item) => {
+            const Icon = item.icon;
             return (
-              <View key={row.screen}>
-                <ListRow
-                  grouped
-                  icon={<Icon size={17} color={theme.secondary} strokeWidth={1.9} />}
-                  title={row.title}
-                  detail={row.detail}
-                  badge={row.badge}
-                  onPress={() => navigate(row.screen)}
-                />
-                {idx < opsRows.length - 1 && (
-                  <View style={[styles.divider, { backgroundColor: theme.line }]} />
-                )}
-              </View>
+              <Pressable
+                key={item.label}
+                onPress={() => navigate(item.target)}
+                style={[
+                  styles.quickTile,
+                  { backgroundColor: theme.surface, borderColor: theme.line },
+                ]}
+              >
+                <Icon size={17} color={theme.secondary} />
+                <Text style={{ fontSize: 11.5, fontWeight: "600", color: theme.ink }}>
+                  {item.label}
+                </Text>
+              </Pressable>
             );
           })}
         </View>
       </View>
 
-      <View
-        style={[
-          styles.statsCard,
-          { backgroundColor: theme.surface, borderColor: theme.line, gap: 10 },
-        ]}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-          <BarChart3 size={16} color={theme.secondary} />
-          <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink }}>
-            Estadísticas del camporee
-          </Text>
+      {/* Live & Upcoming Events */}
+      <View style={{ gap: 8 }}>
+        <SectionTitle
+          title="Actividades en curso y próximas"
+          action="Gestionar"
+          onAction={() => navigate("org-events")}
+        />
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 10 }]}>
+          {[...liveActivities, ...nextActivities].slice(0, 3).map((act, idx, arr) => (
+            <View
+              key={act.id}
+              style={[
+                styles.eventRow,
+                idx < arr.length - 1 && {
+                  borderBottomWidth: StyleSheet.hairlineWidth,
+                  borderBottomColor: theme.line,
+                  paddingBottom: 10,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.dot,
+                  { backgroundColor: act.status === "now" ? theme.accent : theme.secondary },
+                ]}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13.5, fontWeight: "600", color: theme.ink }} numberOfLines={1}>
+                  {act.title}
+                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
+                  <CalendarClock size={11} color={theme.muted} />
+                  <Text style={{ fontSize: 11.5, color: theme.muted }}>
+                    {act.time} · {act.place}
+                  </Text>
+                </View>
+              </View>
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: "700",
+                  color: act.status === "now" ? theme.amber : theme.secondary,
+                }}
+              >
+                {act.status === "now" ? "EN VIVO" : "PRÓXIMA"}
+              </Text>
+            </View>
+          ))}
         </View>
-        <ProgressBar value={attendancePct} label="Asistencia general del sábado" />
-        <ProgressBar value={91} label="Clubes acreditados con inspección" />
-        <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 2 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-            <TentTree size={13} color={theme.secondary} />
-            <Text style={{ fontSize: 12, color: theme.muted }}>0 incidentes mayores</Text>
+      </View>
+
+      {/* Summary & Recent Results */}
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 10 }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+            <BarChart3 size={16} color={theme.secondary} />
+            <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink }}>
+              Indicadores del camporee
+            </Text>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-            <Award size={13} color={theme.amber} />
-            <Text style={{ fontSize: 12, color: theme.muted }}>428 insignias</Text>
+          <Pressable onPress={() => navigate("ranking")}>
+            <Text style={{ fontSize: 12, fontWeight: "600", color: theme.secondary }}>Ver ranking</Text>
+          </Pressable>
+        </View>
+
+        <ProgressBar value={attendancePct} label="Asistencia general del sábado" />
+        <ProgressBar value={92} label="Clubes acreditados con inspección" />
+
+        <View style={[styles.summaryFooter, { borderTopColor: theme.line }]}>
+          <View style={styles.summaryChip}>
+            <Trophy size={13} color={theme.amber} />
+            <Text style={{ fontSize: 12, color: theme.ink, fontWeight: "600" }}>
+              Líder: {topClub?.name} ({topClub?.score} pts)
+            </Text>
+          </View>
+          <View style={styles.summaryChip}>
+            <Award size={13} color={theme.secondary} />
+            <Text style={{ fontSize: 12, color: theme.muted }}>
+              {activeSpecsCount} especialidades activas
+            </Text>
           </View>
         </View>
       </View>
@@ -198,25 +269,17 @@ export function OrganizerDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 20, paddingTop: 8, gap: 15, paddingBottom: 32 },
+  container: { paddingHorizontal: 20, paddingTop: 8, gap: 16, paddingBottom: 32 },
   headRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  roleBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    minHeight: 36,
-    paddingHorizontal: 11,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  kpiStrip: {
-    flexDirection: "row",
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingVertical: 14,
-  },
-  kpiCell: { flex: 1, paddingHorizontal: 14 },
-  kpiDivider: { width: StyleSheet.hairlineWidth, marginVertical: 4 },
+  eyebrowRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  eyebrow: { fontSize: 10, fontWeight: "700", letterSpacing: 1 },
+  title: { fontSize: 22, fontWeight: "700", letterSpacing: -0.4, marginTop: 2 },
+  subtitle: { fontSize: 12.5, marginTop: 2 },
+  kpiGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  kpiCard: { width: "48.3%", borderRadius: 14, borderWidth: 1, padding: 13 },
+  kpiLabel: { fontSize: 9.5, fontWeight: "700", letterSpacing: 0.7 },
+  kpiVal: { fontSize: 21, fontWeight: "700", marginTop: 3 },
+  kpiMeta: { fontSize: 11.5, marginTop: 2 },
   scanCta: {
     flexDirection: "row",
     alignItems: "center",
@@ -233,14 +296,33 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  groupCard: {
-    borderRadius: 16,
+  scanEyebrow: { color: "#EFC43B", fontSize: 9.5, fontWeight: "700", letterSpacing: 1 },
+  scanTitle: { color: "#F7F8F5", fontSize: 15.5, fontWeight: "700", marginTop: 2 },
+  scanSub: { color: "rgba(247,248,245,0.72)", fontSize: 12 },
+  alertStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    overflow: "hidden",
   },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 62,
+  quickRow: { flexDirection: "row", gap: 8 },
+  quickTile: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 13,
+    alignItems: "center",
+    gap: 6,
   },
-  statsCard: { borderRadius: 16, borderWidth: 1, padding: 15 },
+  card: { borderRadius: 16, borderWidth: 1, padding: 15 },
+  eventRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  summaryFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    gap: 6,
+  },
+  summaryChip: { flexDirection: "row", alignItems: "center", gap: 6 },
 });

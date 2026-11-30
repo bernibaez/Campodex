@@ -66,6 +66,12 @@ export function ProfileScreen() {
       screen: "passport" as const,
     },
     {
+      icon: Award,
+      title: "Carpeta Guía Mayor",
+      detail: "Requisitos, evidencias y progreso",
+      screen: "master-guide" as const,
+    },
+    {
       icon: FileBadge,
       title: "Certificados",
       detail: "Vista previa y verificación",
@@ -239,7 +245,7 @@ export function ProfileScreen() {
         </View>
       </View>
 
-      {/* Demo Role Switcher */}
+      {/* Demo Role Switcher — Exclusivo para prototipo */}
       <View
         style={[
           styles.card,
@@ -250,17 +256,18 @@ export function ProfileScreen() {
           <ShieldCheck size={16} color={theme.secondary} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 13.5, fontWeight: "700", color: theme.ink }}>
-              Modo demostrativo
+              Selector de roles demostrativo (Solo prototipo)
             </Text>
             <Text style={{ fontSize: 11.5, color: theme.muted }}>
-              Cambia entre Participante y Organizador.
+              Prueba los 3 roles (Carlos Méndez, Josué Rodríguez y Daniel Martínez). En producción los roles se asignan solo desde el servidor.
             </Text>
           </View>
         </View>
         <View style={[styles.roleSwitch, { backgroundColor: theme.bg }]}>
           {(
             [
-              ["participant", "Participante"],
+              ["camper", "Acampante"],
+              ["club_director", "Director"],
               ["organizer", "Organizador"],
             ] as const
           ).map(([r, lbl]) => {
@@ -277,7 +284,7 @@ export function ProfileScreen() {
                 <Text
                   style={{
                     fontWeight: "600",
-                    fontSize: 13,
+                    fontSize: 12,
                     color: active ? theme.primaryInk : theme.muted,
                   }}
                 >

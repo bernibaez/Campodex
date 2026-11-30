@@ -1,21 +1,21 @@
 export interface ThemePalette {
-  /** 60% — Fondos y superficies */
+  /** Fondos y superficies (#F7F8F5 / #FFFFFF) */
   bg: string;
   surface: string;
   surface2: string;
-  /** 25% — Color primario (#102C36) */
+  /** Primario (#102C36) */
   primary: string;
   primaryInk: string;
   primarySoft: string;
-  /** 10% — Elementos secundarios (#173D32) */
+  /** Secundario (#173D32) */
   secondary: string;
   secondaryInk: string;
   secondarySoft: string;
-  /** 5% — Acentos y reconocimientos (#EFC43B) */
+  /** Acento y reconocimientos (#EFC43B) */
   accent: string;
   accentInk: string;
   accentSoft: string;
-  /** Tipografía y separadores */
+  /** Tipografía y separadores (#182522 / #68776E) */
   ink: string;
   muted: string;
   line: string;
@@ -46,8 +46,8 @@ export const lightPalette: ThemePalette = {
   accent: "#EFC43B",
   accentInk: "#102C36",
   accentSoft: "#FBF3D5",
-  ink: "#102C36",
-  muted: "#5F7177",
+  ink: "#182522",
+  muted: "#68776E",
   line: "#E4E8E1",
   danger: "#C93B3B",
   dangerSoft: "#FBECEC",
@@ -75,7 +75,7 @@ export const darkPalette: ThemePalette = {
   accentInk: "#102C36",
   accentSoft: "#2D2814",
   ink: "#F2F5F2",
-  muted: "#8FA3A8",
+  muted: "#95A69E",
   line: "#1E3740",
   danger: "#E66060",
   dangerSoft: "#361A1E",

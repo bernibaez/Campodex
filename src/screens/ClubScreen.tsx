@@ -25,6 +25,7 @@ export function ClubScreen() {
     activities,
     clubCampSites,
     clubMenus,
+    clubAnnouncements,
     navigate,
     openOnMap,
   } = useAppState();
@@ -32,6 +33,7 @@ export function ClubScreen() {
   const rankIdx = rankedClubs.findIndex((c) => c.name === club.name);
   const rankedClub = rankIdx >= 0 ? rankedClubs[rankIdx] : rankedClubs[0];
   const members = roster.filter((p) => p.club === club.name);
+  const myAnnouncements = clubAnnouncements.filter((a) => a.clubId === club.id);
 
   const myCampSite =
     clubCampSites.find((s) => s.clubId === user.clubId) || clubCampSites[0];
@@ -138,6 +140,27 @@ export function ClubScreen() {
           </View>
         )}
       </View>
+
+      {/* Club Announcements from Director */}
+      {myAnnouncements.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <SectionTitle title="Anuncios del club" action={`${myAnnouncements.length}`} />
+          {myAnnouncements.slice(0, 2).map((ann) => (
+            <View
+              key={ann.id}
+              style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}
+            >
+              <Text style={{ fontSize: 14, fontWeight: "700", color: theme.ink }}>{ann.title}</Text>
+              <Text style={{ fontSize: 12.5, color: theme.muted, marginTop: 3, lineHeight: 18 }}>
+                {ann.body}
+              </Text>
+              <Text style={{ fontSize: 11, color: theme.secondary, marginTop: 6 }}>
+                {ann.authorName} · {ann.createdAt}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* Club Food Menu Today Shortcut */}
       <SectionTitle

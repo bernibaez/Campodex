@@ -20,12 +20,15 @@ export function SettingsScreen() {
     toggleDark,
     offlineMode,
     toggleOfflineMode,
+    offlineQueue,
+    syncOfflineQueue,
     resetDemoData,
     logout,
     notify,
   } = useAppState();
   const [notifSchedule, setNotifSchedule] = useState(true);
   const [notifResults, setNotifResults] = useState(true);
+  const pendingOps = offlineQueue.filter((o) => o.status === "pending").length;
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -76,14 +79,41 @@ export function SettingsScreen() {
 
         <View style={[styles.offList, { backgroundColor: theme.surface2 }]}>
           <Text style={{ fontSize: 12, fontWeight: "700", color: theme.ink, marginBottom: 4 }}>
-            Disponible sin conexión:
+            Cola de sincronización ({pendingOps} pendientes):
           </Text>
-          {["Agenda completa", "Mapa vectorial", "Credencial QR", "Devocional diario"].map((i) => (
-            <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Check size={13} color={theme.natural} />
-              <Text style={{ fontSize: 12, color: theme.muted }}>{i}</Text>
+          {offlineQueue.slice(0, 4).map((op) => (
+            <View
+              key={op.id}
+              style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 }}
+            >
+              <Text style={{ fontSize: 11.5, color: theme.muted, flex: 1 }} numberOfLines={1}>
+                • {op.payloadSummary}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: "700",
+                  color:
+                    op.status === "synced"
+                      ? theme.secondary
+                      : op.status === "rejected"
+                        ? theme.danger
+                        : theme.amber,
+                }}
+              >
+                {op.status === "synced"
+                  ? "Sincronizado"
+                  : op.status === "rejected"
+                    ? "Rechazado"
+                    : "Pendiente"}
+              </Text>
             </View>
           ))}
+          {pendingOps > 0 && (
+            <Button size="sm" variant="secondary" style={{ marginTop: 8 }} onPress={syncOfflineQueue}>
+              Sincronizar cola ahora
+            </Button>
+          )}
         </View>
       </View>
 

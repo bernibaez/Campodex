@@ -54,7 +54,7 @@ const STATUS_META: Record<
 };
 
 export function CredentialScreen() {
-  const { theme, user, setCredentialStatus, navigate } = useAppState();
+  const { theme, user, offlineMode, setCredentialStatus, navigate } = useAppState();
   const [fullscreen, setFullscreen] = useState(false);
 
   const isActive = user.credentialStatus === "active";
@@ -152,7 +152,11 @@ export function CredentialScreen() {
         </View>
 
         <View style={styles.statusNoteBox}>
-          <Text style={styles.statusNoteText}>{meta.note}</Text>
+          <Text style={styles.statusNoteText}>
+            {offlineMode
+              ? "Modo sin conexión: credencial en caché local (no validada por servidor en tiempo real)."
+              : meta.note}
+          </Text>
         </View>
       </View>
 

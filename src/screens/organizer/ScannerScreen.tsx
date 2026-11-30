@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   AlertTriangle,
   CheckCircle2,
+  Clock,
   CloudOff,
   Keyboard,
   QrCode,
@@ -17,12 +18,21 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { ScannerLaser } from "../../components/Motion";
 import { Button, SearchInput } from "../../components/ui";
 
-type ScanStatus = "idle" | "success" | "duplicate" | "invalid" | "offline_error";
+type ScanStatus = "idle" | "success" | "duplicate" | "invalid" | "expired" | "offline_error";
 
 export function ScannerScreen() {
-  const { theme, roster, validateAttendanceForParticipant, goBack, notify, offlineMode } =
-    useAppState();
+  const {
+    theme,
+    user,
+    role,
+    roster,
+    validateAttendanceForParticipant,
+    goBack,
+    notify,
+    offlineMode,
+  } = useAppState();
   const [scanState, setScanState] = useState<ScanStatus>("idle");
+  const [mode, setMode] = useState<"entry" | "exit">("entry");
   const [lastPerson, setLastPerson] = useState<{ name: string; code: string; club?: string } | null>(
     null,
   );
@@ -30,13 +40,17 @@ export function ScannerScreen() {
   const [manualOpen, setManualOpen] = useState(false);
   const [manualQuery, setManualQuery] = useState("");
 
+  // Scope roster for Director strictly to their own club
+  const scopedRoster =
+    role === "club_director" ? roster.filter((r) => r.clubId === user.clubId) : roster;
+
   const runValidation = (code: string) => {
     const person = roster.find(
       (r) =>
         r.code.toUpperCase() === code.toUpperCase() ||
         r.name.toLowerCase() === code.toLowerCase(),
     );
-    const res = validateAttendanceForParticipant(code, 204);
+    const res = validateAttendanceForParticipant(code, 204, mode);
     if (res.status === "success") {
       setScanState("success");
       setSessionCount((c) => c + 1);
@@ -45,7 +59,15 @@ export function ScannerScreen() {
         code: person?.code || code,
         club: person?.club,
       });
-      notify(`Asistencia validada para ${res.participantName}`);
+      notify(`Asistencia (${mode === "entry" ? "entrada" : "salida"}) validada: ${res.participantName}`);
+    } else if (res.status === "queued_offline") {
+      setScanState("offline_error");
+      setLastPerson({
+        name: res.participantName || "Participante",
+        code: person?.code || code,
+        club: person?.club,
+      });
+      notify("Sin conexión · Registro guardado en cola offline");
     } else if (res.status === "duplicate") {
       setScanState("duplicate");
       setLastPerson({
@@ -54,22 +76,30 @@ export function ScannerScreen() {
         club: person?.club,
       });
       notify("Registro duplicado bloqueado");
+    } else if (res.status === "expired") {
+      setScanState("expired");
+      setLastPerson({
+        name: res.participantName || "Credencial expirada",
+        code: person?.code || code,
+        club: person?.club,
+      });
+      notify("Credencial expirada · Requiere renovación");
     } else {
       setScanState("invalid");
-      setLastPerson({ name: "Credencial no reconocida", code });
-      notify("Credencial inválida");
+      setLastPerson({ name: "Credencial no reconocida o fuera de alcance", code });
+      notify("Credencial inválida o sin permiso");
     }
   };
 
   const scanNext = () => {
-    const daniel = roster.find((r) => r.code === "GM-2027-0842");
+    const daniel = scopedRoster.find((r) => r.code === "GM-2027-0842");
     if (daniel && !daniel.checkedIn) return runValidation(daniel.code);
-    const pending = roster.find((r) => !r.checkedIn);
+    const pending = scopedRoster.find((r) => !r.checkedIn && r.credentialStatus !== "expired");
     if (pending) return runValidation(pending.code);
     runValidation("GM-2027-0842");
   };
 
-  const manualList = roster.filter(
+  const manualList = scopedRoster.filter(
     (p) =>
       p.name.toLowerCase().includes(manualQuery.toLowerCase()) ||
       p.code.toLowerCase().includes(manualQuery.toLowerCase()) ||
@@ -79,7 +109,7 @@ export function ScannerScreen() {
   const frameBorder =
     scanState === "success"
       ? "#4D947E"
-      : scanState === "duplicate"
+      : scanState === "duplicate" || scanState === "expired"
         ? "#EFC43B"
         : scanState === "invalid" || scanState === "offline_error"
           ? "#E66060"
@@ -93,10 +123,10 @@ export function ScannerScreen() {
         </Pressable>
         <View style={{ alignItems: "center" }}>
           <Text style={{ color: "#F7F8F5", fontSize: 15, fontWeight: "700" }}>
-            Escáner QR de asistencia
+            {role === "club_director" ? `Escáner · ${user.clubName}` : "Escáner CampID"}
           </Text>
           <Text style={{ color: "rgba(247,248,245,0.62)", fontSize: 11 }}>
-            Simulador nativo · {sessionCount} validados
+            {role === "club_director" ? "Actividad interna del club" : "Control oficial"} · {sessionCount} validados
           </Text>
         </View>
         <View style={styles.offPill}>
@@ -105,6 +135,32 @@ export function ScannerScreen() {
             {offlineMode ? "Cola" : "Listo"}
           </Text>
         </View>
+      </View>
+
+      {/* Entry / Exit Switcher */}
+      <View style={styles.modeRow}>
+        {(
+          [
+            ["entry", "Control de entrada"],
+            ["exit", "Control de salida"],
+          ] as const
+        ).map(([k, lbl]) => {
+          const active = mode === k;
+          return (
+            <Pressable
+              key={k}
+              onPress={() => setMode(k)}
+              style={[
+                styles.modeBtn,
+                active && { backgroundColor: "rgba(239,196,59,0.2)", borderColor: "#EFC43B" },
+              ]}
+            >
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: active ? "#EFC43B" : "rgba(247,248,245,0.65)" }}>
+                {lbl}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       <View style={styles.center}>
@@ -131,6 +187,14 @@ export function ScannerScreen() {
               </Text>
             </View>
           )}
+          {scanState === "expired" && (
+            <View style={{ alignItems: "center", gap: 6 }}>
+              <Clock size={50} color="#EFC43B" />
+              <Text style={{ color: "#EFC43B", fontSize: 15.5, fontWeight: "700" }}>
+                Credencial expirada
+              </Text>
+            </View>
+          )}
           {scanState === "invalid" && (
             <View style={{ alignItems: "center", gap: 6 }}>
               <XCircle size={50} color="#E66060" />
@@ -143,16 +207,16 @@ export function ScannerScreen() {
             <View style={{ alignItems: "center", gap: 6, paddingHorizontal: 16 }}>
               <WifiOff size={50} color="#E66060" />
               <Text style={{ color: "#E66060", fontSize: 15.5, fontWeight: "700" }}>
-                Error de conexión
+                Sin conexión
               </Text>
               <Text style={{ color: "rgba(247,248,245,0.68)", fontSize: 12, textAlign: "center" }}>
-                Guardado en cola local offline
+                Registro guardado en cola local (pendiente de sincronización)
               </Text>
             </View>
           )}
         </View>
 
-        {lastPerson && scanState !== "offline_error" && (
+        {lastPerson && (
           <View style={styles.lastCard}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: "#F7F8F5", fontSize: 14, fontWeight: "700" }}>
@@ -167,7 +231,11 @@ export function ScannerScreen() {
                 ? "REGISTRADO"
                 : scanState === "duplicate"
                   ? "DUPLICADO"
-                  : "RECHAZADO"}
+                  : scanState === "expired"
+                    ? "EXPIRADA"
+                    : scanState === "offline_error"
+                      ? "EN COLA"
+                      : "RECHAZADO"}
             </Text>
           </View>
         )}
@@ -183,18 +251,16 @@ export function ScannerScreen() {
           </Text>
         </Button>
 
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <Pressable
-            onPress={() => runValidation("GM-2027-0115")}
-            style={styles.simMini}
-          >
-            <Text style={{ color: "#EFC43B", fontSize: 11, fontWeight: "600" }}>Duplicado</Text>
+        {/* Demo State Testers */}
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          <Pressable onPress={() => runValidation("DIR-2027-0115")} style={styles.simMini}>
+            <Text style={{ color: "#EFC43B", fontSize: 10.5, fontWeight: "600" }}>Duplicado</Text>
           </Pressable>
-          <Pressable
-            onPress={() => runValidation("ERR-9999")}
-            style={styles.simMini}
-          >
-            <Text style={{ color: "#E66060", fontSize: 11, fontWeight: "600" }}>Inválida</Text>
+          <Pressable onPress={() => runValidation("EXP-2026-0612")} style={styles.simMini}>
+            <Text style={{ color: "#EFC43B", fontSize: 10.5, fontWeight: "600" }}>Expirada</Text>
+          </Pressable>
+          <Pressable onPress={() => runValidation("ERR-9999")} style={styles.simMini}>
+            <Text style={{ color: "#E66060", fontSize: 10.5, fontWeight: "600" }}>Inválida</Text>
           </Pressable>
           <Pressable
             onPress={() => {
@@ -203,7 +269,7 @@ export function ScannerScreen() {
             }}
             style={styles.simMini}
           >
-            <Text style={{ color: "#F7F8F5", fontSize: 11, fontWeight: "600" }}>Error red</Text>
+            <Text style={{ color: "#F7F8F5", fontSize: 10.5, fontWeight: "600" }}>Sin red</Text>
           </Pressable>
         </View>
 
@@ -219,7 +285,11 @@ export function ScannerScreen() {
         open={manualOpen}
         onClose={() => setManualOpen(false)}
         title="Validación manual"
-        subtitle="Busca por nombre, club o código"
+        subtitle={
+          role === "club_director"
+            ? `Solo miembros de ${user.clubName}`
+            : "Busca por nombre, club o código"
+        }
       >
         <View style={{ gap: 10 }}>
           <SearchInput
@@ -293,10 +363,20 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
   },
-  center: { alignItems: "center", gap: 16 },
+  modeRow: { flexDirection: "row", gap: 8, marginTop: 10 },
+  modeBtn: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(247,248,245,0.14)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  center: { alignItems: "center", gap: 14 },
   frame: {
-    width: 222,
-    height: 222,
+    width: 214,
+    height: 214,
     borderRadius: 22,
     borderWidth: 2,
     backgroundColor: "rgba(16,44,54,0.45)",
@@ -309,11 +389,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "rgba(247,248,245,0.08)",
     borderRadius: 14,
-    padding: 14,
+    padding: 13,
   },
   simMini: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 38,
     borderRadius: 10,
     backgroundColor: "rgba(247,248,245,0.08)",
     alignItems: "center",

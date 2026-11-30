@@ -100,9 +100,9 @@ export function BrandMark() {
       </View>
       <View>
         <Text style={[styles.brandName, { color: theme.ink }]}>
-          camporee<Text style={{ color: theme.accent }}>.</Text>
+          CampCone<Text style={{ color: theme.accent }}>X</Text>
         </Text>
-        <Text style={[styles.brandSub, { color: theme.muted }]}>CONNECT</Text>
+        <Text style={[styles.brandSub, { color: theme.muted }]}>MINISTERIO JUVENIL</Text>
       </View>
     </View>
   );

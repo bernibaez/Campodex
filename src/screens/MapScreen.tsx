@@ -113,6 +113,7 @@ export function MapScreen() {
     navigate,
     selectedMapLocationId,
     setSelectedMapLocationId,
+    mapLocationsList,
     clubCampSites,
     isClubLeader,
     addClubCampPhoto,
@@ -185,8 +186,8 @@ export function MapScreen() {
   }, [clubCampSites, selectedMapLocationId, myClubSite]);
 
   const selectedZone: MapLocation = useMemo(
-    () => mapLocations.find((l) => l.id === selectedMapLocationId) || mapLocations[0],
-    [selectedMapLocationId],
+    () => mapLocationsList.find((l) => l.id === selectedMapLocationId) || mapLocationsList[0],
+    [selectedMapLocationId, mapLocationsList],
   );
 
   const activeTarget = selectedClubSite
@@ -239,7 +240,7 @@ export function MapScreen() {
   // Filtered general zones (exclude generic "clubs" marker when individual club parcels are visible)
   const filteredZones = useMemo(() => {
     if (filter === "Campamentos") return [];
-    return mapLocations.filter((l) => {
+    return mapLocationsList.filter((l) => {
       if (l.id === "clubs") return false;
       if (filter !== "Todos" && l.category !== filter) return false;
       if (query.trim()) {
@@ -252,7 +253,7 @@ export function MapScreen() {
       }
       return true;
     });
-  }, [filter, query]);
+  }, [filter, query, mapLocationsList]);
 
   // Filtered club camp parcels
   const filteredClubs = useMemo(() => {

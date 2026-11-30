@@ -87,6 +87,12 @@ export function ExploreScreen() {
       icon: Medal,
     },
     {
+      screen: "master-guide",
+      title: "Carpeta Guía Mayor",
+      description: "Requisitos, evidencias y revisión del director",
+      icon: BookOpen,
+    },
+    {
       screen: "club",
       title: `Club ${user.clubName}`,
       description: "Director, integrantes y fotos del campamento",

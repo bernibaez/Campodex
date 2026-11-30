@@ -185,21 +185,27 @@ export function AuthFlow() {
       uniqueCode: `${prefix}-2027-${Math.floor(1000 + Math.random() * 8999)}`,
       fullName: cleanName,
       firstName: cleanName.split(/\s+/)[0],
-      email: email.trim() || "participante@camporee.demo",
+      email: email.trim() || "participante@campconex.demo",
       avatarInitials: getInitials(cleanName),
+      role: "camper",
       category,
       position,
       unionId: u.id,
       unionName: u.name,
       associationId: a.id,
       associationName: a.shortName,
+      zoneName: "Zona Sur-Oeste",
       districtId: d.id,
       districtName: d.name.replace(/^Distrito\s+/i, ""),
       churchId: ch.id,
       churchName: ch.name,
       clubId: cl.id,
       clubName: cl.name,
-      credentialStatus: "active",
+      clubCategory: category,
+      camporeeIds: ["cc-firmes-2027"],
+      accountStatus: "active",
+      verificationStatus: "pending",
+      credentialStatus: "pending",
       completedSpecialtiesBase: 12,
       isDemoAccount: false,
     };
@@ -218,9 +224,9 @@ export function AuthFlow() {
         </Animated.View>
         <FadeInView delay={120}>
           <Text style={[styles.splashTitle, { textAlign: "center" }]}>
-            camporee<Text style={{ color: "#EFC43B" }}>.</Text>
+            CampCone<Text style={{ color: "#EFC43B" }}>X</Text>
           </Text>
-          <Text style={[styles.splashSub, { textAlign: "center" }]}>CONNECT</Text>
+          <Text style={[styles.splashSub, { textAlign: "center" }]}>MINISTERIO JUVENIL</Text>
           <Text style={styles.splashMotto}>
             {camporeeInfo.name} · {camporeeInfo.motto}
           </Text>
@@ -284,7 +290,7 @@ export function AuthFlow() {
               </Text>
               <ArrowRight size={16} color={theme.primaryInk} />
             </Button>
-            <Button fullWidth variant="secondary" onPress={loginDemo}>
+            <Button fullWidth variant="secondary" onPress={() => loginDemo("camper")}>
               <Sparkles size={15} color={theme.amber} />
               <Text style={{ color: theme.ink, fontWeight: "600" }}>
                 Acceso rápido · Cuenta demostrativa
@@ -500,15 +506,35 @@ export function AuthFlow() {
               </View>
 
               <View style={[styles.demoFooter, { borderTopColor: theme.line }]}>
-                <Text style={{ fontSize: 12, color: theme.muted, textAlign: "center", marginBottom: 10 }}>
-                  ¿Acceso instantáneo sin registro?
+                <Text style={{ fontSize: 11.5, color: theme.muted, textAlign: "center", marginBottom: 10 }}>
+                  Selector demostrativo (Solo prototipo) · Prueba un rol:
                 </Text>
-                <Button fullWidth variant="secondary" onPress={loginDemo}>
-                  <UserCheck size={15} color={theme.secondary} />
-                  <Text style={{ color: theme.ink, fontWeight: "600" }}>
-                    Entrar como Daniel Martínez (Demo)
-                  </Text>
-                </Button>
+                <View style={{ gap: 8 }}>
+                  <Button fullWidth variant="secondary" onPress={() => loginDemo("camper")}>
+                    <UserCheck size={15} color={theme.secondary} />
+                    <Text style={{ color: theme.ink, fontWeight: "600" }}>
+                      Acampante · Daniel Martínez
+                    </Text>
+                  </Button>
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    <Button
+                      size="sm"
+                      variant="soft"
+                      style={{ flex: 1 }}
+                      onPress={() => loginDemo("club_director")}
+                    >
+                      Director · Josué
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="soft"
+                      style={{ flex: 1 }}
+                      onPress={() => loginDemo("organizer")}
+                    >
+                      Organizador · Carlos
+                    </Button>
+                  </View>
+                </View>
               </View>
             </View>
           )}
