@@ -1,3 +1,8 @@
+-- ⚠️ ARCHIVO HISTÓRICO — NO EJECUTAR.
+-- Este diseño se integró en supabase/schema_operacion.sql, adaptado a la base de datos
+-- en uso (camporees, clubes y perfiles reales). Para instalar o actualizar la base de
+-- datos usa SOLO supabase/setup.sql (ver docs/04-configurar-base-de-datos.md).
+
 -- =============================================================================
 -- CampConeX — Migración no destructiva de Arquitectura RBAC (3 Roles) + RLS
 -- Roles principales: organizer | club_director | camper

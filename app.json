@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Campodex",
+    "name": "CampoDex",
     "slug": "campodex",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,10 +12,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.iasd.campodex"
+      "bundleIdentifier": "com.campodex.app"
     },
     "android": {
-      "package": "org.iasd.campodex",
+      "package": "com.campodex.app",
       "adaptiveIcon": {
         "backgroundColor": "#173D32"
       }

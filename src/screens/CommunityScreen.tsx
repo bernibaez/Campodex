@@ -56,7 +56,7 @@ export function CommunityScreen() {
     try {
       await Share.share({
         title: post.title,
-        message: `${post.title}\n\n${post.body}\n— Campodex (Firmes en la Fe 2027)`,
+        message: `${post.title}\n\n${post.body}\n— CampoDex`,
       });
     } catch {
       // Cancelled

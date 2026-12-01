@@ -8,12 +8,15 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:check": "node scripts/check-db.mjs",
+    "db:build": "python supabase/build_seed.py"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "2.120.0",
     "expo": "^58.0.26",
+    "expo-constants": "~58.0.16",
     "expo-status-bar": "~58.0.5",
     "lucide-react-native": "^0.511.0",
     "qrcode": "^1.5.4",

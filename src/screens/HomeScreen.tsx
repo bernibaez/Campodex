@@ -12,11 +12,21 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react-native";
-import { camporeeInfo, HERO_IMAGE, resolveCampImage } from "../data";
+import { HERO_IMAGE, resolveCampImage } from "../data";
 import { useCountdown } from "../hooks/useCamporeeHooks";
 import { useAppState } from "../state/AppState";
 import { FadeInView, PulseDot } from "../components/Motion";
 import { ProgressRing, SectionTitle } from "../components/ui";
+import {
+  camporeeDay,
+  camporeeStatus,
+  formatCamporeeDates,
+  formatCampers,
+  useCamporees,
+} from "../services/camporeeService";
+
+const WEEKDAYS = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+const MONTHS = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
 
 export function HomeScreen() {
   const {
@@ -32,11 +42,23 @@ export function HomeScreen() {
     posts,
     toggleLikePost,
     toggleSavePost,
-    countdownPreviewMode,
-    toggleCountdownPreview,
   } = useAppState();
 
-  const countdown = useCountdown(camporeeInfo.startIso);
+  // Camporee destacado de la asociación del usuario: en curso, próximo o el último realizado.
+  const { featured } = useCamporees(user.associationId);
+  const status = featured ? camporeeStatus(featured) : null;
+  const { day, total } = featured ? camporeeDay(featured) : { day: 0, total: null };
+  const countdown = useCountdown(featured ? `${featured.start_date}T00:00:00` : new Date().toISOString());
+  const today = new Date();
+  const todayLabel = `${WEEKDAYS[today.getDay()]} ${today.getDate()} DE ${MONTHS[today.getMonth()]}`;
+  const heroPill =
+    status === "live"
+      ? `EN VIVO${total ? ` · DÍA ${day} DE ${total}` : ""}`
+      : status === "upcoming"
+        ? "PRÓXIMO CAMPOREE"
+        : status === "tbd"
+          ? "ESTE AÑO · FECHA POR CONFIRMAR"
+          : "ÚLTIMO CAMPOREE · PRÓXIMO POR ANUNCIAR";
   const currentActivity =
     activities.find((a) => a.status === "now") ||
     activities.find((a) => a.status === "upcoming") ||
@@ -59,7 +81,8 @@ export function HomeScreen() {
       <View style={styles.greetingRow}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.eyebrow, { color: theme.secondary }]}>
-            DÍA {camporeeInfo.currentDay} DE {camporeeInfo.totalDays} · SÁBADO 17 DE JULIO
+            {status === "live" && total ? `DÍA ${day} DE ${total} · ` : ""}
+            {todayLabel}
           </Text>
           <Text style={[styles.hello, { color: theme.ink }]}>
             Hola, {user.firstName}
@@ -81,28 +104,42 @@ export function HomeScreen() {
         </Pressable>
       </View>
 
-      {/* Refined Compact Hero */}
+      {/* Camporee destacado de la asociación: toca para ver todos */}
       <FadeInView delay={30}>
-        <View style={styles.hero}>
-          <Image source={HERO_IMAGE} style={styles.heroImg} resizeMode="cover" />
+        <Pressable
+          onPress={() => navigate("camporees")}
+          accessibilityRole="button"
+          accessibilityLabel="Ver los camporees de mi asociación"
+          style={styles.hero}
+        >
+          <Image
+            source={featured?.cover_url ? { uri: featured.cover_url } : HERO_IMAGE}
+            defaultSource={HERO_IMAGE}
+            style={styles.heroImg}
+            resizeMode="cover"
+          />
           <View style={styles.heroShade} />
 
           <View style={styles.heroTop}>
-            <Pressable onPress={toggleCountdownPreview} style={styles.livePill}>
-              <PulseDot color={countdownPreviewMode ? "#EFC43B" : "#EFC43B"} size={6} />
-              <Text style={styles.livePillText}>
-                {countdownPreviewMode
-                  ? "CUENTA REGRESIVA"
-                  : `JORNADA ${camporeeInfo.currentDay} · EN VIVO`}
-              </Text>
-            </Pressable>
+            <View style={styles.livePill}>
+              <PulseDot color="#EFC43B" size={6} />
+              <Text style={styles.livePillText}>{featured ? heroPill : "CAMPOREES"}</Text>
+            </View>
+            <View style={styles.livePill}>
+              <Text style={styles.livePillText}>VER TODOS</Text>
+              <ChevronRight size={12} color="#F7F8F5" />
+            </View>
           </View>
 
           <View style={styles.heroCopy}>
-            <Text style={styles.heroEvent}>{camporeeInfo.name}</Text>
-            <Text style={styles.heroMotto}>{camporeeInfo.motto}.</Text>
+            <Text style={styles.heroEvent} numberOfLines={2}>
+              {featured ? featured.title : "Camporees de tu asociación"}
+            </Text>
+            <Text style={styles.heroMotto} numberOfLines={1}>
+              {featured?.theme ? `«${featured.theme}»` : featured ? formatCamporeeDates(featured) : "Cargando…"}
+            </Text>
 
-            {countdownPreviewMode ? (
+            {featured && status === "upcoming" ? (
               <View style={styles.countdownRow}>
                 {[
                   ["Días", countdown.days],
@@ -116,17 +153,21 @@ export function HomeScreen() {
                   </View>
                 ))}
               </View>
-            ) : (
+            ) : featured ? (
               <View style={styles.heroLocationRow}>
                 <View style={styles.locInline}>
                   <MapPin size={12} color="#EFC43B" />
-                  <Text style={styles.heroLocText}>{camporeeInfo.location}</Text>
+                  <Text style={styles.heroLocText} numberOfLines={1}>
+                    {featured.venue ?? formatCamporeeDates(featured)}
+                  </Text>
                 </View>
-                <Text style={styles.heroClubsText}>{camporeeInfo.clubsCount} clubes</Text>
+                <Text style={styles.heroClubsText}>
+                  {formatCampers(featured) ? `${formatCampers(featured)} acampantes` : formatCamporeeDates(featured)}
+                </Text>
               </View>
-            )}
+            ) : null}
           </View>
-        </View>
+        </Pressable>
       </FadeInView>
 
       {/* Primary Digital Credential Bar (#102C36) */}

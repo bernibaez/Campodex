@@ -309,7 +309,9 @@ export async function signOutSupabase(): Promise<void> {
  * Bootstrap completo desde Supabase: carga el catálogo público del camporee y,
  * cuando existe sesión JWT real, también las tablas privadas protegidas por RLS.
  */
-export async function fetchLiveCamporeeBootstrap(): Promise<LiveBootstrapData> {
+export async function fetchLiveCamporeeBootstrap(
+  camporeeSlug = "cc-firmes-2027",
+): Promise<LiveBootstrapData> {
   if (!isSupabaseConfigured || !supabase) {
     return { connected: false, hasLiveSession: false };
   }
@@ -334,45 +336,52 @@ export async function fetchLiveCamporeeBootstrap(): Promise<LiveBootstrapData> {
         .select(
           "id,slug,name,motto,location,dates_label,registrations_open,max_capacity,regulations_summary,status",
         )
-        .eq("slug", "cc-firmes-2027")
+        .eq("slug", camporeeSlug)
         .maybeSingle(),
       supabase
         .from("events")
         .select(
           "id,external_id,day_id,day_label,start_time,end_time,title,description,category,location_label,location_slug,leader_name,capacity,status,cancelled,schedule_changed,schedule_change_note,requirements,materials",
         )
+        .eq("camporee_id", camporeeSlug)
         .order("day_id", { ascending: true })
         .order("start_time", { ascending: true }),
       supabase
         .from("map_locations")
         .select(
           "id,slug,name,short_label,category,location_type,coord_x,coord_y,distance_meters,walk_minutes,hours,description,amenities,is_restricted,is_emergency",
-        ),
+        )
+        .eq("camporee_id", camporeeSlug),
       supabase
         .from("club_camp_sites")
-        .select("id,slug,sector,parcel_code,coord_x,coord_y,reference_note,kitchen_area,clubs(slug,name,director_name)"),
+        .select("id,slug,sector,parcel_code,coord_x,coord_y,reference_note,kitchen_area,clubs(slug,name,director_name)")
+        .eq("camporee_id", camporeeSlug),
       supabase
         .from("club_camp_photos")
         .select("id,camp_site_id,image_url,caption,author_name,author_role,created_at")
         .order("created_at", { ascending: false }),
       supabase
         .from("club_menus")
-        .select("id,day_id,day_label,meal_type,time_range,dishes,drink,kitchen_lead,notes,allergens,clubs(slug)"),
+        .select("id,day_id,day_label,meal_type,time_range,dishes,drink,kitchen_lead,notes,allergens,clubs(slug)")
+        .eq("camporee_id", camporeeSlug),
       supabase
         .from("specialties")
         .select(
           "id,slug,name,category,difficulty,description,instructor_name,schedule_label,location_label,total_spots,spots_available,specialty_requirements(id,description,sort_order)",
-        ),
+        )
+        .eq("camporee_id", camporeeSlug),
       supabase
         .from("master_guide_requirements")
         .select("id,slug,section,title,description"),
       supabase
         .from("announcements")
         .select("id,club_id,author_label,title,body,audience,post_type,featured,pinned,image_url,likes_count,created_at,clubs(slug)")
+        .or(`camporee_id.eq.${camporeeSlug},camporee_id.is.null`)
         .order("created_at", { ascending: false }),
       supabase
         .from("lost_items")
         .select("id,status,title,category,description,location_label,location_slug,reporter_name,contact_point,created_at")
+        .eq("camporee_id", camporeeSlug)
         .order("created_at", { ascending: false }),
     ]);
 
@@ -670,7 +679,7 @@ export async function fetchLiveCamporeeBootstrap(): Promise<LiveBootstrapData> {
           const clubObj = Array.isArray(r.clubs) ? r.clubs[0] : r.clubs;
           return {
             id: r.id,
-            camporeeId: "cc-firmes-2027",
+            camporeeId: camporeeSlug,
             clubId: clubObj?.slug || "cl-leones",
             clubName: clubObj?.name || "Club",
             associationName: "Central Dominicana",
@@ -833,7 +842,7 @@ export async function updateCamporeeRemote(
   const uid = await ensureWriteSession();
   if (!uid || !supabase) return { ok: false, skippedDemo: true };
   const campUuid = await resolveCamporeeUuid(camporeeSlug);
-  if (!campUuid) return { ok: false, error: "Camporee no encontrado" };
+  if (!campUuid) return { ok: false, skippedDemo: true };
 
   const dbPatch: Record<string, unknown> = {};
   if (patch.name !== undefined) dbPatch.name = patch.name;
@@ -856,7 +865,7 @@ export async function createEventRemote(
   const uid = await ensureWriteSession();
   if (!uid || !supabase) return { ok: false, skippedDemo: true };
   const campUuid = await resolveCamporeeUuid(camporeeSlug);
-  if (!campUuid) return { ok: false, error: "Camporee no encontrado" };
+  if (!campUuid) return { ok: false, skippedDemo: true };
 
   const { data, error } = await supabase
     .from("events")
@@ -892,7 +901,7 @@ export async function updateEventScheduleRemote(
   const uid = await ensureWriteSession();
   if (!uid || !supabase) return { ok: false, skippedDemo: true };
   const campUuid = await resolveCamporeeUuid(camporeeSlug);
-  if (!campUuid) return { ok: false };
+  if (!campUuid) return { ok: false, skippedDemo: true };
 
   const { error } = await supabase
     .from("events")
@@ -910,7 +919,7 @@ export async function cancelEventRemote(
   const uid = await ensureWriteSession();
   if (!uid || !supabase) return { ok: false, skippedDemo: true };
   const campUuid = await resolveCamporeeUuid(camporeeSlug);
-  if (!campUuid) return { ok: false };
+  if (!campUuid) return { ok: false, skippedDemo: true };
 
   const { error } = await supabase
     .from("events")
@@ -967,7 +976,7 @@ export async function createSpecialtyRemote(
   const uid = await ensureWriteSession();
   if (!uid || !supabase) return { ok: false, skippedDemo: true };
   const campUuid = await resolveCamporeeUuid(camporeeSlug);
-  if (!campUuid) return { ok: false };
+  if (!campUuid) return { ok: false, skippedDemo: true };
 
   const { data, error } = await supabase
     .from("specialties")
@@ -1129,7 +1138,7 @@ export async function publishAnnouncementRemote(
     resolveCamporeeUuid(camporeeSlug),
     resolveClubUuid(post.clubId),
   ]);
-  if (!campUuid) return { ok: false };
+  if (!campUuid) return { ok: false, skippedDemo: true };
 
   const imageUrl = await uploadMediaToSupabaseStorage(post.image, "announcements", post.title);
   const { data, error } = await supabase
@@ -1252,7 +1261,7 @@ export async function addMapLocationRemote(
   const uid = await ensureWriteSession();
   if (!uid || !supabase) return { ok: false, skippedDemo: true };
   const campUuid = await resolveCamporeeUuid(camporeeSlug);
-  if (!campUuid) return { ok: false };
+  if (!campUuid) return { ok: false, skippedDemo: true };
 
   const { data, error } = await supabase
     .from("map_locations")
@@ -1335,7 +1344,7 @@ export async function updateClubCampReferenceRemote(
   const uid = await ensureWriteSession();
   if (!uid || !supabase) return { ok: false, skippedDemo: true };
   const siteUuid = await resolveCampSiteUuid(campSiteId, clubSlug);
-  if (!siteUuid) return { ok: false };
+  if (!siteUuid) return { ok: false, skippedDemo: true };
 
   const patch: Record<string, unknown> = { reference_note: referenceNote };
   if (parcelCode?.trim()) patch.parcel_code = parcelCode.trim();
@@ -1439,7 +1448,7 @@ export async function reportEmergencyRemote(
     resolveCamporeeUuid(camporeeSlug),
     resolveClubUuid(clubSlug),
   ]);
-  if (!campUuid) return { ok: false };
+  if (!campUuid) return { ok: false, skippedDemo: true };
 
   const { data, error } = await supabase
     .from("emergency_reports")
@@ -1612,7 +1621,7 @@ export async function addLostItemRemote(
   const uid = await ensureWriteSession();
   if (!uid || !supabase) return { ok: false, skippedDemo: true };
   const campUuid = await resolveCamporeeUuid(camporeeSlug);
-  if (!campUuid) return { ok: false };
+  if (!campUuid) return { ok: false, skippedDemo: true };
 
   const { data, error } = await supabase
     .from("lost_items")

@@ -30,6 +30,13 @@ import {
   mapLocations as initialMapLocations,
 } from "../data";
 import { storageService } from "../services/storageService";
+import { authService } from "../services/authService";
+import {
+  camporeeDay,
+  camporeeStatus,
+  formatCamporeeDates,
+  pickOperationalCamporee,
+} from "../services/camporeeService";
 import {
   addClubBudgetEntryRemote,
   addClubCampPhotoRemote,
@@ -50,13 +57,9 @@ import {
   recordClubEvaluationRemote,
   replayOfflineOperationRemote,
   reportEmergencyRemote,
-  restoreSupabaseSession,
   reviewMasterGuideProgressRemote,
   reviewRegistrationRemote,
   sendNotificationRemote,
-  signInWithSupabase,
-  signOutSupabase,
-  signUpWithSupabase,
   submitMasterGuideProgressRemote,
   submitRegistrationRemote,
   toggleClubMemberMeetingRemote,
@@ -119,15 +122,10 @@ export interface AppStateValue {
   updateCamporeeInfo: (patch: Partial<CamporeeInfo>) => boolean;
 
   loginDemo: (initialRole?: UserRole) => void;
-  loginWithSupabase: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  registerWithSupabase: (
-    email: string,
-    password: string,
-    fullName: string,
-    orgSlugs?: { clubSlug?: string; category?: string; position?: string },
-  ) => Promise<{ ok: boolean; error?: string }>;
   completeAuth: (profile: UserProfile) => void;
   logout: () => void;
+  /** Borra la cuenta real de la base de datos. Lanza un error si falla. */
+  deleteAccount: () => Promise<void>;
   supabaseConnected: boolean;
   refreshFromSupabase: () => Promise<boolean>;
 
@@ -137,6 +135,8 @@ export interface AppStateValue {
   navigate: (next: Screen) => void;
   goBack: () => void;
   openOnMap: (locationId: string) => void;
+  selectedCamporeeId: string | null;
+  openCamporee: (camporeeId: string) => void;
   setSelectedMapLocationId: (locationId: string) => void;
 
   role: UserRole;
@@ -348,6 +348,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [selectedMapLocationId, setSelectedMapLocationId] = useState<string>(
     initialMapLocations[0].id,
   );
+  const [selectedCamporeeId, setSelectedCamporeeId] = useState<string | null>(null);
 
   const [role, setRoleState] = useState<UserRole>("camper");
   const [dark, setDark] = useState(false);
@@ -506,6 +507,24 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setRoster(sRoster);
       setAuditLogs(sAudit);
       setHydrated(true);
+
+      // Cuentas reales: comprobar que la sesión de Supabase sigue viva y
+      // refrescar el perfil desde la base de datos.
+      if (sAuth && !sUser.isDemoAccount) {
+        try {
+          if (!(await authService.hasSession())) {
+            if (active) setIsAuthenticated(false);
+            return;
+          }
+          const fresh = await authService.fetchProfile();
+          if (active) {
+            setUser(fresh);
+            setRoleState(fresh.role);
+          }
+        } catch {
+          // Sin conexión: se mantiene el perfil guardado en el dispositivo.
+        }
+      }
     })();
     return () => {
       active = false;
@@ -587,7 +606,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setSupabaseConnected(false);
       return false;
     }
-    const res = await fetchLiveCamporeeBootstrap();
+    const res = await fetchLiveCamporeeBootstrap(camporee.id);
     setSupabaseConnected(res.connected);
     if (!res.connected) return false;
 
@@ -715,13 +734,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
     let mounted = true;
     (async () => {
-      const liveProfile = await restoreSupabaseSession();
-      if (mounted && liveProfile) {
-        setUser(liveProfile);
-        setRoleState(liveProfile.role);
-        setIsAuthenticated(true);
-        setScreen(getDefaultHomeForRole(liveProfile.role));
-      }
+      // La sesión y el perfil real los restaura authService durante la hidratación.
       if (mounted) await refreshFromSupabase();
     })();
 
@@ -749,6 +762,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       enqueueOfflineOp(action, summary);
       return;
     }
+    // Si la base de datos todavía no tiene las tablas de operación del camporee
+    // (refreshFromSupabase no pudo leerlas), se trabaja en local sin acumular errores.
+    if (!supabaseConnected) return;
     void fn()
       .then((res) => {
         if (!res.ok && !res.skippedDemo) {
@@ -759,6 +775,31 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         enqueueOfflineOp(action, summary);
       });
   };
+
+  // Cuentas reales: la operación (agenda, asistencia, especialidades…) trabaja sobre el
+  // camporee en curso o próximo de su asociación, si existe en la base de datos.
+  useEffect(() => {
+    if (!hydrated || !isAuthenticated || user.isDemoAccount) return;
+    const op = pickOperationalCamporee(user.associationId);
+    if (!op || op.id === camporee.id) return;
+    const days = op.end_date
+      ? Math.round((new Date(op.end_date).getTime() - new Date(op.start_date).getTime()) / 86_400_000) + 1
+      : 1;
+    setCamporee((prev) => ({
+      ...prev,
+      id: op.id,
+      name: op.theme ?? op.title,
+      motto: op.theme ?? prev.motto,
+      location: [op.venue, op.city].filter(Boolean).join(", ") || prev.location,
+      association: user.associationName || prev.association,
+      datesLabel: formatCamporeeDates(op),
+      startIso: `${op.start_date}T08:00:00-04:00`,
+      totalDays: days,
+      currentDay: Math.max(1, Math.min(days, camporeeDay(op).day)),
+      status: camporeeStatus(op) === "live" ? "active" : "upcoming",
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, isAuthenticated, user.id, user.associationId]);
 
   const authCtx = useMemo(() => createAuthContext(user, role), [user, role]);
 
@@ -834,6 +875,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setHistory((prev) => prev.slice(0, -1));
     setScreen(previous);
     if (ALL_TABS.includes(previous as Tab)) setTab(previous as Tab);
+  };
+
+  const openCamporee = (camporeeId: string) => {
+    setSelectedCamporeeId(camporeeId);
+    navigate("camporee");
   };
 
   const openOnMap = (locationId: string) => {
@@ -2317,63 +2363,35 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     notify(`Bienvenido, ${profile.firstName} (${ROLE_LABELS[initialRole]})`);
   };
 
-  const loginWithSupabase = async (
-    email: string,
-    password: string,
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (offlineMode) {
-      return { ok: false, error: "Estás en modo offline. Desactívalo o usa el acceso demostrativo." };
-    }
-    const res = await signInWithSupabase(email, password);
-    if (!res.profile) {
-      return { ok: false, error: res.error || "Credenciales inválidas" };
-    }
-    setUser(res.profile);
-    setRoleState(res.profile.role);
-    setIsAuthenticated(true);
-    setSupabaseConnected(true);
-    setHistory([]);
-    const startScreen = getDefaultHomeForRole(res.profile.role);
-    setScreen(startScreen);
-    setTab("home");
-    notify(`Sesión Supabase iniciada · ${res.profile.firstName} (${ROLE_LABELS[res.profile.role]})`);
-    return { ok: true };
-  };
-
-  const registerWithSupabase = async (
-    email: string,
-    password: string,
-    fullName: string,
-    orgSlugs?: { clubSlug?: string; category?: string; position?: string },
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (offlineMode) {
-      return { ok: false, error: "Sin conexión para registro en Supabase" };
-    }
-    const res = await signUpWithSupabase(email, password, fullName, orgSlugs);
-    if (res.ok) setSupabaseConnected(true);
-    return res;
-  };
-
+  /**
+   * Entra con un perfil real de la base de datos (registro, login o recuperación).
+   * El rol viene de la base de datos, donde el usuario no puede cambiárselo a sí mismo;
+   * los perfiles armados en la app (sin isDemoAccount=false de la BD) entran como acampantes.
+   */
   const completeAuth = (profile: UserProfile) => {
-    // En registro abierto siempre inicia como acampante (nunca escalación directa de rol)
-    const safeProfile: UserProfile = { ...profile, role: "camper" };
+    const safeRole: UserRole = profile.isDemoAccount ? "camper" : profile.role;
+    const safeProfile: UserProfile = { ...profile, role: safeRole };
     setUser(safeProfile);
-    setRoleState("camper");
+    setRoleState(safeRole);
     setIsAuthenticated(true);
     setHistory([]);
-    setScreen("home");
+    setScreen(getDefaultHomeForRole(safeRole));
     setTab("home");
-    notify(`Perfil confirmado · ¡Bienvenido, ${safeProfile.firstName}!`);
+    notify(`¡Bienvenido, ${safeProfile.firstName}!`);
+    void refreshFromSupabase();
   };
 
   const logout = () => {
-    void signOutSupabase();
+    if (!user.isDemoAccount) authService.signOut();
     setIsAuthenticated(false);
+    setRoleState("camper");
+    setScreen("home");
+    setTab("home");
     setHistory([]);
     notify("Sesión cerrada correctamente");
   };
 
-  const resetDemoData = () => {
+  const resetLocalData = () => {
     storageService.clearAll();
     setCamporee(defaultCamporeeInfo);
     setRoleState("camper");
@@ -2407,7 +2425,25 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setAuditLogs(initialAuditLogs);
     setOfflineQueue(initialOfflineQueue);
     setOfflineMode(false);
-    notify("Datos demostrativos restaurados");
+  };
+
+  const resetDemoData = () => {
+    resetLocalData();
+    if (user.isDemoAccount) setUser(demoUserProfile);
+    notify("Datos de la app restaurados");
+  };
+
+  const deleteAccount = async () => {
+    if (user.isDemoAccount) throw new Error("La cuenta demostrativa no se puede eliminar.");
+    await authService.deleteAccount();
+    resetLocalData();
+    setUser(demoUserProfile);
+    setRoleState("camper");
+    setIsAuthenticated(false);
+    setScreen("home");
+    setTab("home");
+    setHistory([]);
+    notify("Tu cuenta fue eliminada");
   };
 
   const theme = dark ? darkPalette : lightPalette;
@@ -2421,10 +2457,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       camporee,
       updateCamporeeInfo,
       loginDemo,
-      loginWithSupabase,
-      registerWithSupabase,
       completeAuth,
       logout,
+      deleteAccount,
       supabaseConnected,
       refreshFromSupabase,
       screen,
@@ -2433,6 +2468,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       navigate,
       goBack,
       openOnMap,
+      selectedCamporeeId,
+      openCamporee,
       setSelectedMapLocationId,
       role,
       setRole,
@@ -2564,6 +2601,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       screen,
       tab,
       selectedMapLocationId,
+      selectedCamporeeId,
       role,
       dark,
       offlineMode,

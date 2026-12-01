@@ -26,6 +26,10 @@ import { EmergencyScreen } from "./src/screens/EmergencyScreen";
 import { DevotionalScreen } from "./src/screens/DevotionalScreen";
 import { CertificatesScreen } from "./src/screens/CertificatesScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
+import { AboutScreen } from "./src/screens/AboutScreen";
+import { CamporeesScreen } from "./src/screens/CamporeesScreen";
+import { CamporeeDetailScreen } from "./src/screens/CamporeeDetailScreen";
+import { LegalScreen } from "./src/screens/LegalScreen";
 import { OrganizerDashboardScreen } from "./src/screens/organizer/OrganizerDashboardScreen";
 import { OrganizerEventsScreen } from "./src/screens/organizer/OrganizerEventsScreen";
 import { OrganizerManagementScreen } from "./src/screens/organizer/OrganizerManagementScreen";
@@ -108,6 +112,16 @@ function ScreenRouter() {
         return <CertificatesScreen />;
       case "settings":
         return <SettingsScreen />;
+      case "camporees":
+        return <CamporeesScreen />;
+      case "camporee":
+        return <CamporeeDetailScreen />;
+      case "about":
+        return <AboutScreen />;
+      case "terms":
+        return <LegalScreen slug="terminos" />;
+      case "privacy":
+        return <LegalScreen slug="privacidad" />;
       // Organizador
       case "organizer":
         return <OrganizerDashboardScreen />;
