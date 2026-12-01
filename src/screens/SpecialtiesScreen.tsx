@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
+  Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,12 +13,16 @@ import {
   AlertCircle,
   BadgeCheck,
   Check,
+  CheckCircle2,
   Compass,
   Edit3,
   HeartPulse,
   Leaf,
   MapPin,
+  Maximize2,
   Navigation,
+  Plus,
+  QrCode,
   Scissors,
   Shield,
   Sparkles,
@@ -25,9 +31,14 @@ import {
   Utensils,
   X,
 } from "lucide-react-native";
+import { resolveCampImage } from "../data";
 import { useAppState } from "../state/AppState";
+import { ROLE_LABELS, usePermissions } from "../permissions";
+import { useStaticQrMatrix } from "../hooks/useCamporeeHooks";
 import type { Specialty, SpecialtyCategory } from "../types";
 import { BottomSheet } from "../components/BottomSheet";
+import { QrSvg } from "../components/QrSvg";
+import { SpecialtyPublisherForm } from "../components/SpecialtyPublisherForm";
 import {
   Button,
   Chip,
@@ -87,17 +98,25 @@ export function SpecialtiesScreen() {
   const {
     theme,
     user,
+    role,
     specialties,
     toggleSpecialtyRequirement,
     toggleSpecialtyEnrollment,
+    validateSpecialtyByOrganizer,
     openOnMap,
     completedSpecialtiesCount,
   } = useAppState();
+  const { can } = usePermissions();
+  const canCreateSpecialty = can("specialties.create");
+  const canEnrollSpecialty = can("specialties.enroll");
+  const canValidateSpecialty = can("specialties.validate");
 
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState<"Todas" | SpecialtyCategory>("Todas");
   const [tab, setTab] = useState<StatusTab>("Todas");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [publishSheetOpen, setPublishSheetOpen] = useState(false);
+  const [qrFullscreen, setQrFullscreen] = useState(false);
 
   const [enrollFormOpen, setEnrollFormOpen] = useState(false);
   const [formName, setFormName] = useState("");
@@ -109,6 +128,14 @@ export function SpecialtiesScreen() {
     () => specialties.find((s) => s.id === selectedId) || null,
     [specialties, selectedId],
   );
+
+  const activeQrCode =
+    selected?.enrollment?.qrCode ||
+    (selected ? `SP-${selected.id.replace(/^sp-/i, "").slice(0, 4).toUpperCase()}-2027` : "SP-DEMO");
+  const activeQrPayload =
+    selected?.enrollment?.qrPayload ||
+    (selected ? `CAMPODEX:SP|${selected.id}|${activeQrCode}|${user.uniqueCode}` : "CAMPODEX:DEMO");
+  const enrollmentQrMatrix = useStaticQrMatrix(activeQrPayload);
 
   const filtered = useMemo(() => {
     return specialties.filter((sp) => {
@@ -158,9 +185,48 @@ export function SpecialtiesScreen() {
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
       <PageHeader
         title="Especialidades"
-        subtitle={`${completedSpecialtiesCount} aprobadas · Formación y destrezas`}
+        subtitle={
+          canCreateSpecialty
+            ? `${specialties.length} publicadas · Gestión del organizador`
+            : `${completedSpecialtiesCount} aprobadas · Inscripción abierta (${ROLE_LABELS[role]})`
+        }
         back
+        action={
+          canCreateSpecialty ? (
+            <Button size="sm" onPress={() => setPublishSheetOpen(true)}>
+              <Plus size={14} color={theme.primaryInk} />
+              <Text style={{ color: theme.primaryInk, fontSize: 12, fontWeight: "700" }}>
+                Publicar
+              </Text>
+            </Button>
+          ) : undefined
+        }
       />
+
+      {canCreateSpecialty && (
+        <Pressable
+          onPress={() => setPublishSheetOpen(true)}
+          style={[
+            styles.itemCard,
+            { backgroundColor: theme.secondarySoft, borderColor: `${theme.secondary}35` },
+          ]}
+        >
+          <View style={[styles.emblem, { backgroundColor: theme.primary }]}>
+            <Plus size={18} color="#EFC43B" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 10, fontWeight: "700", color: theme.secondary }}>
+              PANEL ORGANIZADOR
+            </Text>
+            <Text style={{ fontSize: 14, fontWeight: "700", color: theme.ink, marginTop: 1 }}>
+              Agregar nueva especialidad al camporee
+            </Text>
+            <Text style={{ fontSize: 12, color: theme.muted, marginTop: 1 }}>
+              Publica cupos, horario y requisitos para acampantes y directores
+            </Text>
+          </View>
+        </Pressable>
+      )}
 
       <SearchInput
         value={query}
@@ -290,6 +356,11 @@ export function SpecialtiesScreen() {
       >
         {selected && (
           <View style={{ gap: 14 }}>
+            <Image
+              source={resolveCampImage(selected.coverImage, false, "bibleCards")}
+              style={{ width: "100%", height: 148, borderRadius: 14 }}
+              resizeMode="cover"
+            />
             <View
               style={[
                 styles.valBadge,
@@ -342,7 +413,7 @@ export function SpecialtiesScreen() {
 
                 <View style={styles.voucherGrid}>
                   <View style={styles.voucherItem}>
-                    <Text style={styles.voucherLabel}>Acampante:</Text>
+                    <Text style={styles.voucherLabel}>{ROLE_LABELS[role]}:</Text>
                     <Text style={styles.voucherVal}>
                       {selected.enrollment?.fullName || user.fullName}
                     </Text>
@@ -359,13 +430,58 @@ export function SpecialtiesScreen() {
                       {selected.enrollment?.zone || user.districtName || "Zona Central"}
                     </Text>
                   </View>
-                  <View style={styles.voucherItem}>
+                    <View style={styles.voucherItem}>
                     <Text style={styles.voucherLabel}>Estación:</Text>
                     <Text style={styles.voucherVal}>
                       {selected.location} ({selected.schedule})
                     </Text>
                   </View>
                 </View>
+
+                {/* Pase QR de Asistencia para el Evaluador */}
+                <Pressable
+                  onPress={() => setQrFullscreen(true)}
+                  style={styles.qrPassPanel}
+                >
+                  <View style={styles.qrPassHeader}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                      <QrCode size={13} color="#102C36" />
+                      <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#102C36" }}>
+                        QR de asistencia · {activeQrCode}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                      <Maximize2 size={11} color="#173D32" />
+                      <Text style={{ fontSize: 11, fontWeight: "600", color: "#173D32" }}>
+                        Ampliar
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={{ alignItems: "center", paddingVertical: 8 }}>
+                    <QrSvg matrix={enrollmentQrMatrix} size={148} color="#102C36" />
+                  </View>
+
+                  {selected.enrollment?.attendanceValidated ? (
+                    <View style={styles.qrValidatedPill}>
+                      <CheckCircle2 size={13} color="#173D32" />
+                      <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#173D32" }}>
+                        Asistencia validada · {selected.enrollment.attendanceValidatedAt}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        color: "#5F7177",
+                        textAlign: "center",
+                        lineHeight: 15,
+                      }}
+                    >
+                      Muestra este código QR al evaluador o instructor para registrar tu asistencia.
+                    </Text>
+                  )}
+                </Pressable>
               </View>
             )}
 
@@ -433,23 +549,34 @@ export function SpecialtiesScreen() {
             </View>
 
             <View style={{ flexDirection: "row", gap: 10 }}>
-              {selected.enrolled ? (
-                <Button
-                  variant="soft"
-                  style={{ flex: 1 }}
-                  onPress={() => toggleSpecialtyEnrollment(selected.id)}
-                >
-                  Cancelar inscripción
-                </Button>
-              ) : (
+              {canEnrollSpecialty ? (
+                selected.enrolled ? (
+                  <Button
+                    variant="soft"
+                    style={{ flex: 1 }}
+                    onPress={() => toggleSpecialtyEnrollment(selected.id)}
+                  >
+                    Cancelar inscripción
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    style={{ flex: 1 }}
+                    disabled={selected.spotsAvailable <= 0}
+                    onPress={() => handleOpenEnrollForm(selected)}
+                  >
+                    {selected.spotsAvailable > 0 ? "Inscribirme" : "Sin cupos"}
+                  </Button>
+                )
+              ) : canValidateSpecialty && selected.validationStatus !== "validated" ? (
                 <Button
                   variant="primary"
                   style={{ flex: 1 }}
-                  onPress={() => handleOpenEnrollForm(selected)}
+                  onPress={() => validateSpecialtyByOrganizer(selected.id)}
                 >
-                  Inscribirme
+                  Validar especialidad
                 </Button>
-              )}
+              ) : null}
               <Button
                 variant="secondary"
                 style={{ flex: 1 }}
@@ -636,6 +763,72 @@ export function SpecialtiesScreen() {
           </View>
         </View>
       </BottomSheet>
+
+      {/* Organizer Publish Specialty Modal */}
+      {canCreateSpecialty && (
+        <BottomSheet
+          open={publishSheetOpen}
+          onClose={() => setPublishSheetOpen(false)}
+          title="Publicar nueva especialidad"
+          subtitle="Disponible para acampantes y directores"
+        >
+          <SpecialtyPublisherForm onPublished={() => setPublishSheetOpen(false)} />
+        </BottomSheet>
+      )}
+
+      {/* Fullscreen Scannable Specialty QR Pass Modal */}
+      <Modal
+        visible={qrFullscreen && Boolean(selected?.enrolled)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQrFullscreen(false)}
+      >
+        <View style={styles.qrModalBackdrop}>
+          <View style={styles.qrModalCard}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 10, fontWeight: "700", color: "#173D32", letterSpacing: 1 }}>
+                  PASE QR DE ESPECIALIDAD · CAMPODEX
+                </Text>
+                <Text style={{ fontSize: 17, fontWeight: "700", color: "#102C36", marginTop: 2 }}>
+                  {selected?.name}
+                </Text>
+              </View>
+              <Pressable onPress={() => setQrFullscreen(false)} style={styles.qrModalClose}>
+                <X size={18} color="#102C36" />
+              </Pressable>
+            </View>
+
+            <View style={{ paddingVertical: 14, alignItems: "center" }}>
+              <QrSvg matrix={enrollmentQrMatrix} size={230} color="#102C36" />
+            </View>
+
+            <Text style={{ fontSize: 16, fontWeight: "800", color: "#102C36", letterSpacing: 1.2 }}>
+              {activeQrCode}
+            </Text>
+            <Text style={{ fontSize: 12.5, color: "#5F7177", marginTop: 4, textAlign: "center" }}>
+              {selected?.enrollment?.fullName || user.fullName} ({ROLE_LABELS[selected?.enrollment?.role || role]}) ·{" "}
+              {selected?.enrollment?.club || user.clubName}
+            </Text>
+            <Text style={{ fontSize: 11.5, color: "#68776E", marginTop: 2 }}>
+              {selected?.location} · {selected?.schedule}
+            </Text>
+
+            {selected?.enrollment?.attendanceValidated ? (
+              <View style={[styles.qrValidatedPill, { marginTop: 12 }]}>
+                <CheckCircle2 size={14} color="#173D32" />
+                <Text style={{ fontSize: 12, fontWeight: "700", color: "#173D32" }}>
+                  Asistencia validada ({selected.enrollment.attendanceValidatedAt})
+                </Text>
+              </View>
+            ) : (
+              <Text style={{ fontSize: 11.5, color: "#68776E", marginTop: 10, textAlign: "center" }}>
+                Presenta este QR al evaluador para validar tu asistencia en la estación.
+              </Text>
+            )}
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -789,5 +982,49 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
+  },
+  qrPassPanel: {
+    marginTop: 12,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    padding: 12,
+  },
+  qrPassHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  qrValidatedPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    backgroundColor: "#E7EFEA",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  qrModalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(16,44,54,0.88)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 22,
+  },
+  qrModalCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 20,
+    alignItems: "center",
+  },
+  qrModalClose: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#F2F4F1",
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

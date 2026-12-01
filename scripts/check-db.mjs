@@ -70,11 +70,13 @@ const expected = {
   camporees: 30,
   camporee_songs: 60,
   legal_documents: 2,
+  roles: 3,
+  events: 0,
 };
 for (const [table, min] of Object.entries(expected)) {
   try {
     const n = await count(table);
-    if (n >= min) ok(`${table}: ${n} filas`);
+    if (n >= min) ok(min === 0 ? `${table}: tabla instalada (${n} filas)` : `${table}: ${n} filas`);
     else {
       bad(`${table}: solo ${n} filas (se esperaban al menos ${min}). ¿Ejecutaste supabase/setup.sql completo?`);
       failures++;

@@ -51,7 +51,8 @@ Guía paso a paso: **[docs/04-configurar-base-de-datos.md](docs/04-configurar-ba
 | Archivo | Qué es |
 |---|---|
 | `supabase/setup.sql` | **Instalación completa** (esquema + datos). Generado, no editar a mano |
-| `supabase/schema.sql` | Tablas, seguridad (RLS) y funciones |
+| `supabase/schema.sql` | Cuentas, catálogo, camporees: tablas, seguridad (RLS) y funciones |
+| `supabase/schema_operacion.sql` | Roles y operación del camporee (agenda, asistencia, especialidades, club…) |
 | `supabase/data/catalog.json` | Zonas → distritos → iglesias por asociación |
 | `src/data/camporees.json`, `camporeeSongs.json` | Camporees, fotos y canciones |
 | `supabase/legal/*.md` | Términos y Condiciones y Política de Privacidad |

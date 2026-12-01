@@ -119,6 +119,7 @@ def main():
 
     # Un solo archivo para instalar todo de una vez en Supabase → SQL Editor.
     schema = (HERE / "schema.sql").read_text(encoding="utf-8")
+    schema += "\n\n" + (HERE / "schema_operacion.sql").read_text(encoding="utf-8")
     (HERE / "setup.sql").write_text(
         "-- CampoDex · INSTALACIÓN COMPLETA (esquema + datos).\n"
         "-- Generado por supabase/build_seed.py — no editar a mano.\n"

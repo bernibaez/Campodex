@@ -12,7 +12,7 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react-native";
-import { HERO_IMAGE } from "../data";
+import { HERO_IMAGE, resolveCampImage } from "../data";
 import { useCountdown } from "../hooks/useCamporeeHooks";
 import { useAppState } from "../state/AppState";
 import { FadeInView, PulseDot } from "../components/Motion";
@@ -349,11 +349,7 @@ export function HomeScreen() {
           >
             <Pressable onPress={() => navigate("community")}>
               <Image
-                source={
-                  featuredPost.useLocalHero
-                    ? HERO_IMAGE
-                    : { uri: featuredPost.image || "" }
-                }
+                source={resolveCampImage(featuredPost.image, featuredPost.useLocalHero, "stageTeam")}
                 style={styles.newsImg}
                 resizeMode="cover"
               />

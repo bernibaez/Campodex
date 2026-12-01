@@ -1,6 +1,19 @@
 import type { LucideIcon } from "lucide-react-native";
 
-export type Tab = "home" | "agenda" | "map" | "explore" | "profile";
+/** Exactamente tres roles principales de Campodex */
+export type UserRole = "organizer" | "club_director" | "camper";
+
+export type Tab =
+  | "home"
+  | "agenda"
+  | "map"
+  | "explore"
+  | "profile"
+  | "org-events"
+  | "scanner"
+  | "org-manage"
+  | "director-club"
+  | "director-manage";
 
 export type Screen =
   | Tab
@@ -10,6 +23,7 @@ export type Screen =
   | "specialties"
   | "ranking"
   | "passport"
+  | "master-guide"
   | "community"
   | "club"
   | "emergency"
@@ -18,7 +32,6 @@ export type Screen =
   | "certificates"
   | "devotional"
   | "organizer"
-  | "scanner"
   | "organizer-roster"
   | "organizer-content"
   | "organizer-eval"
@@ -27,9 +40,9 @@ export type Screen =
   | "camporee"
   | "about"
   | "terms"
-  | "privacy";
+  | "privacy"
+  | "director";
 
-export type UserRole = "participant" | "organizer";
 export type MemberCategory = "Aventurero" | "Conquistador" | "Guía Mayor";
 export type ClubPosition =
   | "Miembro"
@@ -38,8 +51,11 @@ export type ClubPosition =
   | "Consejero"
   | "Instructor"
   | "Director Asociado"
-  | "Director";
+  | "Director"
+  | "Coordinador General";
 export type CredentialStatus = "active" | "pending" | "expired" | "unregistered";
+export type AccountStatus = "active" | "suspended" | "pending";
+export type VerificationStatus = "verified" | "pending" | "unverified";
 
 export interface UnionOrg {
   id: string;
@@ -78,6 +94,7 @@ export interface ClubOrg {
   memberCount: number;
   presentCount: number;
   color: string;
+  category?: MemberCategory | "Mixto";
 }
 
 export interface UserProfile {
@@ -87,25 +104,33 @@ export interface UserProfile {
   firstName: string;
   email: string;
   avatarInitials: string;
+  photoUrl?: string;
+  role: UserRole;
   category: MemberCategory;
   position: ClubPosition;
   unionId: string;
   unionName: string;
   associationId: string;
   associationName: string;
+  zoneName: string;
   districtId: string;
   districtName: string;
   churchId: string;
   churchName: string;
   clubId: string;
   clubName: string;
+  clubCategory: MemberCategory | "Mixto";
+  camporeeIds: string[];
+  assignedAssociationIds?: string[];
+  canViewMedicalData?: boolean;
+  accountStatus: AccountStatus;
+  verificationStatus: VerificationStatus;
   credentialStatus: CredentialStatus;
   completedSpecialtiesBase: number;
   isDemoAccount: boolean;
   /** Datos que vienen de la base de datos (cuentas reales). */
   birthDate?: string; // AAAA-MM-DD
   zoneId?: string;
-  zoneName?: string;
   clubType?: ClubType;
 }
 
@@ -201,6 +226,12 @@ export interface CamporeeInfo {
   participantsCount: number;
   clubsCount: number;
   districtsCount: number;
+  associationsCount?: number;
+  registrationsOpen?: boolean;
+  maxCapacity?: number;
+  status?: "active" | "upcoming" | "finished";
+  categories?: MemberCategory[];
+  regulationsSummary?: string;
 }
 
 export type ActivityCategory =
@@ -226,6 +257,7 @@ export interface Activity {
   place: string;
   locationId: string;
   leader: string;
+  capacity?: number;
   requirements: string[];
   materials: string[];
   status: ActivityStatus;
@@ -233,6 +265,7 @@ export interface Activity {
   attendedAt?: string;
   scheduleChanged?: boolean;
   scheduleChangeNote?: string;
+  cancelled?: boolean;
 }
 
 export type MapCategory =
@@ -270,6 +303,47 @@ export interface MapLocation {
   description: string;
   amenities: string[];
   emergency?: boolean;
+  restricted?: boolean;
+}
+
+export interface ClubCampPhoto {
+  id: string;
+  imageUri?: string;
+  useLocalHero?: boolean;
+  caption: string;
+  authorName: string;
+  authorRole: string;
+  uploadedAt: string;
+}
+
+export interface ClubCampSite {
+  id: string;
+  clubId: string;
+  clubName: string;
+  sector: string;
+  parcelCode: string;
+  x: number;
+  y: number;
+  distanceMeters: number;
+  walkMinutes: number;
+  director: string;
+  referenceNote: string;
+  kitchenArea: string;
+  photos: ClubCampPhoto[];
+}
+
+export interface ClubMealEntry {
+  id: string;
+  clubId: string;
+  dayId: string;
+  dayLabel: string;
+  type: "Desayuno" | "Almuerzo" | "Cena";
+  time: string;
+  dishes: string[];
+  drink: string;
+  kitchenLead: string;
+  notes?: string;
+  allergens: string[];
 }
 
 export type SpecialtyCategory =
@@ -288,13 +362,20 @@ export interface SpecialtyRequirement {
   id: string;
   text: string;
   completed: boolean;
+  evidenceNote?: string;
 }
 
 export interface SpecialtyEnrollment {
   fullName: string;
   club: string;
   zone: string;
+  role?: UserRole;
   enrolledAt: string;
+  qrCode: string;
+  qrPayload: string;
+  attendanceValidated?: boolean;
+  attendanceValidatedAt?: string;
+  attendanceValidatedBy?: string;
 }
 
 export interface Specialty {
@@ -314,9 +395,27 @@ export interface Specialty {
   enrolled: boolean;
   recommended?: boolean;
   validationStatus: InstructorValidation;
+  instructorFeedback?: string;
   materials: string[];
   requirements: SpecialtyRequirement[];
   enrollment?: SpecialtyEnrollment;
+}
+
+/** Carpeta digital de Guía Mayor */
+export type MasterGuideReqStatus = "pending" | "submitted" | "approved" | "changes_requested";
+
+export interface MasterGuideRequirement {
+  id: string;
+  section: "Prerrequisitos" | "Desarrollo Espiritual" | "Liderazgo" | "Estilo de Vida y Campamento";
+  title: string;
+  description: string;
+  status: MasterGuideReqStatus;
+  evidenceText?: string;
+  evidencePhotoLabel?: string;
+  submittedAt?: string;
+  reviewerName?: string;
+  reviewerFeedback?: string;
+  reviewedAt?: string;
 }
 
 export type PostType = "Noticia oficial" | "Comunicado" | "Resultados" | "Galería";
@@ -337,6 +436,8 @@ export interface CommunityPost {
   featured?: boolean;
   association: string;
   camporee: string;
+  clubId?: string;
+  audience?: "all" | "club" | "association";
   author: string;
   authorRole: string;
   timeAgo: string;
@@ -366,6 +467,10 @@ export interface ClubEvaluation {
   penalty: number;
   penaltyReason?: string;
   evaluator: string;
+  observations?: string;
+  published?: boolean;
+  reviewRequested?: boolean;
+  reviewNote?: string;
   criteria: EvaluationCriterion[];
   medal?: "Oro" | "Plata" | "Bronce";
 }
@@ -419,6 +524,8 @@ export interface AppNotification {
   read: boolean;
   targetScreen?: Screen;
   important?: boolean;
+  targetRoles?: UserRole[];
+  clubId?: string;
 }
 
 export interface LostItem {
@@ -470,11 +577,105 @@ export interface RosterParticipant {
   id: string;
   code: string;
   name: string;
+  clubId: string;
   club: string;
+  unitName: string;
   category: MemberCategory;
   role: ClubPosition;
+  isMinor?: boolean;
+  registrationStatus: "approved" | "pending" | "rejected";
   checkedIn: boolean;
   checkedInAt?: string;
+  clubMeetingPresent?: boolean;
+  credentialStatus?: CredentialStatus;
+}
+
+/** Inscripciones de club al camporee (Director solicita -> Organizador aprueba) */
+export interface RegistrationRequest {
+  id: string;
+  camporeeId: string;
+  clubId: string;
+  clubName: string;
+  associationName: string;
+  submittedBy: string;
+  memberCount: number;
+  memberNames: string[];
+  documentsReady: boolean;
+  paymentStatus: "Verificado" | "Pendiente" | "Exonerado";
+  status: "pending" | "approved" | "rejected";
+  submittedAt: string;
+  reviewedBy?: string;
+  notes?: string;
+}
+
+/** Reportes de incidentes y emergencias simuladas (Acampante/Director -> Organizador) */
+export interface EmergencyReport {
+  id: string;
+  reporterName: string;
+  reporterRole: UserRole;
+  clubId: string;
+  clubName: string;
+  type: "Médica" | "Seguridad" | "Extravío" | "Logística";
+  severity: "Alta" | "Media" | "Baja";
+  summary: string;
+  locationLabel: string;
+  locationSharedWithConsent: boolean;
+  medicalNotes?: string;
+  status: "open" | "in_progress" | "resolved";
+  assignedTo?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+/** Anuncios internos del club (Director -> Acampantes de su club) */
+export interface ClubAnnouncement {
+  id: string;
+  clubId: string;
+  title: string;
+  body: string;
+  authorName: string;
+  createdAt: string;
+  pinned?: boolean;
+}
+
+/** Operaciones internas del club (inventario, presupuesto, reuniones) */
+export interface ClubEquipmentItem {
+  id: string;
+  clubId: string;
+  name: string;
+  quantity: number;
+  condition: "Óptimo" | "Revisar" | "Faltante";
+  responsible: string;
+}
+
+export interface ClubBudgetEntry {
+  id: string;
+  clubId: string;
+  concept: string;
+  type: "Ingreso" | "Gasto";
+  amount: number;
+  dateLabel: string;
+}
+
+/** Cola offline y auditoría */
+export type SyncStatus = "synced" | "pending" | "rejected";
+
+export interface OfflineOperation {
+  id: string;
+  action: string;
+  payloadSummary: string;
+  createdAt: string;
+  status: SyncStatus;
+  retries: number;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actorName: string;
+  actorRole: UserRole;
+  action: string;
+  resource: string;
+  timestamp: string;
 }
 
 export interface FeatureCardItem {

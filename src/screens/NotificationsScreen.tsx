@@ -39,7 +39,7 @@ function NotifIcon({ cat, color }: { cat: NotificationCategory; color: string })
 export function NotificationsScreen() {
   const {
     theme,
-    notifications,
+    roleNotifications,
     unreadNotificationsCount,
     markNotificationRead,
     markAllNotificationsRead,
@@ -48,8 +48,8 @@ export function NotificationsScreen() {
   const [filter, setFilter] = useState<"Todas" | NotificationCategory>("Todas");
 
   const filtered = useMemo(
-    () => notifications.filter((n) => filter === "Todas" || n.category === filter),
-    [notifications, filter],
+    () => roleNotifications.filter((n) => filter === "Todas" || n.category === filter),
+    [roleNotifications, filter],
   );
 
   return (

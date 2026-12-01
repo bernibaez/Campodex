@@ -13,7 +13,7 @@ import { BottomSheet } from "../components/BottomSheet";
 import { Button, PageHeader, SectionTitle } from "../components/ui";
 
 export function EmergencyScreen() {
-  const { theme, openOnMap, notify } = useAppState();
+  const { theme, openOnMap, reportEmergencyIncident } = useAppState();
   const [consent, setConsent] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sent, setSent] = useState(false);
@@ -143,7 +143,14 @@ export function EmergencyScreen() {
               onPress={() => {
                 setConfirmOpen(false);
                 setSent(true);
-                notify("Alerta demostrativa simulada");
+                reportEmergencyIncident({
+                  type: "Médica",
+                  severity: "Alta",
+                  summary: "Solicitud de asistencia desde módulo de emergencias (Simulación).",
+                  locationLabel: consent ? "Sector B · Parcela B-14 (simulada)" : "No compartida",
+                  locationSharedWithConsent: consent,
+                  medicalNotes: "Solicitud educativa de prueba sin datos clínicos reales.",
+                });
               }}
             >
               Confirmar

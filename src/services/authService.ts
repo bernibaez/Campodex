@@ -1,6 +1,15 @@
 import { requireSupabase, supabase } from "./supabase";
 import { getInitials } from "../utils/helpers";
-import type { ClubPosition, ClubType, MemberCategory, UserProfile } from "../types";
+import { camporeeIdsForAssociation } from "./camporeeService";
+import type {
+  AccountStatus,
+  ClubPosition,
+  ClubType,
+  MemberCategory,
+  UserProfile,
+  UserRole,
+  VerificationStatus,
+} from "../types";
 
 export const TERMS_VERSION = "1.0";
 
@@ -43,10 +52,20 @@ interface ProfileRow {
   category: MemberCategory;
   position: ClubPosition;
   unique_code: string | null;
+  role: string | null;
+  photo_url: string | null;
+  account_status: string | null;
+  verification_status: string | null;
+  can_view_medical_data: boolean | null;
   association: { code: string; name: string } | null;
   zone: { name: string } | null;
   church: { name: string; district: { id: string; name: string } | null } | null;
   club: { name: string; club_type: ClubType } | null;
+}
+
+/** El rol lo decide la base de datos ("participant" era el nombre antiguo de "camper"). */
+function toRole(role: string | null): UserRole {
+  return role === "organizer" || role === "club_director" ? role : "camper";
 }
 
 function toUserProfile(row: ProfileRow): UserProfile {
@@ -58,7 +77,15 @@ function toUserProfile(row: ProfileRow): UserProfile {
     firstName: fullName.split(/\s+/)[0] ?? fullName,
     email: row.email,
     avatarInitials: getInitials(fullName),
+    photoUrl: row.photo_url ?? undefined,
+    role: toRole(row.role),
     category: row.category,
+    clubCategory: row.category,
+    // Sus camporees reales + el camporee de muestra de la app (agenda y mapa de ejemplo).
+    camporeeIds: [...camporeeIdsForAssociation(row.association_id ?? ""), "cc-firmes-2027"],
+    canViewMedicalData: Boolean(row.can_view_medical_data),
+    accountStatus: (row.account_status as AccountStatus) ?? "active",
+    verificationStatus: (row.verification_status as VerificationStatus) ?? "pending",
     position: row.position,
     unionId: "u-dom",
     unionName: "Unión Dominicana",
@@ -72,7 +99,7 @@ function toUserProfile(row: ProfileRow): UserProfile {
     clubName: row.club?.name ?? "Sin club",
     clubType: row.club?.club_type,
     zoneId: row.zone_id ?? undefined,
-    zoneName: row.zone?.name,
+    zoneName: row.zone?.name ?? "",
     birthDate: row.birth_date,
     credentialStatus: "active",
     completedSpecialtiesBase: 0,
@@ -85,18 +112,27 @@ export const authService = {
     const sb = requireSupabase();
     const { data: auth } = await sb.auth.getUser();
     if (!auth.user) throw new Error("No hay sesión activa.");
-    const { data, error } = await sb
-      .from("profiles")
-      .select(
-        `id, full_name, email, birth_date, association_id, zone_id, church_id, club_id,
-         category, position, unique_code,
-         association:associations(code, name),
+    const relations = `association:associations(code, name),
          zone:zones(name),
          church:churches(name, district:districts(id, name)),
-         club:clubs(name, club_type)`,
-      )
+         club:clubs(name, club_type)`;
+    const base = `id, full_name, email, birth_date, association_id, zone_id, church_id, club_id,
+         category, position, unique_code, role`;
+    const extra = `photo_url, account_status, verification_status, can_view_medical_data`;
+    let { data, error } = await sb
+      .from("profiles")
+      .select(`${base}, ${extra}, ${relations}`)
       .eq("id", auth.user.id)
       .single();
+    // Base de datos sin el módulo de operación todavía (columnas nuevas ausentes):
+    // se lee el perfil básico para no bloquear el inicio de sesión.
+    if (error && /does not exist|42703/i.test(`${error.message} ${error.code}`)) {
+      ({ data, error } = await sb
+        .from("profiles")
+        .select(`${base}, ${relations}`)
+        .eq("id", auth.user.id)
+        .single());
+    }
     if (error) throw error;
     return toUserProfile(data as unknown as ProfileRow);
   },

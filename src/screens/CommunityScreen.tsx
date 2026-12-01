@@ -17,7 +17,7 @@ import {
   Share2,
   ShieldCheck,
 } from "lucide-react-native";
-import { HERO_IMAGE } from "../data";
+import { resolveCampImage } from "../data";
 import { useAppState } from "../state/AppState";
 import type { CommunityPost, PostType } from "../types";
 import { BottomSheet } from "../components/BottomSheet";
@@ -116,7 +116,7 @@ export function CommunityScreen() {
           >
             {(post.useLocalHero || post.image) && (
               <Image
-                source={post.useLocalHero ? HERO_IMAGE : { uri: post.image }}
+                source={resolveCampImage(post.image, post.useLocalHero, "stageTeam")}
                 style={styles.postImg}
                 resizeMode="cover"
               />

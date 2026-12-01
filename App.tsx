@@ -1,8 +1,9 @@
 import React from "react";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AppShell } from "./src/layouts/AppShell";
-import { AppStateProvider, useAppState } from "./src/state/AppState";
+import { RoleBasedLayout } from "./src/layouts/AppShell";
+import { AuthProvider, useAppState } from "./src/state/AppState";
+import { PermissionProvider, ProtectedRoute } from "./src/permissions";
 import { SkeletonBox } from "./src/components/Motion";
 import { AuthFlow } from "./src/screens/auth/AuthFlow";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -15,6 +16,7 @@ import { AttendanceScreen } from "./src/screens/AttendanceScreen";
 import { SpecialtiesScreen } from "./src/screens/SpecialtiesScreen";
 import { RankingScreen } from "./src/screens/RankingScreen";
 import { PassportScreen } from "./src/screens/PassportScreen";
+import { MasterGuideFolderScreen } from "./src/screens/MasterGuideFolderScreen";
 import { CommunityScreen } from "./src/screens/CommunityScreen";
 import { ClubScreen } from "./src/screens/ClubScreen";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
@@ -29,10 +31,15 @@ import { CamporeesScreen } from "./src/screens/CamporeesScreen";
 import { CamporeeDetailScreen } from "./src/screens/CamporeeDetailScreen";
 import { LegalScreen } from "./src/screens/LegalScreen";
 import { OrganizerDashboardScreen } from "./src/screens/organizer/OrganizerDashboardScreen";
+import { OrganizerEventsScreen } from "./src/screens/organizer/OrganizerEventsScreen";
+import { OrganizerManagementScreen } from "./src/screens/organizer/OrganizerManagementScreen";
 import { ScannerScreen } from "./src/screens/organizer/ScannerScreen";
 import { OrganizerRosterScreen } from "./src/screens/organizer/OrganizerRosterScreen";
 import { OrganizerContentScreen } from "./src/screens/organizer/OrganizerContentScreen";
 import { OrganizerEvaluationScreen } from "./src/screens/organizer/OrganizerEvaluationScreen";
+import { DirectorDashboardScreen } from "./src/screens/director/DirectorDashboardScreen";
+import { DirectorClubScreen } from "./src/screens/director/DirectorClubScreen";
+import { DirectorManagementScreen } from "./src/screens/director/DirectorManagementScreen";
 import type { Screen } from "./src/types";
 
 function ScreenRouter() {
@@ -50,9 +57,9 @@ function ScreenRouter() {
         }}
       >
         <SkeletonBox width="45%" height={18} color={theme.surface2} />
-        <SkeletonBox width="100%" height={220} borderRadius={24} color={theme.surface2} />
-        <SkeletonBox width="100%" height={72} borderRadius={18} color={theme.surface2} />
-        <SkeletonBox width="100%" height={72} borderRadius={18} color={theme.surface2} />
+        <SkeletonBox width="100%" height={200} borderRadius={18} color={theme.surface2} />
+        <SkeletonBox width="100%" height={68} borderRadius={14} color={theme.surface2} />
+        <SkeletonBox width="100%" height={68} borderRadius={14} color={theme.surface2} />
       </View>
     );
   }
@@ -64,7 +71,9 @@ function ScreenRouter() {
   const renderScreen = (current: Screen) => {
     switch (current) {
       case "home":
-        return role === "organizer" ? <OrganizerDashboardScreen /> : <HomeScreen />;
+        if (role === "organizer") return <OrganizerDashboardScreen />;
+        if (role === "club_director") return <DirectorDashboardScreen />;
+        return <HomeScreen />;
       case "agenda":
         return <AgendaScreen />;
       case "map":
@@ -83,6 +92,8 @@ function ScreenRouter() {
         return <RankingScreen />;
       case "passport":
         return <PassportScreen />;
+      case "master-guide":
+        return <MasterGuideFolderScreen />;
       case "community":
         return <CommunityScreen />;
       case "club":
@@ -111,8 +122,13 @@ function ScreenRouter() {
         return <LegalScreen slug="terminos" />;
       case "privacy":
         return <LegalScreen slug="privacidad" />;
+      // Organizador
       case "organizer":
         return <OrganizerDashboardScreen />;
+      case "org-events":
+        return <OrganizerEventsScreen />;
+      case "org-manage":
+        return <OrganizerManagementScreen />;
       case "scanner":
         return <ScannerScreen />;
       case "organizer-roster":
@@ -121,24 +137,33 @@ function ScreenRouter() {
         return <OrganizerContentScreen />;
       case "organizer-eval":
         return <OrganizerEvaluationScreen />;
+      // Director de club
+      case "director":
+        return <DirectorDashboardScreen />;
+      case "director-club":
+        return <DirectorClubScreen />;
+      case "director-manage":
+        return <DirectorManagementScreen />;
     }
   };
 
   const isFocus = screen === "scanner";
 
   return (
-    <AppShell hideNav={isFocus} hideTopBar={isFocus}>
-      {renderScreen(screen)}
-    </AppShell>
+    <RoleBasedLayout hideNav={isFocus} hideTopBar={isFocus}>
+      <ProtectedRoute screen={screen}>{renderScreen(screen)}</ProtectedRoute>
+    </RoleBasedLayout>
   );
 }
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AppStateProvider>
-        <ScreenRouter />
-      </AppStateProvider>
+      <AuthProvider>
+        <PermissionProvider>
+          <ScreenRouter />
+        </PermissionProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

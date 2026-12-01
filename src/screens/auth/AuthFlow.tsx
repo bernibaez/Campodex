@@ -31,7 +31,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react-native";
-import { HERO_IMAGE } from "../../data";
+import { CAMP_PHOTOS, HERO_IMAGE } from "../../data";
 import { useAppState } from "../../state/AppState";
 import type {
   ClubPosition,
@@ -63,6 +63,7 @@ type AuthStage = "splash" | "onboarding" | "login" | "register" | "recovery" | "
 const SLIDES = [
   {
     icon: TentTree,
+    photo: CAMP_PHOTOS.formation,
     eyebrow: "CAMPODEX",
     title: "Tu aventura, en un solo lugar.",
     description:
@@ -70,6 +71,7 @@ const SLIDES = [
   },
   {
     icon: Map,
+    photo: CAMP_PHOTOS.setup,
     eyebrow: "EXPLORA SIN PERDERTE",
     title: "Cada sendero te acerca.",
     description:
@@ -77,6 +79,7 @@ const SLIDES = [
   },
   {
     icon: ShieldCheck,
+    photo: CAMP_PHOTOS.masterGuide,
     eyebrow: "IDENTIDAD Y PROGRESO",
     title: "Participa con confianza.",
     description:
@@ -445,7 +448,7 @@ export function AuthFlow() {
       <SafeAreaView style={[styles.flex, { backgroundColor: theme.bg }]} edges={["bottom"]}>
         <StatusBar style="light" />
         <View style={styles.onboardPhotoWrap}>
-          <Image source={HERO_IMAGE} style={styles.onboardPhoto} resizeMode="cover" />
+          <Image source={slide.photo} style={styles.onboardPhoto} resizeMode="cover" />
           <View style={styles.photoOverlay} />
           <SafeAreaView edges={["top"]} style={styles.onboardTopBar}>
             <View style={styles.onboardBadge}>
@@ -493,7 +496,7 @@ export function AuthFlow() {
               </Text>
               <ArrowRight size={16} color={theme.primaryInk} />
             </Button>
-            <Button fullWidth variant="secondary" onPress={loginDemo}>
+            <Button fullWidth variant="secondary" onPress={() => loginDemo("camper")}>
               <Sparkles size={15} color={theme.amber} />
               <Text style={{ color: theme.ink, fontWeight: "600" }}>
                 Acceso rápido · Cuenta demostrativa
@@ -764,13 +767,35 @@ export function AuthFlow() {
               </View>
 
               <View style={[styles.demoFooter, { borderTopColor: theme.line }]}>
-                <Text style={{ fontSize: 12, color: theme.muted, textAlign: "center", marginBottom: 10 }}>
-                  ¿Solo quieres ver cómo funciona?
+                <Text style={{ fontSize: 11.5, color: theme.muted, textAlign: "center", marginBottom: 10 }}>
+                  Selector demostrativo (Solo prototipo) · Prueba un rol:
                 </Text>
-                <Button fullWidth variant="secondary" onPress={loginDemo}>
-                  <UserCheck size={15} color={theme.secondary} />
-                  <Text style={{ color: theme.ink, fontWeight: "600" }}>Entrar con la cuenta demostrativa</Text>
-                </Button>
+                <View style={{ gap: 8 }}>
+                  <Button fullWidth variant="secondary" onPress={() => loginDemo("camper")}>
+                    <UserCheck size={15} color={theme.secondary} />
+                    <Text style={{ color: theme.ink, fontWeight: "600" }}>
+                      Acampante · Daniel Martínez
+                    </Text>
+                  </Button>
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    <Button
+                      size="sm"
+                      variant="soft"
+                      style={{ flex: 1 }}
+                      onPress={() => loginDemo("club_director")}
+                    >
+                      Director · Josué
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="soft"
+                      style={{ flex: 1 }}
+                      onPress={() => loginDemo("organizer")}
+                    >
+                      Organizador · Carlos
+                    </Button>
+                  </View>
+                </View>
               </View>
             </View>
           )}

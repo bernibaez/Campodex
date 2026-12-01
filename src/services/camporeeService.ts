@@ -165,3 +165,29 @@ export function useCamporeeSongs(camporeeId: string | null) {
 
 export const youtubeThumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 export const youtubeUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+
+/** Ids de los camporees que corresponden a una asociación (los suyos y los nacionales). */
+export function camporeeIdsForAssociation(associationId: string): string[] {
+  const assoc = normalizeAssociationId(associationId);
+  return (cache ?? FALLBACK)
+    .filter((c) => c.association_id === null || c.association_id === assoc)
+    .map((c) => c.id);
+}
+
+/**
+ * Camporee "operativo" de la asociación: el que está en curso o, si no, el próximo
+ * con fecha exacta. Sobre él trabajan la agenda, la asistencia y el resto de la operación.
+ */
+export function pickOperationalCamporee(associationId: string, now = new Date()): Camporee | null {
+  const assoc = normalizeAssociationId(associationId);
+  const mine = (cache ?? FALLBACK).filter(
+    (c) => (c.association_id === null || c.association_id === assoc) && c.date_precision === "day",
+  );
+  const live = mine.find((c) => camporeeStatus(c, now) === "live");
+  if (live) return live;
+  return (
+    mine
+      .filter((c) => camporeeStatus(c, now) === "upcoming")
+      .sort((a, b) => a.start_date.localeCompare(b.start_date))[0] ?? null
+  );
+}

@@ -4,8 +4,10 @@ import {
   Award,
   BookOpen,
   ChartNoAxesColumnIncreasing,
+  ChefHat,
   ChevronRight,
   CircleAlert,
+  Clock,
   FileBadge,
   IdCard,
   Medal,
@@ -29,6 +31,8 @@ export function ExploreScreen() {
     badges,
     completedSpecialtiesCount,
     lostItems,
+    clubMenus,
+    clubCampSites,
   } = useAppState();
   const [query, setQuery] = useState("");
 
@@ -38,7 +42,25 @@ export function ExploreScreen() {
     (s) => s.enrolled && s.validationStatus !== "validated",
   ).length;
 
+  const myCampSite = useMemo(
+    () => clubCampSites.find((s) => s.clubId === user.clubId) || clubCampSites[0],
+    [clubCampSites, user.clubId],
+  );
+
+  const todayClubMeals = useMemo(() => {
+    const exact = clubMenus.filter((m) => m.clubId === user.clubId && m.dayId === "day-2");
+    if (exact.length > 0) return exact;
+    return clubMenus.filter((m) => m.clubId === "cl-leones" && m.dayId === "day-2");
+  }, [clubMenus, user.clubId]);
+
   const experienceModules: FeatureCardItem[] = [
+    {
+      screen: "food",
+      title: "Menú de comida del club",
+      description: `${user.clubName} · Desayuno, almuerzo y cena`,
+      icon: Soup,
+      badge: myCampSite?.parcelCode || "Club",
+    },
     {
       screen: "community",
       title: "Comunidad y noticias",
@@ -65,9 +87,15 @@ export function ExploreScreen() {
       icon: Medal,
     },
     {
+      screen: "master-guide",
+      title: "Carpeta Guía Mayor",
+      description: "Requisitos, evidencias y revisión del director",
+      icon: BookOpen,
+    },
+    {
       screen: "club",
       title: `Club ${user.clubName}`,
-      description: "Director, integrantes y puntajes",
+      description: "Director, integrantes y fotos del campamento",
       icon: Users,
     },
     {
@@ -79,12 +107,6 @@ export function ExploreScreen() {
   ];
 
   const servicesModules: FeatureCardItem[] = [
-    {
-      screen: "food",
-      title: "Alimentación",
-      description: "Menú diario y pase de comedor",
-      icon: Soup,
-    },
     {
       screen: "devotional",
       title: "Espacio espiritual",
@@ -122,7 +144,7 @@ export function ExploreScreen() {
 
   const expList = useMemo(
     () => filterList(experienceModules),
-    [query, posts, specialties, rankedClubs, badges, completedSpecialtiesCount],
+    [query, posts, specialties, rankedClubs, badges, completedSpecialtiesCount, myCampSite],
   );
   const srvList = useMemo(() => filterList(servicesModules), [query, lostItems]);
 
@@ -130,14 +152,68 @@ export function ExploreScreen() {
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
       <PageHeader
         title="Explorar"
-        subtitle="Módulos, comunidad y servicios"
+        subtitle="Menú del club, comunidad y servicios"
       />
 
       <SearchInput
         value={query}
         onChangeText={setQuery}
-        placeholder="Buscar especialidades, comedor, certificados..."
+        placeholder="Buscar menú del club, especialidades, certificados..."
       />
+
+      {/* Featured Club Food Menu Card right inside Explore */}
+      {!query && (
+        <View style={{ gap: 8 }}>
+          <SectionTitle
+            title={`Menú de hoy · ${user.clubName}`}
+            action="Ver completo"
+            onAction={() => navigate("food")}
+          />
+          <Pressable
+            onPress={() => navigate("food")}
+            style={[
+              styles.menuCard,
+              { backgroundColor: theme.surface, borderColor: theme.line },
+            ]}
+          >
+            <View style={styles.menuCardTop}>
+              <View style={styles.menuTitleRow}>
+                <View style={[styles.menuIconBox, { backgroundColor: theme.secondarySoft }]}>
+                  <ChefHat size={16} color={theme.secondary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, fontWeight: "700", color: theme.ink }}>
+                    Cocina del club · {myCampSite?.parcelCode || "B-14"}
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: theme.muted }}>
+                    Sábado 17 · Toca para ver todos los días
+                  </Text>
+                </View>
+              </View>
+              <ChevronRight size={17} color={theme.muted} />
+            </View>
+
+            <View style={[styles.menuList, { borderTopColor: theme.line }]}>
+              {todayClubMeals.slice(0, 3).map((meal) => (
+                <View key={meal.id} style={styles.mealLine}>
+                  <Text style={[styles.mealType, { color: theme.secondary }]}>
+                    {meal.type}
+                  </Text>
+                  <Text style={[styles.mealDish, { color: theme.ink }]} numberOfLines={1}>
+                    {meal.dishes[0]}
+                  </Text>
+                  <View style={styles.mealTimeInline}>
+                    <Clock size={10} color={theme.muted} />
+                    <Text style={{ fontSize: 11, color: theme.muted }}>
+                      {meal.time.split(" – ")[0]}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </Pressable>
+        </View>
+      )}
 
       {!query && (
         <Pressable
@@ -163,7 +239,7 @@ export function ExploreScreen() {
 
       {expList.length > 0 && (
         <View style={{ gap: 8 }}>
-          <SectionTitle title="Experiencia" />
+          <SectionTitle title="Experiencia y club" />
           <View
             style={[
               styles.groupCard,
@@ -234,6 +310,55 @@ export function ExploreScreen() {
 
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 20, paddingTop: 8, gap: 16, paddingBottom: 32 },
+  menuCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 10,
+  },
+  menuCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  menuTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  menuIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  menuList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    gap: 7,
+  },
+  mealLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  mealType: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    width: 68,
+  },
+  mealDish: {
+    fontSize: 12.5,
+    flex: 1,
+  },
+  mealTimeInline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
   banner: {
     borderRadius: 16,
     padding: 15,

@@ -81,8 +81,8 @@ create table if not exists public.profiles (
                     check (category in ('Aventurero','Conquistador','Guía Mayor')),
   position          text not null default 'Miembro',
   unique_code       text unique,
-  role              text not null default 'participant'
-                    check (role in ('participant','organizer')),
+  role              text not null default 'camper'
+                    check (role in ('camper','club_director','organizer')),
   terms_version     text,
   terms_accepted_at timestamptz,
   guardian_consent  boolean not null default false, -- menores de 18

@@ -23,7 +23,12 @@ src/
     authService.ts      Registro, login, perfil, contraseñas, eliminar cuenta
     catalogService.ts   Asociaciones, zonas, clubes, iglesias, documentos legales
     camporeeService.ts  Camporees y canciones (BD + copia local), estados y fechas
+    campconexApi.ts     Operación del camporee: lectura en bloque (bootstrap) y escrituras
+                        (agenda, asistencia, especialidades, GM, avisos, club, emergencias…)
+    supabaseClient.ts   Reexporta el cliente de supabase.ts (un solo cliente)
     storageService.ts   Guardado local (AsyncStorage)
+  permissions/          Roles y permisos (RBAC): hasPermission, canAccessScreen, Guards
+                        Pruebas: npx tsx src/permissions/rbac.test.ts
   screens/              Una pantalla por archivo (auth/, organizer/, …)
   components/           Piezas reutilizables (ui.tsx, SelectField, BottomSheet…)
   data/                 Datos incluidos en la app (camporees.json, camporeeSongs.json,
@@ -57,6 +62,16 @@ Inicio de la app
 Eliminar cuenta
   └─ rpc("delete_my_account") → borra auth.users → profiles se borra en cascada
 ```
+
+## Roles y permisos
+Hay tres roles: **acampante** (`camper`), **director de club** (`club_director`) y **organizador** (`organizer`).
+- El rol viene de `profiles.role` en la base de datos; el usuario no puede cambiárselo.
+- En la app, `src/permissions` decide qué pantallas y acciones ve cada rol.
+- En la base de datos, las reglas RLS de `schema_operacion.sql` impiden lo mismo, aunque alguien modifique la app.
+- La cuenta demo permite probar los tres roles desde el inicio de sesión.
+
+## Sincronización de la operación
+`AppState.refreshFromSupabase()` lee de una vez (con `campconexApi.fetchLiveCamporeeBootstrap`) todo lo del **camporee operativo**: el que está en curso o es el próximo de la asociación del usuario. Las acciones se guardan primero en el teléfono y luego en la nube (`persistRemote`). Si no hay conexión, quedan en la cola sin conexión (Configuración → Datos y conexión) y se reenvían después. Si la base de datos no tiene las tablas de operación, la app trabaja solo en local, sin errores.
 
 ## Datos con copia local
 Los camporees, las canciones y los textos legales se leen de Supabase. Si no hay base de datos o conexión, se usa la copia incluida en `src/data/*.json`. Ambas se generan desde los mismos archivos, así que coinciden.

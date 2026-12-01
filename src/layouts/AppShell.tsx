@@ -8,26 +8,146 @@ import {
   CloudOff,
   Compass,
   Home,
+  LayoutGrid,
   Map,
+  QrCode,
   ShieldCheck,
   UserRound,
+  Users,
 } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { useAppState } from "../state/AppState";
-import type { Tab } from "../types";
+import { getDefaultHomeForRole, ROLE_LABELS } from "../permissions";
+import type { Screen, UserRole } from "../types";
 import { ScreenTransition } from "../components/Motion";
 import { AchievementUnlockModal, BrandMark } from "../components/ui";
 
-const NAV_ITEMS: { id: Tab; label: string; icon: typeof Home }[] = [
-  { id: "home", label: "Inicio", icon: Home },
-  { id: "agenda", label: "Agenda", icon: CalendarDays },
-  { id: "map", label: "Mapa", icon: Map },
-  { id: "explore", label: "Explorar", icon: Compass },
-  { id: "profile", label: "Perfil", icon: UserRound },
-];
+interface NavItem {
+  target: Screen;
+  label: string;
+  icon: typeof Home;
+  matches: Screen[];
+}
 
-export function AppShell({
+const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
+  organizer: [
+    { target: "organizer", label: "Inicio", icon: Home, matches: ["organizer", "home"] },
+    { target: "org-events", label: "Eventos", icon: CalendarDays, matches: ["org-events", "agenda"] },
+    { target: "scanner", label: "Escanear", icon: QrCode, matches: ["scanner"] },
+    {
+      target: "org-manage",
+      label: "Gestión",
+      icon: LayoutGrid,
+      matches: ["org-manage", "organizer-roster", "organizer-content", "organizer-eval", "map"],
+    },
+    { target: "profile", label: "Perfil", icon: UserRound, matches: ["profile", "settings"] },
+  ],
+  club_director: [
+    { target: "director", label: "Inicio", icon: Home, matches: ["director", "home"] },
+    {
+      target: "director-club",
+      label: "Mi club",
+      icon: Users,
+      matches: ["director-club", "club"],
+    },
+    { target: "agenda", label: "Agenda", icon: CalendarDays, matches: ["agenda"] },
+    {
+      target: "director-manage",
+      label: "Gestión",
+      icon: LayoutGrid,
+      matches: ["director-manage", "food", "map", "ranking"],
+    },
+    { target: "profile", label: "Perfil", icon: UserRound, matches: ["profile", "settings"] },
+  ],
+  camper: [
+    { target: "home", label: "Inicio", icon: Home, matches: ["home"] },
+    { target: "agenda", label: "Agenda", icon: CalendarDays, matches: ["agenda"] },
+    { target: "map", label: "Mapa", icon: Map, matches: ["map"] },
+    {
+      target: "explore",
+      label: "Explorar",
+      icon: Compass,
+      matches: [
+        "explore",
+        "specialties",
+        "ranking",
+        "passport",
+        "master-guide",
+        "community",
+        "food",
+        "devotional",
+        "lost",
+        "certificates",
+        "emergency",
+        "club",
+      ],
+    },
+    {
+      target: "profile",
+      label: "Perfil",
+      icon: UserRound,
+      matches: ["profile", "credential", "attendance", "settings"],
+    },
+  ],
+};
+
+export function RoleBasedNavigation() {
+  const { theme, screen, role, navigate } = useAppState();
+  const insets = useSafeAreaInsets();
+  const items = ROLE_NAV_ITEMS[role];
+
+  return (
+    <View
+      style={[
+        styles.tabBar,
+        {
+          backgroundColor: theme.surface,
+          borderTopColor: theme.line,
+          paddingBottom: Math.max(10, insets.bottom),
+        },
+      ]}
+    >
+      {items.map(({ target, label, icon: Icon, matches }) => {
+        const isActive = screen === target || matches.includes(screen);
+        return (
+          <Pressable
+            key={target}
+            onPress={() => navigate(target)}
+            accessibilityLabel={label}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            style={styles.tabItem}
+          >
+            <View style={styles.tabIconWrap}>
+              <Icon
+                size={20}
+                color={isActive ? theme.primary : theme.muted}
+                strokeWidth={isActive ? 2.2 : 1.7}
+              />
+              {isActive && (
+                <View style={[styles.activeDot, { backgroundColor: theme.accent }]} />
+              )}
+            </View>
+            <Text
+              style={[
+                styles.tabLabel,
+                {
+                  color: isActive ? theme.primary : theme.muted,
+                  fontWeight: isActive ? "700" : "500",
+                },
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function RoleBasedLayout({
   children,
   hideNav = false,
   hideTopBar = false,
@@ -40,14 +160,15 @@ export function AppShell({
     theme,
     dark,
     screen,
-    tab,
     role,
     offlineMode,
+    offlineQueue,
     unreadNotificationsCount,
     navigate,
     toast,
   } = useAppState();
   const insets = useSafeAreaInsets();
+  const pendingSync = offlineQueue.filter((o) => o.status === "pending").length;
 
   return (
     <SafeAreaView
@@ -58,34 +179,38 @@ export function AppShell({
 
       {!hideTopBar && (
         <View style={[styles.topbar, { backgroundColor: theme.bg }]}>
-          <Pressable onPress={() => navigate(role === "organizer" ? "organizer" : "home")}>
+          <Pressable onPress={() => navigate(getDefaultHomeForRole(role))}>
             <BrandMark />
           </Pressable>
 
           <View style={styles.topActions}>
-            {role === "organizer" && (
+            {role !== "camper" && (
               <Pressable
-                onPress={() => navigate("organizer")}
-                style={[styles.orgPill, { backgroundColor: theme.secondarySoft }]}
+                onPress={() => navigate(getDefaultHomeForRole(role))}
+                style={[styles.rolePill, { backgroundColor: theme.secondarySoft }]}
               >
-                <ShieldCheck size={13} color={theme.secondary} />
-                <Text style={[styles.orgPillText, { color: theme.secondary }]}>Organizador</Text>
+                <ShieldCheck size={12} color={theme.secondary} />
+                <Text style={[styles.rolePillText, { color: theme.secondary }]}>
+                  {role === "organizer" ? "Organizador" : "Director"}
+                </Text>
               </Pressable>
             )}
 
-            {offlineMode && (
+            {(offlineMode || pendingSync > 0) && (
               <Pressable
                 onPress={() => navigate("settings")}
                 style={[styles.offlinePill, { backgroundColor: theme.accentSoft }]}
               >
-                <CloudOff size={13} color={theme.amber} />
-                <Text style={[styles.offlinePillText, { color: theme.amber }]}>Offline</Text>
+                <CloudOff size={12} color={theme.amber} />
+                <Text style={[styles.offlinePillText, { color: theme.amber }]}>
+                  {offlineMode ? "Offline" : `${pendingSync} pend.`}
+                </Text>
               </Pressable>
             )}
 
             <Pressable
               onPress={() => navigate("notifications")}
-              accessibilityLabel="Notificaciones"
+              accessibilityLabel={`Notificaciones de ${ROLE_LABELS[role]}`}
               style={[
                 styles.bellBtn,
                 { backgroundColor: theme.surface, borderColor: theme.line },
@@ -108,62 +233,7 @@ export function AppShell({
         <ScreenTransition screenKey={screen}>{children}</ScreenTransition>
       </View>
 
-      {!hideNav && (
-        <View
-          style={[
-            styles.tabBar,
-            {
-              backgroundColor: theme.surface,
-              borderTopColor: theme.line,
-              paddingBottom: Math.max(10, insets.bottom),
-            },
-          ]}
-        >
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const isActive =
-              (id === "home" && (screen === "home" || screen === "organizer")) ||
-              screen === id ||
-              (tab === id &&
-                screen !== "home" &&
-                screen !== "organizer" &&
-                NAV_ITEMS.every((n) => n.id !== screen));
-            return (
-              <Pressable
-                key={id}
-                onPress={() =>
-                  navigate(id === "home" && role === "organizer" ? "organizer" : id)
-                }
-                accessibilityLabel={label}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isActive }}
-                style={styles.tabItem}
-              >
-                <View style={styles.tabIconWrap}>
-                  <Icon
-                    size={20}
-                    color={isActive ? theme.primary : theme.muted}
-                    strokeWidth={isActive ? 2.2 : 1.7}
-                  />
-                  {isActive && (
-                    <View style={[styles.activeDot, { backgroundColor: theme.accent }]} />
-                  )}
-                </View>
-                <Text
-                  style={[
-                    styles.tabLabel,
-                    {
-                      color: isActive ? theme.primary : theme.muted,
-                      fontWeight: isActive ? "700" : "500",
-                    },
-                  ]}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
+      {!hideNav && <RoleBasedNavigation />}
 
       {toast.length > 0 && (
         <Animated.View
@@ -190,6 +260,9 @@ export function AppShell({
   );
 }
 
+/** Alias retrocompatible */
+export const AppShell = RoleBasedLayout;
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
   topbar: {
@@ -204,7 +277,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  orgPill: {
+  rolePill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
@@ -212,7 +285,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
   },
-  orgPillText: {
+  rolePillText: {
     fontSize: 11,
     fontWeight: "700",
   },
@@ -220,12 +293,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 999,
   },
   offlinePillText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: "700",
   },
   bellBtn: {
