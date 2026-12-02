@@ -38,7 +38,8 @@ src/
 supabase/
   schema.sql            Tablas, seguridad y funciones
   seed.sql              Datos (generado)
-  setup.sql             schema + seed en un solo archivo (generado) ← el que se instala
+  setup.sql             schema + seed (generado) ← se instala primero
+  especialidades/       parte-1.sql … parte-6.sql: especialidades JA (generado) ← después
   build_seed.py         Genera seed.sql, setup.sql y src/data/legalDocuments.json
   data/catalog.json     Zonas → distritos → iglesias de cada asociación
   legal/*.md            Textos de Términos y Privacidad

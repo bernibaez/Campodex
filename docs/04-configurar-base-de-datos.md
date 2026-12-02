@@ -18,20 +18,30 @@ Sin base de datos, CampoDex solo funciona con la **cuenta demostrativa**: no se 
    - **Plan:** Free.
 3. Pulsa **Create new project** y espera 1–2 minutos a que termine de prepararse.
 
-## Paso 2 · Instalar las tablas y los datos (un solo archivo)
+## Paso 2 · Instalar las tablas y los datos
 
+Son dos tandas, porque el SQL Editor de Supabase rechaza archivos muy grandes
+(«Query is too large to be run via the SQL Editor»).
+
+**2a. El archivo principal**
 1. En el menú de la izquierda abre **SQL Editor** → **New query**.
 2. En tu PC, abre el archivo **`supabase/setup.sql`** con el Bloc de notas o VS Code.
 3. Selecciona **todo** (`Ctrl + A`), cópialo (`Ctrl + C`) y pégalo en el editor de Supabase (`Ctrl + V`).
 4. Pulsa **Run** (o `Ctrl + Enter`). Debe terminar con **Success. No rows returned**.
 
-Este archivo crea:
+**2b. Las especialidades JA (6 partes)**
+Repite lo mismo con cada archivo de la carpeta **`supabase/especialidades/`**, en orden:
+`parte-1.sql`, `parte-2.sql`, … `parte-6.sql`. Para cada uno: **New query** (o borra el editor con `Ctrl + A` → `Supr`), pega, **Run**.
+
+Esto crea:
 - Las tablas de cuentas, clubes y catálogo: 6 asociaciones, 30 zonas, 195 distritos y 1.180 iglesias.
 - Los 34 camporees con sus 72 canciones, fotos y portadas.
+- Los tipos de cuenta, los contactos de cada asociación y las 17 maestrías.
+- Las 809 especialidades JA con su descripción y sus requisitos oficiales (las partes).
 - Los Términos y Condiciones y la Política de Privacidad.
-- Las reglas de seguridad y las funciones para registrar clubes y eliminar cuentas.
+- Las reglas de seguridad y las funciones para crear clubes, nombrar directores y eliminar cuentas.
 
-> Si Supabase muestra un aviso de **"destructive operation"** o **"RLS"**, pulsa **Run this query** para confirmar. El script está preparado para ejecutarse varias veces: actualiza los datos sin borrar cuentas.
+> Si Supabase muestra un aviso de **"destructive operation"** o **"RLS"**, pulsa **Run this query** para confirmar. Todos los archivos se pueden ejecutar varias veces: actualizan los datos sin borrar cuentas.
 
 ## Paso 3 · Conectar la app (archivo `.env`)
 
@@ -102,6 +112,7 @@ npx expo start -c
 |---|---|
 | "Modo sin base de datos" en el login | Falta `.env` o Expo no se reinició. Haz el paso 3 y ejecuta `npx expo start -c`. |
 | `relation "…" does not exist` | No se ejecutó `setup.sql` completo. Repite el paso 2. |
+| `Query is too large to be run via the SQL Editor` | Estás pegando un archivo viejo o demasiado grande. Ejecuta `npm run db:build` y sigue el paso 2 (setup.sql y luego las partes). |
 | "Debes confirmar tu correo" | Abre el enlace del correo o desactiva **Confirm email** (paso 4). |
 | "Demasiados intentos" | Límite de correos gratis de Supabase. Espera una hora o configura SMTP. |
 | No llega el código de recuperación | Revisa la carpeta de spam y que la plantilla tenga `{{ .Token }}` (paso 4). |
@@ -112,4 +123,4 @@ Si cambias camporees, canciones, zonas o textos legales (ver [06-datos-y-fuentes
 ```powershell
 npm run db:build
 ```
-Esto regenera `supabase/setup.sql`. Vuelve a pegarlo en el SQL Editor. Las cuentas existentes no se tocan.
+Esto regenera `supabase/setup.sql` y `supabase/especialidades/parte-*.sql`. Vuelve a pegar `setup.sql` en el SQL Editor (y las partes, si cambiaste especialidades). Las cuentas existentes no se tocan.

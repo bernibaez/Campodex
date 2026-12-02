@@ -41,7 +41,11 @@ export type Screen =
   | "about"
   | "terms"
   | "privacy"
-  | "director";
+  | "director"
+  | "account-types"
+  | "org-clubs"
+  | "honor-award"
+  | "specialty-workshops";
 
 export type MemberCategory = "Aventurero" | "Conquistador" | "Guía Mayor";
 export type ClubPosition =
@@ -144,6 +148,8 @@ export interface DbAssociation {
   territory: string | null;
   camporee_notes: string | null;
   has_catalog: boolean;
+  website?: string | null;
+  instagram_url?: string | null;
 }
 export interface DbZone {
   id: string;

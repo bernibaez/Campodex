@@ -22,6 +22,22 @@
     },
     "web": {
       "bundler": "metro"
-    }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "CampoDex usa la cámara para leer el código QR de los acampantes y registrar asistencia y especialidades.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "CampoDex necesita tus fotos para adjuntar la firma que aprueba una especialidad.",
+          "cameraPermission": "CampoDex usa la cámara para fotografiar la firma que aprueba una especialidad."
+        }
+      ]
+    ]
   }
 }

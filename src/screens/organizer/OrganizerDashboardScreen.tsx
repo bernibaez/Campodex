@@ -133,6 +133,18 @@ export function OrganizerDashboardScreen() {
         <ChevronRight size={18} color="rgba(247,248,245,0.65)" />
       </Pressable>
 
+      <Pressable onPress={() => navigate("honor-award")} style={[styles.scanCta, { backgroundColor: "#2D6A4F" }]}>
+        <View style={styles.scanIcon}>
+          <Award size={21} color="#102C36" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.scanEyebrow}>ESPECIALIDADES</Text>
+          <Text style={styles.scanTitle}>Aprobar especialidades por QR</Text>
+          <Text style={styles.scanSub}>Con firma digital o foto de la firma del Guía Mayor</Text>
+        </View>
+        <ChevronRight size={18} color="rgba(247,248,245,0.65)" />
+      </Pressable>
+
       {/* Operational Alerts Banner when pending items exist */}
       {(pendingRegistrationsCount > 0 || openIncidentsCount > 0) && (
         <Pressable

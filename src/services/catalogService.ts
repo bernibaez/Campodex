@@ -8,12 +8,21 @@ import type {
   LegalDocument,
 } from "../types";
 
+export interface AssociationContact {
+  id: string;
+  name: string;
+  role_label: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+}
+
 /** Lecturas del catálogo (asociaciones → zonas → clubes) y documentos legales. */
 export const catalogService = {
   async associations(): Promise<DbAssociation[]> {
     const { data, error } = await requireSupabase()
       .from("associations")
-      .select("id, code, name, territory, camporee_notes, has_catalog")
+      .select("id, code, name, territory, camporee_notes, has_catalog, website, instagram_url")
       .order("sort");
     if (error) throw error;
     return data ?? [];
@@ -69,6 +78,17 @@ export const catalogService = {
     });
     if (error) throw error;
     return data as string;
+  },
+
+  /** Personas a contactar para dar de alta un club nuevo en una asociación. */
+  async contacts(associationId: string): Promise<AssociationContact[]> {
+    const { data, error } = await requireSupabase()
+      .from("association_contacts")
+      .select("id, name, role_label, phone, whatsapp, email")
+      .eq("association_id", associationId)
+      .order("sort");
+    if (error) return []; // tabla aún no instalada: se muestran solo web e Instagram
+    return data ?? [];
   },
 
   async legalDocument(slug: "terminos" | "privacidad"): Promise<LegalDocument | null> {

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   AlertTriangle,
+  Award,
   CheckCircle2,
   Clock,
   CloudOff,
@@ -30,6 +31,7 @@ export function ScannerScreen() {
     validateAttendanceForParticipant,
     validateSpecialtyAttendanceByQr,
     goBack,
+    navigate,
     notify,
     offlineMode,
   } = useAppState();
@@ -190,6 +192,11 @@ export function ScannerScreen() {
           </Text>
         </View>
       </View>
+
+      <Pressable onPress={() => navigate("honor-award")} style={styles.awardLink} accessibilityRole="button">
+        <Award size={14} color="#EFC43B" />
+        <Text style={{ color: "#EFC43B", fontSize: 12.5, fontWeight: "800" }}>Aprobar especialidades con firma →</Text>
+      </Pressable>
 
       {/* Entry / Exit / Specialty QR Switcher */}
       <View style={styles.modeRow}>
@@ -445,6 +452,18 @@ export function ScannerScreen() {
 }
 
 const styles = StyleSheet.create({
+  awardLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginHorizontal: 20,
+    marginBottom: 8,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(239,196,59,0.45)",
+  },
   root: {
     flex: 1,
     backgroundColor: "#0B191F",

@@ -119,7 +119,8 @@ export function DirectorDashboardScreen() {
         <SectionTitle title="Acciones rápidas" />
         <View style={styles.quickGrid}>
           {[
-            { label: "Escanear club", icon: QrCode, onPress: () => navigate("scanner") },
+            { label: "Asistencia", icon: QrCode, onPress: () => navigate("scanner") },
+            { label: "Especialidades", icon: Award, onPress: () => navigate("honor-award") },
             { label: "Inscribir", icon: UserPlus, onPress: () => navigate("director-manage") },
             { label: "Menú club", icon: Utensils, onPress: () => navigate("food") },
             {

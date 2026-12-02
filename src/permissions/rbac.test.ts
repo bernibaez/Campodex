@@ -140,4 +140,29 @@ test("Cuenta suspendida recibe denegación por defecto en todos los permisos", (
   assertEqual(canAccessScreen(suspendedCtx, "home"), false);
 });
 
+test("Especialidades: solo director (su club) u organizador aprueban, y nunca a sí mismos", () => {
+  assertEqual(hasPermission(camperCtx, "specialties.award"), false, "acampante no aprueba");
+  assertEqual(hasPermission(directorCtx, "specialties.award", { clubId: directorCtx.clubId, ownerUserId: "otro" }), true, "director su club");
+  assertEqual(hasPermission(directorCtx, "specialties.award", { clubId: "cl-otro-club", ownerUserId: "otro" }), false, "director otro club");
+  assertEqual(hasPermission(directorCtx, "specialties.award", { ownerUserId: directorCtx.userId }), false, "director a sí mismo");
+  assertEqual(hasPermission(organizerCtx, "specialties.award", { ownerUserId: "otro" }), true, "organizador");
+  assertEqual(hasPermission(organizerCtx, "specialties.award", { ownerUserId: organizerCtx.userId }), false, "organizador a sí mismo");
+});
+
+test("Solo el organizador crea clubes, nombra directores y publica alertas oficiales", () => {
+  for (const p of ["clubs.create", "roles.assign_director", "alerts.publish_official"] as const) {
+    assertEqual(hasPermission(organizerCtx, p), true, `organizador ${p}`);
+    assertEqual(hasPermission(directorCtx, p), false, `director ${p}`);
+    assertEqual(hasPermission(camperCtx, p), false, `acampante ${p}`);
+  }
+});
+
+test("El director gestiona asistencia, reuniones y miembros solo de su club", () => {
+  for (const p of ["meetings.manage", "members.manage", "attendance.scan_club"] as const) {
+    assertEqual(hasPermission(directorCtx, p, { clubId: directorCtx.clubId }), true, `director ${p}`);
+    assertEqual(hasPermission(directorCtx, p, { clubId: "cl-otro-club" }), false, `director ${p} otro club`);
+    assertEqual(hasPermission(camperCtx, p), false, `acampante ${p}`);
+  }
+});
+
 console.log(`\nTodas las pruebas RBAC pasaron (${passed}/${passed}).`);

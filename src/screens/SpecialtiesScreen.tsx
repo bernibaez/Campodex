@@ -1,1030 +1,548 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
-  Image,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import {
-  AlertCircle,
+  ArrowLeft,
+  Award,
   BadgeCheck,
-  Check,
-  CheckCircle2,
-  Compass,
-  Edit3,
-  HeartPulse,
-  Leaf,
-  MapPin,
-  Maximize2,
-  Navigation,
-  Plus,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  GraduationCap,
+  Lock,
   QrCode,
-  Scissors,
-  Shield,
-  Sparkles,
-  TentTree,
-  User,
-  Utensils,
-  X,
+  Tent,
 } from "lucide-react-native";
-import { resolveCampImage } from "../data";
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import { useAppState } from "../state/AppState";
-import { ROLE_LABELS, usePermissions } from "../permissions";
-import { useStaticQrMatrix } from "../hooks/useCamporeeHooks";
-import type { Specialty, SpecialtyCategory } from "../types";
 import { BottomSheet } from "../components/BottomSheet";
-import { QrSvg } from "../components/QrSvg";
-import { SpecialtyPublisherForm } from "../components/SpecialtyPublisherForm";
+import { Button, PageHeader, SearchInput } from "../components/ui";
+import { SignatureView } from "../components/SignaturePad";
+import { HonorBadge } from "../components/HonorBadge";
+import { isSupabaseConfigured } from "../services/supabase";
 import {
-  Button,
-  Chip,
-  PageHeader,
-  ProgressBar,
-  SearchInput,
-  SectionTitle,
-} from "../components/ui";
+  findHonor,
+  honorCatalog,
+  honorService,
+  honorsByCategory,
+  masterProgress,
+  useMemberHonors,
+  type Honor,
+  type HonorMaster,
+} from "../services/honorService";
 
-const CATS: ("Todas" | SpecialtyCategory)[] = [
-  "Todas",
-  "Naturaleza",
-  "Salud y ciencia",
-  "Actividades recreativas",
-  "Artes y habilidades manuales",
-  "Actividades misioneras",
-  "Vocacionales",
-  "Habilidades domésticas",
-];
+type Tab = "catalogo" | "maestrias";
+type Filter = "todas" | "obtenidas" | "pendientes";
 
-const ZONE_OPTIONS = [
-  "Zona 1 (Norte)",
-  "Zona 2 (Central)",
-  "Zona 3 (Sur)",
-  "Zona 4 (Este)",
-];
+const CATEGORY_COLORS = ["#2D6A4F", "#1D4E89", "#9C4221", "#6B3FA0", "#B7791F", "#0F766E", "#B83280", "#2F855A", "#4A5568", "#C05621", "#2B6CB0"];
+const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-type StatusTab = "Todas" | "En progreso" | "Completadas" | "Disponibles";
-
-function CatIcon({ cat, color }: { cat: SpecialtyCategory; color: string }) {
-  switch (cat) {
-    case "Naturaleza":
-      return <Leaf size={17} color={color} />;
-    case "Salud y ciencia":
-      return <HeartPulse size={17} color={color} />;
-    case "Actividades recreativas":
-      return <TentTree size={17} color={color} />;
-    case "Artes y habilidades manuales":
-      return <Scissors size={17} color={color} />;
-    case "Actividades misioneras":
-      return <Compass size={17} color={color} />;
-    case "Vocacionales":
-      return <Sparkles size={17} color={color} />;
-    case "Habilidades domésticas":
-      return <Utensils size={17} color={color} />;
-  }
-}
-
-function calcPct(sp: Specialty) {
-  if (!sp.requirements.length) return 0;
-  return Math.round(
-    (sp.requirements.filter((r) => r.completed).length / sp.requirements.length) * 100,
-  );
-}
-
+/** Especialidades JA: catálogo completo por categorías, las obtenidas con su evidencia y las maestrías. */
 export function SpecialtiesScreen() {
-  const {
-    theme,
-    user,
-    role,
-    specialties,
-    toggleSpecialtyRequirement,
-    toggleSpecialtyEnrollment,
-    validateSpecialtyByOrganizer,
-    openOnMap,
-    completedSpecialtiesCount,
-  } = useAppState();
-  const { can } = usePermissions();
-  const canCreateSpecialty = can("specialties.create");
-  const canEnrollSpecialty = can("specialties.enroll");
-  const canValidateSpecialty = can("specialties.validate");
-
+  const { theme, user, navigate } = useAppState();
+  const live = isSupabaseConfigured && !user.isDemoAccount;
+  const { list, earned } = useMemberHonors(user.id, live);
+  const [tab, setTab] = useState<Tab>("catalogo");
+  const [filter, setFilter] = useState<Filter>("todas");
   const [query, setQuery] = useState("");
-  const [cat, setCat] = useState<"Todas" | SpecialtyCategory>("Todas");
-  const [tab, setTab] = useState<StatusTab>("Todas");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [publishSheetOpen, setPublishSheetOpen] = useState(false);
-  const [qrFullscreen, setQrFullscreen] = useState(false);
+  const [selected, setSelected] = useState<Honor | null>(null);
+  // Categoría abierta: sus especialidades se muestran como ventanas una debajo de otra.
+  const [openCat, setOpenCat] = useState<string | null>(null);
+  const [visible, setVisible] = useState(30);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [reqs, setReqs] = useState<string[] | null | "loading">(null);
 
-  const [enrollFormOpen, setEnrollFormOpen] = useState(false);
-  const [formName, setFormName] = useState("");
-  const [formClub, setFormClub] = useState("");
-  const [formZone, setFormZone] = useState("");
-  const [formError, setFormError] = useState("");
+  useEffect(() => {
+    if (!selected) return;
+    let alive = true;
+    setReqs("loading");
+    honorService.requirements(selected.id).then((r) => alive && setReqs(r));
+    return () => {
+      alive = false;
+    };
+  }, [selected]);
 
-  const selected = useMemo(
-    () => specialties.find((s) => s.id === selectedId) || null,
-    [specialties, selectedId],
-  );
-
-  const activeQrCode =
-    selected?.enrollment?.qrCode ||
-    (selected ? `SP-${selected.id.replace(/^sp-/i, "").slice(0, 4).toUpperCase()}-2027` : "SP-DEMO");
-  const activeQrPayload =
-    selected?.enrollment?.qrPayload ||
-    (selected ? `CAMPODEX:SP|${selected.id}|${activeQrCode}|${user.uniqueCode}` : "CAMPODEX:DEMO");
-  const enrollmentQrMatrix = useStaticQrMatrix(activeQrPayload);
-
-  const filtered = useMemo(() => {
-    return specialties.filter((sp) => {
-      const pct = calcPct(sp);
-      const completed = sp.validationStatus === "validated" || pct === 100;
-      if (tab === "En progreso" && (!sp.enrolled || completed)) return false;
-      if (tab === "Completadas" && !completed) return false;
-      if (tab === "Disponibles" && sp.enrolled) return false;
-      if (cat !== "Todas" && sp.category !== cat) return false;
-      if (query.trim()) {
-        const q = query.toLowerCase();
-        return (
-          sp.name.toLowerCase().includes(q) ||
-          sp.category.toLowerCase().includes(q) ||
-          sp.instructor.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [specialties, tab, cat, query]);
-
-  const handleOpenEnrollForm = (sp: Specialty) => {
-    setFormName(sp.enrollment?.fullName || user.fullName || "");
-    setFormClub(sp.enrollment?.club || user.clubName || "");
-    setFormZone(sp.enrollment?.zone || user.districtName || "Zona 2 (Central)");
-    setFormError("");
-    setEnrollFormOpen(true);
+  const enterCategory = (cat: string | null) => {
+    setOpenCat(cat);
+    setVisible(30);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
 
-  const handleSubmitEnrollment = () => {
-    if (!formName.trim() || !formClub.trim() || !formZone.trim()) {
-      setFormError("Por favor completa todos los campos: nombre y apellido, club y zona.");
-      return;
-    }
-    if (!selected) return;
+  const groups = useMemo(() => {
+    const q = normalize(query.trim());
+    return honorsByCategory()
+      .map((g, i) => ({
+        ...g,
+        color: CATEGORY_COLORS[i % CATEGORY_COLORS.length],
+        honors: g.honors.filter(
+          (h) =>
+            (!q || normalize(`${h.name} ${h.code ?? ""} ${h.english ?? ""}`).includes(q)) &&
+            (filter === "todas" || (filter === "obtenidas" ? earned.has(h.id) : !earned.has(h.id))),
+        ),
+      }))
+      .filter((g) => g.honors.length > 0);
+  }, [query, filter, earned]);
 
-    toggleSpecialtyEnrollment(selected.id, {
-      fullName: formName.trim(),
-      club: formClub.trim(),
-      zone: formZone.trim(),
-    });
-    setEnrollFormOpen(false);
-    setFormError("");
+  const total = honorCatalog.honors.length;
+  const record = selected ? list.find((m) => m.honor_id === selected.id) : undefined;
+  const colorOf = (cat: string) => {
+    const i = honorsByCategory().findIndex((g) => g.category === cat);
+    return CATEGORY_COLORS[Math.max(0, i) % CATEGORY_COLORS.length];
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-      <PageHeader
-        title="Especialidades"
-        subtitle={
-          canCreateSpecialty
-            ? `${specialties.length} publicadas · Gestión del organizador`
-            : `${completedSpecialtiesCount} aprobadas · Inscripción abierta (${ROLE_LABELS[role]})`
-        }
-        back
-        action={
-          canCreateSpecialty ? (
-            <Button size="sm" onPress={() => setPublishSheetOpen(true)}>
-              <Plus size={14} color={theme.primaryInk} />
-              <Text style={{ color: theme.primaryInk, fontSize: 12, fontWeight: "700" }}>
-                Publicar
-              </Text>
-            </Button>
-          ) : undefined
-        }
-      />
+    <View style={{ flex: 1 }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.container} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <PageHeader title="Especialidades" subtitle="Catálogo JA, tus logros y maestrías" back />
 
-      {canCreateSpecialty && (
-        <Pressable
-          onPress={() => setPublishSheetOpen(true)}
-          style={[
-            styles.itemCard,
-            { backgroundColor: theme.secondarySoft, borderColor: `${theme.secondary}35` },
-          ]}
-        >
-          <View style={[styles.emblem, { backgroundColor: theme.primary }]}>
-            <Plus size={18} color="#EFC43B" />
-          </View>
+        {/* Resumen */}
+        <View style={[styles.summary, { backgroundColor: theme.isDark ? "#142E38" : "#102C36" }]}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 10, fontWeight: "700", color: theme.secondary }}>
-              PANEL ORGANIZADOR
-            </Text>
-            <Text style={{ fontSize: 14, fontWeight: "700", color: theme.ink, marginTop: 1 }}>
-              Agregar nueva especialidad al camporee
-            </Text>
-            <Text style={{ fontSize: 12, color: theme.muted, marginTop: 1 }}>
-              Publica cupos, horario y requisitos para acampantes y directores
-            </Text>
+            <Text style={styles.summaryBig}>{earned.size}</Text>
+            <Text style={styles.summaryLbl}>obtenidas de {total}</Text>
           </View>
-        </Pressable>
-      )}
-
-      <SearchInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Buscar especialidad, instructor o área"
-      />
-
-      <View style={[styles.tabs, { backgroundColor: theme.surface2 }]}>
-        {(["Todas", "En progreso", "Completadas", "Disponibles"] as StatusTab[]).map((t) => (
-          <Pressable
-            key={t}
-            onPress={() => setTab(t)}
-            style={[styles.tabBtn, tab === t && { backgroundColor: theme.surface }]}
-          >
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 11,
-                fontWeight: tab === t ? "700" : "500",
-                color: tab === t ? theme.ink : theme.muted,
-              }}
-            >
-              {t}
+          <View style={styles.summaryDivider} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.summaryBig}>
+              {honorCatalog.masters.filter((m) => masterProgress(m, earned).complete).length}
             </Text>
+            <Text style={styles.summaryLbl}>maestrías completas</Text>
+          </View>
+          <Pressable onPress={() => navigate("credential")} style={styles.qrBtn} accessibilityLabel="Mostrar mi QR">
+            <QrCode size={18} color="#102C36" />
           </Pressable>
-        ))}
-      </View>
+        </View>
+        <Text style={{ fontSize: 12, color: theme.muted, lineHeight: 17 }}>
+          Para registrar una especialidad, muestra tu QR a tu director o a un organizador: ellos la aprueban con la
+          firma del Guía Mayor.
+        </Text>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {CATS.map((c) => (
-          <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />
-        ))}
-      </ScrollView>
-
-      <SectionTitle title="Catálogo" />
-
-      <View style={{ gap: 10 }}>
-        {filtered.map((sp) => {
-          const pct = calcPct(sp);
-          const validated = sp.validationStatus === "validated";
-          return (
-            <Pressable
-              key={sp.id}
-              onPress={() => setSelectedId(sp.id)}
-              style={[
-                styles.itemCard,
-                { backgroundColor: theme.surface, borderColor: theme.line },
-              ]}
-            >
-              <View
-                style={[
-                  styles.emblem,
-                  {
-                    backgroundColor: validated
-                      ? theme.accentSoft
-                      : sp.enrolled
-                        ? theme.secondarySoft
-                        : theme.bg,
-                  },
-                ]}
-              >
-                <CatIcon
-                  cat={sp.category}
-                  color={validated ? theme.amber : theme.secondary}
-                />
-                <Text
-                  style={{
-                    color: validated ? theme.amber : theme.ink,
-                    fontSize: 9.5,
-                    fontWeight: "700",
-                    marginTop: 2,
-                  }}
-                >
-                  {pct}%
-                </Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={styles.cardHeaderTagRow}>
-                  <Text style={{ fontSize: 10, fontWeight: "700", color: theme.secondary }}>
-                    {sp.category.toUpperCase()} · {sp.difficulty.toUpperCase()}
-                  </Text>
-                  {sp.enrolled && (
-                    <View
-                      style={[
-                        styles.enrolledMiniTag,
-                        { backgroundColor: validated ? theme.accentSoft : theme.secondarySoft },
-                      ]}
-                    >
-                      <BadgeCheck
-                        size={10}
-                        color={validated ? theme.amber : theme.secondary}
-                      />
-                      <Text
-                        style={[
-                          styles.enrolledMiniTagText,
-                          { color: validated ? theme.amber : theme.secondary },
-                        ]}
-                      >
-                        {validated ? "Validada" : "Inscrito"}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink, marginTop: 2 }}>
-                  {sp.name}
-                </Text>
-                <Text style={{ fontSize: 12, color: theme.muted, marginTop: 2 }}>
-                  {sp.instructor} ·{" "}
-                  {validated
-                    ? "Completada"
-                    : sp.enrolled
-                      ? `${pct}% completado`
-                      : `${sp.spotsAvailable} cupos disponibles`}
-                </Text>
-              </View>
+        {/* Pestañas */}
+        <View style={[styles.segment, { backgroundColor: theme.surface2 }]}>
+          {(
+            [
+              ["catalogo", "Catálogo", Award],
+              ["maestrias", "Maestrías", GraduationCap],
+            ] as const
+          ).map(([k, label, Icon]) => (
+            <Pressable key={k} onPress={() => setTab(k)} style={[styles.segmentBtn, tab === k && { backgroundColor: theme.surface }]}>
+              <Icon size={14} color={tab === k ? theme.ink : theme.muted} />
+              <Text style={{ fontSize: 13, fontWeight: tab === k ? "800" : "600", color: tab === k ? theme.ink : theme.muted }}>{label}</Text>
             </Pressable>
-          );
-        })}
-      </View>
+          ))}
+          <Pressable onPress={() => navigate("specialty-workshops")} style={styles.segmentBtn}>
+            <Tent size={14} color={theme.muted} />
+            <Text style={{ fontSize: 13, fontWeight: "600", color: theme.muted }}>Talleres</Text>
+          </Pressable>
+        </View>
 
-      {/* Main Specialty Detail BottomSheet */}
-      <BottomSheet
-        open={Boolean(selected) && !enrollFormOpen}
-        onClose={() => setSelectedId(null)}
-        title={selected?.name}
-        subtitle={selected ? `${selected.category} · ${selected.difficulty}` : ""}
-      >
-        {selected && (
-          <View style={{ gap: 14 }}>
-            <Image
-              source={resolveCampImage(selected.coverImage, false, "bibleCards")}
-              style={{ width: "100%", height: 148, borderRadius: 14 }}
-              resizeMode="cover"
-            />
-            <View
-              style={[
-                styles.valBadge,
-                {
-                  backgroundColor:
-                    selected.validationStatus === "validated"
-                      ? theme.accentSoft
-                      : theme.secondarySoft,
-                },
-              ]}
-            >
-              <BadgeCheck
-                size={15}
-                color={
-                  selected.validationStatus === "validated" ? theme.amber : theme.secondary
-                }
-              />
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: "600",
-                  color:
-                    selected.validationStatus === "validated" ? theme.amber : theme.secondary,
-                }}
-              >
-                {selected.validationStatus === "validated"
-                  ? "Validada por instructor"
-                  : selected.validationStatus === "pending"
-                    ? "Pendiente de validación por instructor"
-                    : "En curso · Sin enviar a validación"}
-              </Text>
-            </View>
-
-            {selected.enrolled && (
-              <View style={styles.voucherCard}>
-                <View style={styles.voucherTop}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <BadgeCheck size={15} color="#EFC43B" />
-                    <Text style={styles.voucherTitle}>Ficha de inscripción</Text>
-                  </View>
-                  <Pressable
-                    onPress={() => handleOpenEnrollForm(selected)}
-                    style={styles.editVoucherBtn}
-                    hitSlop={8}
-                  >
-                    <Edit3 size={12} color="#EFC43B" />
-                    <Text style={styles.editVoucherBtnText}>Modificar</Text>
-                  </Pressable>
-                </View>
-
-                <View style={styles.voucherGrid}>
-                  <View style={styles.voucherItem}>
-                    <Text style={styles.voucherLabel}>{ROLE_LABELS[role]}:</Text>
-                    <Text style={styles.voucherVal}>
-                      {selected.enrollment?.fullName || user.fullName}
-                    </Text>
-                  </View>
-                  <View style={styles.voucherItem}>
-                    <Text style={styles.voucherLabel}>Club:</Text>
-                    <Text style={styles.voucherVal}>
-                      {selected.enrollment?.club || user.clubName}
-                    </Text>
-                  </View>
-                  <View style={styles.voucherItem}>
-                    <Text style={styles.voucherLabel}>Zona:</Text>
-                    <Text style={styles.voucherVal}>
-                      {selected.enrollment?.zone || user.districtName || "Zona Central"}
-                    </Text>
-                  </View>
-                    <View style={styles.voucherItem}>
-                    <Text style={styles.voucherLabel}>Estación:</Text>
-                    <Text style={styles.voucherVal}>
-                      {selected.location} ({selected.schedule})
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Pase QR de Asistencia para el Evaluador */}
+        {tab === "catalogo" ? (
+          <Animated.View entering={FadeIn.duration(200)} style={{ gap: 14 }}>
+            <SearchInput value={query} onChangeText={setQuery} placeholder="Buscar especialidad o código" />
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {(
+                [
+                  ["todas", `Todas`],
+                  ["obtenidas", `Obtenidas (${earned.size})`],
+                  ["pendientes", "Pendientes"],
+                ] as const
+              ).map(([k, label]) => (
                 <Pressable
-                  onPress={() => setQrFullscreen(true)}
-                  style={styles.qrPassPanel}
+                  key={k}
+                  onPress={() => setFilter(k)}
+                  style={[styles.chip, { backgroundColor: filter === k ? theme.primary : theme.surface, borderColor: filter === k ? theme.primary : theme.line }]}
                 >
-                  <View style={styles.qrPassHeader}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                      <QrCode size={13} color="#102C36" />
-                      <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#102C36" }}>
-                        QR de asistencia · {activeQrCode}
-                      </Text>
-                    </View>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                      <Maximize2 size={11} color="#173D32" />
-                      <Text style={{ fontSize: 11, fontWeight: "600", color: "#173D32" }}>
-                        Ampliar
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={{ alignItems: "center", paddingVertical: 8 }}>
-                    <QrSvg matrix={enrollmentQrMatrix} size={148} color="#102C36" />
-                  </View>
-
-                  {selected.enrollment?.attendanceValidated ? (
-                    <View style={styles.qrValidatedPill}>
-                      <CheckCircle2 size={13} color="#173D32" />
-                      <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#173D32" }}>
-                        Asistencia validada · {selected.enrollment.attendanceValidatedAt}
-                      </Text>
-                    </View>
-                  ) : (
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        color: "#5F7177",
-                        textAlign: "center",
-                        lineHeight: 15,
-                      }}
-                    >
-                      Muestra este código QR al evaluador o instructor para registrar tu asistencia.
-                    </Text>
-                  )}
-                </Pressable>
-              </View>
-            )}
-
-            <Text style={{ fontSize: 13.5, lineHeight: 20, color: theme.ink }}>
-              {selected.description}
-            </Text>
-
-            <View style={[styles.infoBox, { backgroundColor: theme.bg }]}>
-              <Text style={{ fontSize: 12.5, color: theme.ink }}>
-                <Text style={{ fontWeight: "700" }}>Instructor: </Text>
-                {selected.instructor}
-              </Text>
-              <Text style={{ fontSize: 12.5, color: theme.ink }}>
-                <Text style={{ fontWeight: "700" }}>Horario: </Text>
-                {selected.schedule}
-              </Text>
-              <Text style={{ fontSize: 12.5, color: theme.ink }}>
-                <Text style={{ fontWeight: "700" }}>Estación: </Text>
-                {selected.location} ({selected.spotsAvailable}/{selected.totalSpots} cupos)
-              </Text>
-              <Text style={{ fontSize: 12.5, color: theme.ink }}>
-                <Text style={{ fontWeight: "700" }}>Materiales: </Text>
-                {selected.materials.join(", ")}
-              </Text>
-            </View>
-
-            <ProgressBar value={calcPct(selected)} label="Checklist interactivo" />
-
-            <View style={{ gap: 8 }}>
-              {selected.requirements.map((req) => (
-                <Pressable
-                  key={req.id}
-                  onPress={() => toggleSpecialtyRequirement(selected.id, req.id)}
-                  style={[
-                    styles.checkRow,
-                    {
-                      backgroundColor: req.completed ? theme.secondarySoft : theme.surface,
-                      borderColor: req.completed ? theme.secondary : theme.line,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.checkCircle,
-                      {
-                        backgroundColor: req.completed ? theme.secondary : theme.bg,
-                        borderColor: req.completed ? theme.secondary : theme.line,
-                      },
-                    ]}
-                  >
-                    {req.completed && <Check size={12} color="#F7F8F5" />}
-                  </View>
-                  <Text
-                    style={{
-                      flex: 1,
-                      fontSize: 13,
-                      fontWeight: req.completed ? "600" : "400",
-                      color: theme.ink,
-                    }}
-                  >
-                    {req.text}
-                  </Text>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: filter === k ? theme.primaryInk : theme.ink }}>{label}</Text>
                 </Pressable>
               ))}
             </View>
 
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              {canEnrollSpecialty ? (
-                selected.enrolled ? (
-                  <Button
-                    variant="soft"
-                    style={{ flex: 1 }}
-                    onPress={() => toggleSpecialtyEnrollment(selected.id)}
-                  >
-                    Cancelar inscripción
-                  </Button>
-                ) : (
-                  <Button
-                    variant="primary"
-                    style={{ flex: 1 }}
-                    disabled={selected.spotsAvailable <= 0}
-                    onPress={() => handleOpenEnrollForm(selected)}
-                  >
-                    {selected.spotsAvailable > 0 ? "Inscribirme" : "Sin cupos"}
-                  </Button>
-                )
-              ) : canValidateSpecialty && selected.validationStatus !== "validated" ? (
-                <Button
-                  variant="primary"
-                  style={{ flex: 1 }}
-                  onPress={() => validateSpecialtyByOrganizer(selected.id)}
+            {(openCat ? !groups.some((g) => g.category === openCat) : groups.length === 0) && (
+              <Text style={{ color: theme.muted, fontSize: 13 }}>
+                {filter === "obtenidas" ? "Todavía no tienes especialidades registradas aquí." : "Sin resultados."}
+              </Text>
+            )}
+
+            {openCat ? (
+              (() => {
+                const all = honorsByCategory().find((g) => g.category === openCat);
+                const g = groups.find((x) => x.category === openCat);
+                const color = colorOf(openCat);
+                const list = g?.honors ?? [];
+                return (
+                  <Animated.View key={openCat} entering={FadeIn.duration(220)} style={{ gap: 10 }}>
+                    <Pressable onPress={() => enterCategory(null)} style={styles.catHeader} accessibilityRole="button" accessibilityLabel="Volver a todas las categorías">
+                      <View style={[styles.backBtn, { backgroundColor: theme.surface2 }]}>
+                        <ArrowLeft size={18} color={theme.ink} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.catTitle, { color: theme.ink }]}>{openCat}</Text>
+                        <Text style={{ fontSize: 12, color: theme.muted }}>
+                          {all ? all.honors.filter((h) => earned.has(h.id)).length : 0} obtenidas de {all?.honors.length ?? 0}
+                          {list.length !== (all?.honors.length ?? 0) ? ` · mostrando ${list.length}` : ""}
+                        </Text>
+                      </View>
+                      <View style={[styles.catDot, { backgroundColor: color, width: 14, height: 14, borderRadius: 7 }]} />
+                    </Pressable>
+                    {list.slice(0, visible).map((h, i) => (
+                      <HonorWindow
+                        key={h.id}
+                        honor={h}
+                        color={color}
+                        earned={earned.has(h.id)}
+                        index={i}
+                        onPress={() => setSelected(h)}
+                      />
+                    ))}
+                    {list.length > visible && (
+                      <Button variant="soft" onPress={() => setVisible((v) => v + 30)}>
+                        <Text style={{ color: theme.secondary, fontWeight: "700" }}>
+                          Mostrar más ({list.length - visible} restantes)
+                        </Text>
+                      </Button>
+                    )}
+                  </Animated.View>
+                );
+              })()
+            ) : (
+              groups.map((g) => (
+              <View key={g.category} style={{ gap: 8 }}>
+                <Pressable
+                  onPress={() => enterCategory(g.category)}
+                  style={({ pressed }) => [styles.rowHead, { opacity: pressed ? 0.6 : 1 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Abrir ${g.category}`}
                 >
-                  Validar especialidad
-                </Button>
-              ) : null}
-              <Button
-                variant="secondary"
-                style={{ flex: 1 }}
-                onPress={() => {
-                  const loc = selected.locationId;
-                  setSelectedId(null);
-                  openOnMap(loc);
-                }}
-              >
-                <Navigation size={14} color={theme.ink} />
-                <Text style={{ color: theme.ink, fontWeight: "600" }}>Ver estación</Text>
-              </Button>
+                  <View style={[styles.catDot, { backgroundColor: g.color }]} />
+                  <Text style={[styles.rowTitle, { color: theme.ink }]} numberOfLines={1}>
+                    {g.category}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: theme.muted }}>
+                    {g.honors.filter((h) => earned.has(h.id)).length}/{g.honors.length}
+                  </Text>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: g.color }}>Ver todas</Text>
+                  <ChevronRight size={15} color={g.color} />
+                </Pressable>
+                <FlatList
+                  horizontal
+                  data={g.honors}
+                  keyExtractor={(h) => h.id}
+                  showsHorizontalScrollIndicator={false}
+                  initialNumToRender={6}
+                  contentContainerStyle={{ gap: 10, paddingRight: 20 }}
+                  renderItem={({ item }) => (
+                    <HonorCard honor={item} color={g.color} earned={earned.has(item.id)} onPress={() => setSelected(item)} />
+                  )}
+                />
+              </View>
+              ))
+            )}
+          </Animated.View>
+        ) : (
+          <Animated.View entering={FadeIn.duration(200)} style={{ gap: 10 }}>
+            {honorCatalog.masters.length === 0 && (
+              <Text style={{ color: theme.muted }}>Aún no hay maestrías cargadas.</Text>
+            )}
+            {honorCatalog.masters.map((m, i) => (
+              <MasterCard key={m.id} master={m} earned={earned} index={i} onOpenHonor={setSelected} />
+            ))}
+          </Animated.View>
+        )}
+      </ScrollView>
+
+      {/* Detalle de una especialidad con su evidencia */}
+      <BottomSheet open={selected !== null} onClose={() => setSelected(null)} title={selected?.name} subtitle={selected?.category}>
+        {selected && (
+          <View style={{ gap: 12 }}>
+            <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
+              <HonorBadge honor={selected} color={colorOf(selected.category)} earned={!!record} size={84} />
+              <View style={{ flex: 1, flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                {selected.code ? <Tag text={selected.code} /> : null}
+                {selected.level ? <Tag text={`Nivel ${selected.level}`} /> : null}
+                {selected.english ? <Tag text={selected.english} /> : null}
+              </View>
             </View>
+            {/* Sin conexión a la base de datos solo se ve el primer requisito (incluido en la app). */}
+            {reqs !== "loading" && !(reqs && reqs.length) && selected.description ? (
+              <Text style={{ fontSize: 13.5, color: theme.ink, lineHeight: 20 }}>{selected.description}</Text>
+            ) : null}
+            {reqs === "loading" ? (
+              <ActivityIndicator color={theme.secondary} />
+            ) : reqs && reqs.length > 0 ? (
+              <View style={[styles.reqBox, { backgroundColor: theme.surface2 }]}>
+                <Text style={styles.evLabel}>REQUISITOS ({reqs.length})</Text>
+                {reqs.map((r, i) => (
+                  <View key={i} style={{ flexDirection: "row", gap: 8 }}>
+                    <Text style={{ fontSize: 13, fontWeight: "800", color: colorOf(selected.category), minWidth: 18 }}>{i + 1}.</Text>
+                    <Text style={{ flex: 1, fontSize: 13, color: theme.ink, lineHeight: 19 }}>{r}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {record ? (
+              <View style={[styles.evidence, { borderColor: theme.secondary, backgroundColor: theme.secondarySoft }]}>
+                <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                  <BadgeCheck size={18} color={theme.secondary} />
+                  <Text style={{ fontWeight: "800", color: theme.ink }}>Obtenida</Text>
+                </View>
+                <Text style={{ fontSize: 13, color: theme.ink }}>
+                  Aprobada por {record.approved_by_name} el{" "}
+                  {new Date(record.approved_at).toLocaleDateString("es-DO", { day: "numeric", month: "long", year: "numeric" })}
+                </Text>
+                <Text style={styles.evLabel}>EVIDENCIA</Text>
+                {record.signature_svg ? (
+                  <View style={[styles.sigBox, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+                    <SignatureView signature={record.signature_svg} />
+                    <Text style={{ fontSize: 11, color: theme.muted, textAlign: "center" }}>Firma digital del Guía Mayor</Text>
+                  </View>
+                ) : null}
+                {record.evidence_url ? (
+                  <Image source={{ uri: record.evidence_url }} style={styles.evPhoto} resizeMode="cover" />
+                ) : null}
+                {record.notes ? <Text style={{ fontSize: 12.5, color: theme.muted }}>{record.notes}</Text> : null}
+              </View>
+            ) : (
+              <View style={[styles.evidence, { borderColor: theme.line, backgroundColor: theme.surface }]}>
+                <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                  <Lock size={16} color={theme.muted} />
+                  <Text style={{ fontWeight: "800", color: theme.ink }}>Pendiente</Text>
+                </View>
+                <Text style={{ fontSize: 13, color: theme.muted, lineHeight: 19 }}>
+                  Cuando cumplas los requisitos, tu director o un organizador leerá tu QR y la aprobará con la firma
+                  del Guía Mayor. Tú no puedes marcarla como completada.
+                </Text>
+                <Button
+                  variant="soft"
+                  onPress={() => {
+                    setSelected(null);
+                    navigate("credential");
+                  }}
+                >
+                  <QrCode size={15} color={theme.secondary} />
+                  <Text style={{ color: theme.secondary, fontWeight: "700" }}>Mostrar mi QR</Text>
+                </Button>
+              </View>
+            )}
           </View>
         )}
       </BottomSheet>
+    </View>
+  );
 
-      {/* Specialty Enrollment Form Modal */}
-      <BottomSheet
-        open={enrollFormOpen}
-        onClose={() => {
-          setEnrollFormOpen(false);
-          setFormError("");
-        }}
-        title="Formulario de inscripción"
-        subtitle={selected ? `${selected.name} · ${selected.schedule}` : ""}
+  function Tag({ text }: { text: string }) {
+    return (
+      <Text style={[styles.tag, { color: colorOf(selected?.category ?? ""), borderColor: colorOf(selected?.category ?? "") }]}>
+        {text}
+      </Text>
+    );
+  }
+}
+
+function HonorCard({ honor, color, earned, onPress }: { honor: Honor; color: string; earned: boolean; onPress: () => void }) {
+  const { theme } = useAppState();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityLabel={`${honor.name}${earned ? ", obtenida" : ""}`}
+      style={({ pressed }) => [
+        styles.card,
+        {
+          backgroundColor: earned ? color : theme.surface,
+          borderColor: earned ? color : theme.line,
+          transform: [{ scale: pressed ? 0.96 : 1 }],
+        },
+      ]}
+    >
+      <HonorBadge honor={honor} color={color} earned={earned} onColor={earned} size={52} />
+      <Text numberOfLines={3} style={[styles.cardName, { color: earned ? "#FFFFFF" : theme.ink }]}>
+        {honor.name}
+      </Text>
+      <View style={{ flexDirection: "row", gap: 3, marginTop: "auto" }}>
+        {[1, 2, 3].map((n) => (
+          <View
+            key={n}
+            style={[
+              styles.levelDot,
+              { backgroundColor: n <= (honor.level ?? 0) ? (earned ? "#FFFFFF" : color) : earned ? "rgba(255,255,255,0.3)" : theme.line },
+            ]}
+          />
+        ))}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Ventana de una especialidad dentro de su categoría: nombre, nivel, descripción y estado. */
+function HonorWindow({
+  honor,
+  color,
+  earned,
+  index,
+  onPress,
+}: {
+  honor: Honor;
+  color: string;
+  earned: boolean;
+  index: number;
+  onPress: () => void;
+}) {
+  const { theme } = useAppState();
+  return (
+    <Animated.View entering={FadeInDown.delay(Math.min(index, 12) * 35).duration(260)}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${honor.name}${earned ? ", obtenida" : ", pendiente"}`}
+        style={({ pressed }) => [
+          styles.window,
+          {
+            backgroundColor: theme.surface,
+            borderColor: earned ? color : theme.line,
+            transform: [{ scale: pressed ? 0.98 : 1 }],
+          },
+        ]}
       >
-        <View style={{ gap: 14 }}>
-          <View style={[styles.formNoteBox, { backgroundColor: theme.bg }]}>
-            <Text style={{ fontSize: 12, color: theme.muted, lineHeight: 18 }}>
-              Registra tus datos oficiales (nombre y apellido, club y zona) para confirmar tu cupo.
-            </Text>
-          </View>
-
-          {formError.length > 0 && (
-            <View style={[styles.errorBox, { backgroundColor: theme.dangerSoft }]}>
-              <AlertCircle size={15} color={theme.danger} />
-              <Text style={{ fontSize: 12, color: theme.danger, fontWeight: "600", flex: 1 }}>
-                {formError}
+        <View style={[styles.windowStripe, { backgroundColor: earned ? color : `${color}55` }]} />
+        <View style={{ flex: 1, gap: 6, padding: 14, paddingLeft: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <HonorBadge honor={honor} color={color} earned={earned} size={48} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: theme.ink }} numberOfLines={2}>
+                {honor.name}
+              </Text>
+              <Text style={{ fontSize: 11.5, color: theme.muted }}>
+                {[honor.level ? `Nivel ${honor.level}` : null, honor.english].filter(Boolean).join(" · ")}
               </Text>
             </View>
-          )}
-
-          <View style={styles.formField}>
-            <Text style={[styles.fieldLabel, { color: theme.ink }]}>
-              Nombre y apellido <Text style={{ color: theme.danger }}>*</Text>
+            <Text style={[styles.state, earned ? { backgroundColor: color, color: "#FFFFFF" } : { backgroundColor: theme.surface2, color: theme.muted }]}>
+              {earned ? "Obtenida" : "Pendiente"}
             </Text>
-            <View
-              style={[
-                styles.formInputWrapper,
-                { backgroundColor: theme.surface, borderColor: theme.line },
-              ]}
-            >
-              <User size={15} color={theme.muted} />
-              <TextInput
-                value={formName}
-                onChangeText={(text) => {
-                  setFormName(text);
-                  if (formError) setFormError("");
-                }}
-                placeholder="Ej. Daniel Martínez"
-                placeholderTextColor={theme.muted}
-                style={[styles.formInput, { color: theme.ink }]}
-              />
-              {formName.length > 0 && (
-                <Pressable onPress={() => setFormName("")} hitSlop={6}>
-                  <X size={14} color={theme.muted} />
-                </Pressable>
-              )}
-            </View>
           </View>
-
-          <View style={styles.formField}>
-            <Text style={[styles.fieldLabel, { color: theme.ink }]}>
-              Club <Text style={{ color: theme.danger }}>*</Text>
+          {honor.description ? (
+            <Text style={{ fontSize: 12.5, color: theme.muted, lineHeight: 18 }} numberOfLines={3}>
+              {honor.description}
             </Text>
-            <View
-              style={[
-                styles.formInputWrapper,
-                { backgroundColor: theme.surface, borderColor: theme.line },
-              ]}
-            >
-              <Shield size={15} color={theme.muted} />
-              <TextInput
-                value={formClub}
-                onChangeText={(text) => {
-                  setFormClub(text);
-                  if (formError) setFormError("");
-                }}
-                placeholder="Ej. Leones de Judá"
-                placeholderTextColor={theme.muted}
-                style={[styles.formInput, { color: theme.ink }]}
-              />
-              {formClub.length > 0 && (
-                <Pressable onPress={() => setFormClub("")} hitSlop={6}>
-                  <X size={14} color={theme.muted} />
-                </Pressable>
-              )}
-            </View>
+          ) : null}
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+function MasterCard({
+  master,
+  earned,
+  index,
+  onOpenHonor,
+}: {
+  master: HonorMaster;
+  earned: Set<string>;
+  index: number;
+  onOpenHonor: (h: Honor) => void;
+}) {
+  const { theme } = useAppState();
+  const [open, setOpen] = useState(false);
+  const p = masterProgress(master, earned);
+  const name = (id: string) => findHonor(id)?.name ?? id;
+  return (
+    <Animated.View
+      entering={FadeInDown.delay(Math.min(index, 10) * 30).duration(220)}
+      layout={LinearTransition.duration(200).easing(Easing.out(Easing.cubic))}
+      style={[styles.master, { backgroundColor: theme.surface, borderColor: p.complete ? theme.secondary : theme.line }]}
+    >
+      <Pressable onPress={() => setOpen((o) => !o)} style={{ gap: 8 }} accessibilityRole="button">
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <GraduationCap size={20} color={p.complete ? theme.secondary : theme.muted} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 15, fontWeight: "800", color: theme.ink }}>{master.name}</Text>
+            {master.rule ? <Text style={{ fontSize: 12, color: theme.muted }}>{master.rule}</Text> : null}
           </View>
-
-          <View style={styles.formField}>
-            <Text style={[styles.fieldLabel, { color: theme.ink }]}>
-              Zona en el Camporee <Text style={{ color: theme.danger }}>*</Text>
-            </Text>
-            <View
-              style={[
-                styles.formInputWrapper,
-                { backgroundColor: theme.surface, borderColor: theme.line },
-              ]}
-            >
-              <MapPin size={15} color={theme.muted} />
-              <TextInput
-                value={formZone}
-                onChangeText={(text) => {
-                  setFormZone(text);
-                  if (formError) setFormError("");
-                }}
-                placeholder="Ej. Zona 2 (Central)"
-                placeholderTextColor={theme.muted}
-                style={[styles.formInput, { color: theme.ink }]}
-              />
-              {formZone.length > 0 && (
-                <Pressable onPress={() => setFormZone("")} hitSlop={6}>
-                  <X size={14} color={theme.muted} />
+          <Text style={{ fontSize: 13, fontWeight: "800", color: p.complete ? theme.secondary : theme.ink }}>
+            {p.count}/{p.required}
+          </Text>
+          {open ? <ChevronUp size={16} color={theme.muted} /> : <ChevronDown size={16} color={theme.muted} />}
+        </View>
+        <View style={[styles.track, { backgroundColor: theme.surface2 }]}>
+          <View style={[styles.fill, { width: `${Math.round(p.pct * 100)}%`, backgroundColor: p.complete ? theme.secondary : theme.accent }]} />
+        </View>
+        <Text style={{ fontSize: 12, color: theme.muted }}>
+          {p.complete
+            ? "¡Maestría completada!"
+            : `Te faltan ${Math.max(0, p.required - p.count)} especialidad(es)` +
+              (p.missingMandatory.length ? `, incluidas ${p.missingMandatory.length} obligatoria(s)` : "")}
+        </Text>
+      </Pressable>
+      {open && (
+        <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(90)} style={{ gap: 6, marginTop: 6 }}>
+          {p.missingMandatory.length > 0 && <Text style={styles.evLabel}>OBLIGATORIAS QUE FALTAN</Text>}
+          {p.missingMandatory.map((id) => (
+            <Pressable key={id} onPress={() => findHonor(id) && onOpenHonor(findHonor(id)!)} style={styles.masterLine}>
+              <Lock size={15} color={theme.danger} />
+              <Text style={{ flex: 1, fontSize: 13, color: theme.ink, fontWeight: "700" }}>{name(id)}</Text>
+            </Pressable>
+          ))}
+          {p.groups.map((g, gi) => (
+            <View key={gi} style={{ gap: 4 }}>
+              <Text style={styles.evLabel}>
+                {(g.label ? `${g.label.toUpperCase()} · ` : "") + `MÍNIMO ${g.min}`} ·{" "}
+                {g.complete ? "COMPLETO" : `TIENES ${g.done.length}`}
+              </Text>
+              {g.done.map((id) => (
+                <Pressable key={id} onPress={() => findHonor(id) && onOpenHonor(findHonor(id)!)} style={styles.masterLine}>
+                  <BadgeCheck size={15} color={theme.secondary} />
+                  <Text style={{ flex: 1, fontSize: 13, color: theme.ink }}>{name(id)}</Text>
                 </Pressable>
-              )}
-            </View>
-
-            <View style={styles.zonePillsRow}>
-              {ZONE_OPTIONS.map((z) => {
-                const isSelected = formZone === z;
-                return (
-                  <Pressable
-                    key={z}
-                    onPress={() => {
-                      setFormZone(z);
-                      if (formError) setFormError("");
-                    }}
-                    style={[
-                      styles.zoneQuickPill,
-                      {
-                        backgroundColor: isSelected ? theme.primary : theme.bg,
-                        borderColor: isSelected ? theme.primary : theme.line,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: "600",
-                        color: isSelected ? theme.primaryInk : theme.ink,
-                      }}
-                    >
-                      {z}
-                    </Text>
+              ))}
+              {!g.complete &&
+                g.remaining.slice(0, 30).map((id) => (
+                  <Pressable key={id} onPress={() => findHonor(id) && onOpenHonor(findHonor(id)!)} style={styles.masterLine}>
+                    <Award size={15} color={theme.muted} />
+                    <Text style={{ flex: 1, fontSize: 13, color: theme.muted }}>{name(id)}</Text>
                   </Pressable>
-                );
-              })}
+                ))}
+              {!g.complete && g.remaining.length > 30 && (
+                <Text style={{ fontSize: 12, color: theme.muted }}>
+                  …y {g.remaining.length - 30} más (búscalas en el catálogo)
+                </Text>
+              )}
             </View>
-          </View>
-
-          <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
-            <Button
-              variant="secondary"
-              style={{ flex: 1 }}
-              onPress={() => {
-                setEnrollFormOpen(false);
-                setFormError("");
-              }}
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="primary"
-              style={{ flex: 1.4 }}
-              onPress={handleSubmitEnrollment}
-            >
-              <Check size={14} color={theme.primaryInk} />
-              <Text style={{ fontWeight: "600", color: theme.primaryInk }}>
-                Confirmar
-              </Text>
-            </Button>
-          </View>
-        </View>
-      </BottomSheet>
-
-      {/* Organizer Publish Specialty Modal */}
-      {canCreateSpecialty && (
-        <BottomSheet
-          open={publishSheetOpen}
-          onClose={() => setPublishSheetOpen(false)}
-          title="Publicar nueva especialidad"
-          subtitle="Disponible para acampantes y directores"
-        >
-          <SpecialtyPublisherForm onPublished={() => setPublishSheetOpen(false)} />
-        </BottomSheet>
+          ))}
+        </Animated.View>
       )}
-
-      {/* Fullscreen Scannable Specialty QR Pass Modal */}
-      <Modal
-        visible={qrFullscreen && Boolean(selected?.enrolled)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setQrFullscreen(false)}
-      >
-        <View style={styles.qrModalBackdrop}>
-          <View style={styles.qrModalCard}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 10, fontWeight: "700", color: "#173D32", letterSpacing: 1 }}>
-                  PASE QR DE ESPECIALIDAD · CAMPODEX
-                </Text>
-                <Text style={{ fontSize: 17, fontWeight: "700", color: "#102C36", marginTop: 2 }}>
-                  {selected?.name}
-                </Text>
-              </View>
-              <Pressable onPress={() => setQrFullscreen(false)} style={styles.qrModalClose}>
-                <X size={18} color="#102C36" />
-              </Pressable>
-            </View>
-
-            <View style={{ paddingVertical: 14, alignItems: "center" }}>
-              <QrSvg matrix={enrollmentQrMatrix} size={230} color="#102C36" />
-            </View>
-
-            <Text style={{ fontSize: 16, fontWeight: "800", color: "#102C36", letterSpacing: 1.2 }}>
-              {activeQrCode}
-            </Text>
-            <Text style={{ fontSize: 12.5, color: "#5F7177", marginTop: 4, textAlign: "center" }}>
-              {selected?.enrollment?.fullName || user.fullName} ({ROLE_LABELS[selected?.enrollment?.role || role]}) ·{" "}
-              {selected?.enrollment?.club || user.clubName}
-            </Text>
-            <Text style={{ fontSize: 11.5, color: "#68776E", marginTop: 2 }}>
-              {selected?.location} · {selected?.schedule}
-            </Text>
-
-            {selected?.enrollment?.attendanceValidated ? (
-              <View style={[styles.qrValidatedPill, { marginTop: 12 }]}>
-                <CheckCircle2 size={14} color="#173D32" />
-                <Text style={{ fontSize: 12, fontWeight: "700", color: "#173D32" }}>
-                  Asistencia validada ({selected.enrollment.attendanceValidatedAt})
-                </Text>
-              </View>
-            ) : (
-              <Text style={{ fontSize: 11.5, color: "#68776E", marginTop: 10, textAlign: "center" }}>
-                Presenta este QR al evaluador para validar tu asistencia en la estación.
-              </Text>
-            )}
-          </View>
-        </View>
-      </Modal>
-    </ScrollView>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 20, paddingTop: 8, gap: 14, paddingBottom: 32 },
-  tabs: { flexDirection: "row", padding: 3, borderRadius: 12 },
-  tabBtn: {
-    flex: 1,
-    minHeight: 34,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 4,
-  },
-  itemCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 13,
-  },
-  cardHeaderTagRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  enrolledMiniTag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  enrolledMiniTagText: {
-    fontSize: 9.5,
-    fontWeight: "700",
-  },
-  emblem: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  valBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  voucherCard: {
-    backgroundColor: "#102C36",
-    padding: 14,
-    borderRadius: 14,
-    gap: 10,
-  },
-  voucherTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  voucherTitle: {
-    color: "#EFC43B",
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  editVoucherBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(247,248,245,0.12)",
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  editVoucherBtnText: {
-    color: "#F7F8F5",
-    fontSize: 10.5,
-    fontWeight: "600",
-  },
-  voucherGrid: { gap: 4 },
-  voucherItem: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 6,
-  },
-  voucherLabel: {
-    color: "rgba(247,248,245,0.62)",
-    fontSize: 12,
-    fontWeight: "500",
-    width: 88,
-  },
-  voucherVal: {
-    color: "#F7F8F5",
-    fontSize: 12.5,
-    fontWeight: "600",
-    flex: 1,
-  },
-  infoBox: { padding: 13, borderRadius: 12, gap: 5 },
-  checkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 46,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  checkCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  formNoteBox: { padding: 12, borderRadius: 12 },
-  errorBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    padding: 10,
-    borderRadius: 10,
-  },
-  formField: { gap: 6 },
-  fieldLabel: { fontSize: 12.5, fontWeight: "600" },
-  formInputWrapper: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    height: 44,
-    paddingHorizontal: 13,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  formInput: { flex: 1, fontSize: 13.5, height: "100%" },
-  zonePillsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: 4,
-  },
-  zoneQuickPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  qrPassPanel: {
-    marginTop: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 12,
-  },
-  qrPassHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  qrValidatedPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    backgroundColor: "#E7EFEA",
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  qrModalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(16,44,54,0.88)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 22,
-  },
-  qrModalCard: {
-    width: "100%",
-    maxWidth: 360,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    alignItems: "center",
-  },
-  qrModalClose: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "#F2F4F1",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  container: { paddingHorizontal: 20, paddingTop: 8, gap: 14, paddingBottom: 40 },
+  summary: { flexDirection: "row", alignItems: "center", borderRadius: 20, padding: 18, gap: 14 },
+  summaryBig: { color: "#F7F8F5", fontSize: 30, fontWeight: "800", letterSpacing: -1 },
+  summaryLbl: { color: "rgba(247,248,245,0.75)", fontSize: 12 },
+  summaryDivider: { width: 1, alignSelf: "stretch", backgroundColor: "rgba(247,248,245,0.2)" },
+  qrBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: "#EFC43B", alignItems: "center", justifyContent: "center" },
+  segment: { flexDirection: "row", padding: 4, borderRadius: 14 },
+  segmentBtn: { flex: 1, flexDirection: "row", gap: 6, minHeight: 38, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
+  rowHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  catDot: { width: 10, height: 10, borderRadius: 5 },
+  rowTitle: { flex: 1, fontSize: 15, fontWeight: "800", letterSpacing: -0.2 },
+  card: { width: 128, height: 150, borderRadius: 18, borderWidth: 1, padding: 12, gap: 8 },
+  badge: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  cardName: { fontSize: 13, fontWeight: "700", lineHeight: 17 },
+  levelDot: { width: 14, height: 4, borderRadius: 2 },
+  tag: { fontSize: 11, fontWeight: "700", borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  evidence: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 8 },
+  evLabel: { fontSize: 10.5, fontWeight: "800", letterSpacing: 0.8, color: "#7A8A86", marginTop: 4 },
+  sigBox: { borderWidth: 1, borderRadius: 12, padding: 8 },
+  evPhoto: { width: "100%", height: 180, borderRadius: 12 },
+  master: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  track: { height: 8, borderRadius: 4, overflow: "hidden" },
+  fill: { height: 8, borderRadius: 4 },
+  masterLine: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 3 },
+  catHeader: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 },
+  backBtn: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  catTitle: { fontSize: 19, fontWeight: "800", letterSpacing: -0.4 },
+  window: { flexDirection: "row", borderWidth: 1, borderRadius: 18, overflow: "hidden" },
+  windowStripe: { width: 6 },
+  state: { fontSize: 10.5, fontWeight: "800", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
+  reqBox: { borderRadius: 14, padding: 12, gap: 6 },
 });

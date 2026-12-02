@@ -15,6 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 TERMS_VERSION = "1.0"
+PART_BYTES = 215_000  # tamaño aproximado de cada parte de especialidades
 
 ASSOCIATIONS = [
     dict(id="acd", code="ACD", name="Asociación Central Dominicana",
@@ -99,6 +100,14 @@ def main():
     songs = json.loads((HERE.parent / "src" / "data" / "camporeeSongs.json").read_text(encoding="utf-8"))
     song_cols = ["id", "camporee_id", "kind", "zone_label", "association_id", "title", "artists",
                  "youtube_id", "channel", "duration", "sort"]
+    honors = json.loads((HERE.parent / "src" / "data" / "honors.json").read_text(encoding="utf-8"))
+    # Requisitos oficiales (solo en la base de datos; la app lleva la descripción corta).
+    honor_reqs = json.loads((HERE / "data" / "honorRequirements.json").read_text(encoding="utf-8"))
+    for h in honors:
+        h["requirements"] = honor_reqs.get(h["id"], [])
+    honor_cols = ["id", "code", "name", "category", "level", "english", "origin", "description", "requirements", "sort"]
+    masters = json.loads((HERE.parent / "src" / "data" / "honorMasters.json").read_text(encoding="utf-8"))
+    master_cols = ["id", "name", "english", "category", "required_count", "rule", "mandatory", "groups", "sort"]
 
     parts = [
         "-- Generado por supabase/build_seed.py — no editar a mano.",
@@ -111,19 +120,47 @@ def main():
         insert("churches", ["id", "district_id", "zone_id", "association_id", "name", "kind", "sort"], churches),
         insert("camporees", camp_cols, camporees),
         insert("camporee_songs", song_cols, songs),
+        insert("honor_masters", master_cols, masters),
         insert("legal_documents", ["slug", "title", "version", "content"], legal, conflict="slug"),
         "commit;",
     ]
     seed = "\n".join(parts)
     (HERE / "seed.sql").write_text(seed, encoding="utf-8")
 
+    # Las especialidades (con sus requisitos) pesan ~1 MB: el SQL Editor de Supabase
+    # rechaza consultas tan grandes, así que van en partes pequeñas aparte.
+    honor_dir = HERE / "especialidades"
+    honor_dir.mkdir(exist_ok=True)
+    for old in honor_dir.glob("parte-*.sql"):
+        old.unlink()
+    chunks, cur, size = [], [], 0
+    for h in honors:
+        row = len(json.dumps(h, ensure_ascii=False).encode("utf-8"))
+        if cur and size + row > PART_BYTES:
+            chunks.append(cur)
+            cur, size = [], 0
+        cur.append(h)
+        size += row
+    if cur:
+        chunks.append(cur)
+    for i, chunk in enumerate(chunks, start=1):
+        (honor_dir / f"parte-{i}.sql").write_text(
+            f"-- CampoDex · ESPECIALIDADES JA, parte {i} de {len(chunks)}.\n"
+            "-- Generado por supabase/build_seed.py — no editar a mano.\n"
+            "-- Ejecutar DESPUÉS de setup.sql. Se puede repetir sin problema.\n"
+            "begin;\n" + insert("honors", honor_cols, chunk) + "commit;\n",
+            encoding="utf-8",
+        )
+
     # Un solo archivo para instalar todo de una vez en Supabase → SQL Editor.
     schema = (HERE / "schema.sql").read_text(encoding="utf-8")
     schema += "\n\n" + (HERE / "schema_operacion.sql").read_text(encoding="utf-8")
+    schema += "\n\n" + (HERE / "schema_roles.sql").read_text(encoding="utf-8")
     (HERE / "setup.sql").write_text(
         "-- CampoDex · INSTALACIÓN COMPLETA (esquema + datos).\n"
         "-- Generado por supabase/build_seed.py — no editar a mano.\n"
         "-- Pega TODO este archivo en Supabase → SQL Editor → Run.\n"
+        "-- Después ejecuta, una por una, supabase/especialidades/parte-1.sql, parte-2.sql…\n"
         "-- Se puede ejecutar varias veces: actualiza sin borrar cuentas.\n\n"
         + schema + "\n\n" + seed + "\n",
         encoding="utf-8",
@@ -134,8 +171,11 @@ def main():
         json.dumps(legal, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"seed.sql: {len(assocs)} asociaciones, {len(zones)} zonas, "
           f"{len(districts)} distritos, {len(churches)} iglesias, {len(camporees)} camporees, "
-          f"{len(songs)} canciones, "
+          f"{len(songs)} canciones, {len(honors)} especialidades, {len(masters)} maestrías, "
           f"{len(legal)} documentos")
+    print(f"especialidades: {len(honors)} en {len(chunks)} partes (supabase/especialidades/parte-N.sql)")
+    for f in [HERE / "setup.sql", *sorted(honor_dir.glob("parte-*.sql"))]:
+        print(f"  {f.name}: {f.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":

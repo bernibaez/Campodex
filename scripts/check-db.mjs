@@ -54,8 +54,8 @@ async function count(table) {
       });
       break;
     } catch (e) {
-      if (attempt >= 3) throw new Error(`sin conexión con Supabase (${e.message}). Revisa tu internet`);
-      await new Promise((res) => setTimeout(res, 1500));
+      if (attempt >= 5) throw new Error(`sin conexión con Supabase (${e.message}). Revisa tu internet`);
+      await new Promise((res) => setTimeout(res, 1000 * attempt));
     }
   }
   if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 160)}`);
@@ -72,13 +72,19 @@ const expected = {
   legal_documents: 2,
   roles: 3,
   events: 0,
+  honor_masters: 17,
+  honors: 809,
 };
 for (const [table, min] of Object.entries(expected)) {
   try {
     const n = await count(table);
     if (n >= min) ok(min === 0 ? `${table}: tabla instalada (${n} filas)` : `${table}: ${n} filas`);
     else {
-      bad(`${table}: solo ${n} filas (se esperaban al menos ${min}). ¿Ejecutaste supabase/setup.sql completo?`);
+      bad(
+        table === "honors"
+          ? `honors: solo ${n} especialidades (se esperaban ${min}). Ejecuta TODAS las partes de supabase/especialidades/ (parte-1.sql, parte-2.sql…).`
+          : `${table}: solo ${n} filas (se esperaban al menos ${min}). ¿Ejecutaste supabase/setup.sql completo?`,
+      );
       failures++;
     }
   } catch (e) {

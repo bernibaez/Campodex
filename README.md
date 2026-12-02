@@ -42,7 +42,7 @@ Todos los del equipo usan **la misma base de datos**: una cuenta creada por uno 
 Guía paso a paso: **[docs/04-configurar-base-de-datos.md](docs/04-configurar-base-de-datos.md)**. En resumen:
 
 1. Crea un proyecto en https://supabase.com.
-2. **SQL Editor → New query** → pega **todo** `supabase/setup.sql` → **Run**.
+2. **SQL Editor → New query** → pega **todo** `supabase/setup.sql` → **Run**. Luego, uno por uno, `supabase/especialidades/parte-1.sql` … `parte-6.sql`.
 3. `Copy-Item .env.example .env` y pega la **Project URL** y la clave **anon/publishable**.
 4. `npm run db:check` para verificar, y luego `npx expo start -c`.
 
@@ -50,7 +50,8 @@ Guía paso a paso: **[docs/04-configurar-base-de-datos.md](docs/04-configurar-ba
 
 | Archivo | Qué es |
 |---|---|
-| `supabase/setup.sql` | **Instalación completa** (esquema + datos). Generado, no editar a mano |
+| `supabase/setup.sql` | **Instalación** (esquema + datos). Generado, no editar a mano |
+| `supabase/especialidades/parte-N.sql` | Especialidades JA con requisitos, en partes para el SQL Editor. Generado |
 | `supabase/schema.sql` | Cuentas, catálogo, camporees: tablas, seguridad (RLS) y funciones |
 | `supabase/schema_operacion.sql` | Roles y operación del camporee (agenda, asistencia, especialidades, club…) |
 | `supabase/data/catalog.json` | Zonas → distritos → iglesias por asociación |

@@ -189,6 +189,14 @@ export function OrganizerManagementScreen() {
             <ListRow
               grouped
               icon={<Users size={17} color={theme.secondary} />}
+              title="Clubes y directores"
+              detail="Crear clubes, nombrar directores y publicar contactos"
+              onPress={() => navigate("org-clubs")}
+            />
+            <View style={[styles.divider, { backgroundColor: theme.line }]} />
+            <ListRow
+              grouped
+              icon={<Users size={17} color={theme.secondary} />}
               title="Directorio de asociaciones y clubes"
               detail={`${camporee.clubsCount} clubes · ${roster.length} en muestra`}
               onPress={() => navigate("organizer-roster")}
