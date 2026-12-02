@@ -10,12 +10,16 @@ import {
   Home,
   LayoutGrid,
   Map,
+  MessageCircle,
   QrCode,
   ShieldCheck,
   UserRound,
   Users,
 } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
+import { useUnreadMessages } from "../state/socialNav";
+import { useCamporeeModeSync } from "../state/camporeeMode";
+import { missionService } from "../services/missionService";
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -71,7 +75,7 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
   camper: [
     { target: "home", label: "Inicio", icon: Home, matches: ["home"] },
     { target: "agenda", label: "Agenda", icon: CalendarDays, matches: ["agenda"] },
-    { target: "map", label: "Mapa", icon: Map, matches: ["map"] },
+    { target: "social", label: "Social", icon: Users, matches: ["social", "person", "chat", "ranks"] },
     {
       target: "explore",
       label: "Explorar",
@@ -211,8 +215,13 @@ export function RoleBasedLayout({
     unreadNotificationsCount,
     navigate,
     toast,
+    notify,
   } = useAppState();
   const insets = useSafeAreaInsets();
+  const unreadMessages = useUnreadMessages();
+  useCamporeeModeSync();
+  // Aviso cuando se cumple una misión diaria.
+  useEffect(() => missionService.onChange((c) => c && notify(`Misión cumplida · +${c.xp} XP`)), [notify]);
   const pendingSync = offlineQueue.filter((o) => o.status === "pending").length;
 
   // Dirección del deslizamiento: hacia la derecha si la nueva pestaña está a la derecha,
@@ -262,6 +271,21 @@ export function RoleBasedLayout({
                   {offlineMode ? "Offline" : `${pendingSync} pend.`}
                 </Text>
               </Pressable>
+            )}
+
+            {screen !== "social" && (
+            <Pressable
+              onPress={() => navigate("social")}
+              accessibilityLabel={unreadMessages ? `Mensajes, ${unreadMessages} sin leer` : "Mensajes"}
+              style={[styles.bellBtn, { backgroundColor: theme.surface, borderColor: theme.line }]}
+            >
+              <MessageCircle size={18} color={theme.ink} strokeWidth={1.9} />
+              {unreadMessages > 0 && (
+                <View style={[styles.badgeDot, { backgroundColor: theme.accent }]}>
+                  <Text style={styles.badgeDotText}>{unreadMessages > 9 ? "9+" : unreadMessages}</Text>
+                </View>
+              )}
+            </Pressable>
             )}
 
             <Pressable

@@ -11,12 +11,16 @@ import {
   QrCode,
   Sparkles,
   Trophy,
+  Target,
+  CalendarDays,
 } from "lucide-react-native";
 import { HERO_IMAGE, resolveCampImage } from "../data";
 import { useCountdown } from "../hooks/useCamporeeHooks";
 import { useAppState } from "../state/AppState";
 import { FadeInView, PulseDot } from "../components/Motion";
 import { ProgressRing, SectionTitle } from "../components/ui";
+import { useCamporeeMode } from "../state/camporeeMode";
+import { CamporeeModeBanner } from "./CamporeeGate";
 import {
   camporeeDay,
   camporeeStatus,
@@ -43,6 +47,7 @@ export function HomeScreen() {
     toggleLikePost,
     toggleSavePost,
   } = useAppState();
+  const camp = useCamporeeMode();
 
   // Camporee destacado de la asociación del usuario: en curso, próximo o el último realizado.
   const { featured } = useCamporees(user.associationId);
@@ -222,6 +227,7 @@ export function HomeScreen() {
                 {isNow ? "EN CURSO" : "PRÓXIMA"} · {currentActivity.time} – {currentActivity.endTime}
               </Text>
             </View>
+            {camp.unlocked && (
             <Pressable
               onPress={() => openOnMap(currentActivity.locationId)}
               style={[styles.mapLink, { backgroundColor: theme.bg }]}
@@ -230,6 +236,7 @@ export function HomeScreen() {
               <Navigation size={11} color={theme.secondary} />
               <Text style={[styles.mapLinkText, { color: theme.secondary }]}>Mapa</Text>
             </Pressable>
+            )}
           </View>
 
           <Pressable onPress={() => navigate("agenda")}>
@@ -242,6 +249,8 @@ export function HomeScreen() {
           </Pressable>
         </View>
       </View>
+
+      <CamporeeModeBanner />
 
       {/* Compact Attendance Progress */}
       <Pressable
@@ -277,24 +286,20 @@ export function HomeScreen() {
               icon: Sparkles,
               accent: false,
             },
-            {
-              screen: "map" as const,
-              title: "Mapa",
-              sub: "12 zonas · Offline",
-              icon: Map,
-              accent: false,
-            },
-            {
-              screen: "ranking" as const,
-              title: "Ranking",
-              sub: `Tu club: ${myClubRank}.º lugar`,
-              icon: Trophy,
-              accent: true,
-            },
+            // En el camporee: mapa y ranking. Fuera: social y agenda.
+            ...(camp.unlocked
+              ? [
+                  { screen: "map" as const, title: "Mapa", sub: "Zonas del camporee", icon: Map, accent: false },
+                  { screen: "ranking" as const, title: "Ranking", sub: `Tu club: ${myClubRank}.º lugar`, icon: Trophy, accent: true },
+                ]
+              : [
+                  { screen: "social" as const, title: "Misiones", sub: "Gana XP hoy", icon: Target, accent: false },
+                  { screen: "agenda" as const, title: "Agenda", sub: "Lo que viene", icon: CalendarDays, accent: true },
+                ]),
             {
               screen: "passport" as const,
-              title: "Pasaporte",
-              sub: "Sellos y logros",
+              title: "Logros",
+              sub: "Insignias desbloqueadas",
               icon: Award,
               accent: true,
             },

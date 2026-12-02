@@ -13,6 +13,7 @@ import {
 } from "lucide-react-native";
 import { agendaDays } from "../data";
 import { useAppState } from "../state/AppState";
+import { useClaimMission } from "../state/socialNav";
 import type { Activity, ActivityCategory } from "../types";
 import { BottomSheet } from "../components/BottomSheet";
 import { Button, PageHeader, SearchInput } from "../components/ui";
@@ -39,6 +40,7 @@ export function AgendaScreen() {
     toggleReminder,
     openOnMap,
   } = useAppState();
+  useClaimMission("agenda");
 
   const [activeTab, setActiveTab] = useState<AgendaTab>("all");
   const [selectedDay, setSelectedDay] = useState("day-2");

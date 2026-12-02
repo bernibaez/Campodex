@@ -2,21 +2,17 @@ import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Award,
-  Check,
   CheckCircle2,
   Compass,
   FileBadge,
   HeartHandshake,
   Lock,
-  Medal,
-  Sparkles,
   TentTree,
   Trophy,
 } from "lucide-react-native";
-import { camporeeInfo, pastCamporees } from "../data";
 import { useAppState } from "../state/AppState";
 import type { PassportBadge } from "../types";
-import { Button, ListRow, PageHeader, ProgressBar, SectionTitle } from "../components/ui";
+import { ListRow, PageHeader, SectionTitle } from "../components/ui";
 
 function BadgeIcon({ name, color }: { name: PassportBadge["iconName"]; color: string }) {
   switch (name) {
@@ -35,100 +31,16 @@ function BadgeIcon({ name, color }: { name: PassportBadge["iconName"]; color: st
   }
 }
 
+/** Logros: insignias que se desbloquean usando CampoDex. */
 export function PassportScreen() {
-  const {
-    theme,
-    badges,
-    challenges,
-    advanceChallenge,
-    completedSpecialtiesCount,
-    navigate,
-  } = useAppState();
-
+  const { theme, badges, navigate } = useAppState();
   const unlocked = badges.filter((b) => b.unlocked).length;
-  const stampsTotal = 20;
-  const stamps = 12 + unlocked;
-  const pct = Math.min(100, Math.round((stamps / stampsTotal) * 100));
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-      <PageHeader
-        title="Pasaporte digital"
-        subtitle="Recorrido de aprendizaje, servicio y fe"
-        back
-      />
+      <PageHeader title="Logros" subtitle={`${unlocked} de ${badges.length} desbloqueados`} back />
 
-      <View style={styles.cover}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.coverEyebrow}>{camporeeInfo.name.toUpperCase()}</Text>
-            <Text style={styles.coverTitle}>Tu aventura deja huella.</Text>
-            <Text style={styles.coverSub}>
-              {stamps} de {stampsTotal} sellos · {completedSpecialtiesCount} especialidades
-            </Text>
-          </View>
-          <View style={styles.medalBox}>
-            <Medal size={22} color="#EFC43B" />
-          </View>
-        </View>
-        <View style={{ marginTop: 16 }}>
-          <ProgressBar
-            value={pct}
-            label="Progreso general"
-            tint="#EFC43B"
-            trackColor="rgba(247,248,245,0.16)"
-            labelColor="rgba(247,248,245,0.75)"
-            percentColor="#EFC43B"
-          />
-        </View>
-      </View>
-
-      <SectionTitle title="Desafíos diarios" />
-      <View style={{ gap: 10 }}>
-        {challenges.map((ch) => (
-          <View
-            key={ch.id}
-            style={[
-              styles.card,
-              { backgroundColor: theme.surface, borderColor: theme.line, gap: 10 },
-            ]}
-          >
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Sparkles size={11} color={theme.amber} />
-                  <Text style={{ fontSize: 10, fontWeight: "700", color: theme.amber }}>
-                    {ch.badgeName.toUpperCase()} · +{ch.xp} PTS
-                  </Text>
-                </View>
-                <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink, marginTop: 3 }}>
-                  {ch.title}
-                </Text>
-                <Text style={{ fontSize: 12, color: theme.muted, marginTop: 2 }}>
-                  {ch.description}
-                </Text>
-              </View>
-              {ch.completed ? (
-                <View style={[styles.donePill, { backgroundColor: theme.secondarySoft }]}>
-                  <Check size={12} color={theme.secondary} />
-                  <Text style={{ fontSize: 11, fontWeight: "700", color: theme.secondary }}>Listo</Text>
-                </View>
-              ) : (
-                <Button size="sm" variant="soft" onPress={() => advanceChallenge(ch.id)}>
-                  Registrar
-                </Button>
-              )}
-            </View>
-            <ProgressBar
-              value={(ch.current / ch.target) * 100}
-              label={`${ch.current} de ${ch.target} completados`}
-              showPercent={false}
-            />
-          </View>
-        ))}
-      </View>
-
-      <SectionTitle title="Insignias y sellos" action={`${unlocked}/${badges.length}`} />
+      <SectionTitle title="Insignias" action={`${unlocked}/${badges.length}`} />
       <View style={styles.grid}>
         {badges.map((b) => (
           <View
@@ -175,7 +87,7 @@ export function PassportScreen() {
       </View>
 
       <SectionTitle
-        title="Certificados e historial"
+        title="Certificados"
         action="Ver todos"
         onAction={() => navigate("certificates")}
       />
@@ -186,15 +98,6 @@ export function PassportScreen() {
           detail="Participación y especialidades"
           onPress={() => navigate("certificates")}
         />
-        {pastCamporees.map((camp) => (
-          <ListRow
-            key={camp.id}
-            icon={<Award size={17} color={theme.secondary} />}
-            title={camp.name}
-            detail={`${camp.location} · ${camp.stamps} sellos`}
-            onPress={() => navigate("certificates")}
-          />
-        ))}
       </View>
     </ScrollView>
   );

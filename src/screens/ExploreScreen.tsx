@@ -19,6 +19,8 @@ import {
 import { useAppState } from "../state/AppState";
 import type { FeatureCardItem } from "../types";
 import { ListRow, PageHeader, SearchInput, SectionTitle } from "../components/ui";
+import { useCamporeeMode } from "../state/camporeeMode";
+import { CamporeeModeBanner } from "./CamporeeGate";
 
 export function ExploreScreen() {
   const {
@@ -34,6 +36,7 @@ export function ExploreScreen() {
     clubMenus,
     clubCampSites,
   } = useAppState();
+  const camp = useCamporeeMode();
   const [query, setQuery] = useState("");
 
   const myRank = rankedClubs.findIndex((c) => c.name === user.clubName) + 1 || 4;
@@ -82,7 +85,7 @@ export function ExploreScreen() {
     },
     {
       screen: "passport",
-      title: "Pasaporte digital",
+      title: "Logros",
       description: `${unlockedBadges} de ${badges.length} insignias`,
       icon: Medal,
     },
@@ -134,7 +137,9 @@ export function ExploreScreen() {
     },
   ];
 
-  const filterList = (list: FeatureCardItem[]) => {
+  const filterList = (all: FeatureCardItem[]) => {
+    // Lo que solo sirve en el camporee se oculta hasta que te activen el modo camporee.
+    const list = all.filter((i) => camp.allows(i.screen));
     if (!query.trim()) return list;
     const q = query.toLowerCase();
     return list.filter(
@@ -144,9 +149,9 @@ export function ExploreScreen() {
 
   const expList = useMemo(
     () => filterList(experienceModules),
-    [query, posts, specialties, rankedClubs, badges, completedSpecialtiesCount, myCampSite],
+    [query, posts, specialties, rankedClubs, badges, completedSpecialtiesCount, myCampSite, camp.unlocked],
   );
-  const srvList = useMemo(() => filterList(servicesModules), [query, lostItems]);
+  const srvList = useMemo(() => filterList(servicesModules), [query, lostItems, camp.unlocked]);
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -161,8 +166,10 @@ export function ExploreScreen() {
         placeholder="Buscar menú del club, especialidades, certificados..."
       />
 
+      {!query && <CamporeeModeBanner />}
+
       {/* Featured Club Food Menu Card right inside Explore */}
-      {!query && (
+      {!query && camp.unlocked && (
         <View style={{ gap: 8 }}>
           <SectionTitle
             title={`Menú de hoy · ${user.clubName}`}
@@ -217,7 +224,7 @@ export function ExploreScreen() {
 
       {!query && (
         <Pressable
-          onPress={() => navigate("passport")}
+          onPress={() => navigate("social")}
           style={[
             styles.banner,
             { backgroundColor: theme.isDark ? "#142E38" : "#102C36" },
@@ -227,10 +234,10 @@ export function ExploreScreen() {
             <Medal size={20} color="#EFC43B" strokeWidth={2} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.bannerEyebrow}>DESAFÍO DEL DÍA</Text>
-            <Text style={styles.bannerTitle}>Completa tu pasaporte digital</Text>
+            <Text style={styles.bannerEyebrow}>MISIONES DE HOY</Text>
+            <Text style={styles.bannerTitle}>Gana XP cada día</Text>
             <Text style={styles.bannerDesc}>
-              Visita estaciones y suma sellos de Firmes en la Fe 2027.
+              Lee y comparte la reflexión del día, escribe a un amigo y repasa una especialidad.
             </Text>
           </View>
           <ChevronRight size={18} color="rgba(247,248,245,0.65)" />
