@@ -20,7 +20,7 @@ export interface SignUpInput {
   birthDate: string; // AAAA-MM-DD
   associationId: string;
   zoneId: string | null;
-  clubId: string;
+  clubId: string | null; // null = se registra sin club (lo asigna un director u organizador)
   category: MemberCategory;
   position: ClubPosition;
   guardianConsent: boolean;

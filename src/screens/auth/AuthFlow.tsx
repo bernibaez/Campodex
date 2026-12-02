@@ -43,6 +43,9 @@ import type {
   MemberCategory,
 } from "../../types";
 import { FadeInView } from "../../components/Motion";
+import { OnboardingCarousel } from "../../components/OnboardingCarousel";
+import { ClubContactCard } from "../../components/ClubContactCard";
+import { AccountTypesList } from "../AccountTypesScreen";
 import { Button } from "../../components/ui";
 import { BottomSheet } from "../../components/BottomSheet";
 import { SelectField } from "../../components/SelectField";
@@ -146,6 +149,7 @@ export function AuthFlow() {
 
   // Alta de un club que aún no está en la lista
   const [addingClub, setAddingClub] = useState(false);
+  const [noClub, setNoClub] = useState(false);
   const [newClubName, setNewClubName] = useState("");
   const [newClubType, setNewClubType] = useState<ClubType>("Conquistadores");
   const [newClubChurchId, setNewClubChurchId] = useState<string | null>(null);
@@ -153,6 +157,7 @@ export function AuthFlow() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [guardianConsent, setGuardianConsent] = useState(false);
   const [legalOpen, setLegalOpen] = useState<null | "terminos" | "privacidad">(null);
+  const [typesOpen, setTypesOpen] = useState(false);
 
   const birthIso = parseBirthDate(birthText);
   const age = birthIso ? ageFrom(birthIso) : null;
@@ -319,35 +324,12 @@ export function AuthFlow() {
     }
   };
 
-  const handleAddClub = async () => {
-    if (!associationId) return;
-    if (newClubName.trim().length < 3) return setFormError("Escribe el nombre del club.");
-    setFormError("");
-    setBusy(true);
-    try {
-      const id = await catalogService.registerClub({
-        associationId,
-        zoneId: needsZone ? zoneId : null,
-        name: newClubName,
-        clubType: newClubType,
-        churchId: newClubChurchId,
-      });
-      await loadClubs(id);
-      setAddingClub(false);
-      setNewClubName("");
-    } catch (e) {
-      setFormError(friendlyAuthError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const stepError = (): string => {
     if (setupStep === 0) {
       if (!associationId) return "Selecciona tu asociación.";
       if (needsZone && !zoneId) return "Selecciona tu zona.";
     }
-    if (setupStep === 1 && !clubId) return "Selecciona tu club o agrégalo si no aparece.";
+    if (setupStep === 1 && !clubId && !noClub) return "Selecciona tu club, o toca «Mi club no aparece».";
     if (setupStep === 3) {
       if (!acceptTerms) return "Debes aceptar los Términos y la Política de Privacidad.";
       if (isMinor && !guardianConsent) return "Como eres menor de edad, tu padre, madre o tutor debe dar su consentimiento.";
@@ -370,7 +352,7 @@ export function AuthFlow() {
         birthDate: birthIso!,
         associationId: associationId!,
         zoneId: needsZone ? zoneId : null,
-        clubId: clubId!,
+        clubId: noClub ? null : clubId,
         category,
         position,
         guardianConsent: isMinor ? guardianConsent : false,
@@ -442,69 +424,15 @@ export function AuthFlow() {
   }
 
   if (stage === "onboarding") {
-    const slide = SLIDES[slideIdx];
-    const Icon = slide.icon;
     return (
-      <SafeAreaView style={[styles.flex, { backgroundColor: theme.bg }]} edges={["bottom"]}>
+      <>
         <StatusBar style="light" />
-        <View style={styles.onboardPhotoWrap}>
-          <Image source={slide.photo} style={styles.onboardPhoto} resizeMode="cover" />
-          <View style={styles.photoOverlay} />
-          <SafeAreaView edges={["top"]} style={styles.onboardTopBar}>
-            <View style={styles.onboardBadge}>
-              <Compass size={14} color="#EFC43B" />
-              <Text style={styles.onboardBadgeText}>CampoDex</Text>
-            </View>
-            <Pressable onPress={() => setStage("login")} style={styles.skipBtn}>
-              <Text style={styles.skipText}>Omitir</Text>
-            </Pressable>
-          </SafeAreaView>
-          <View style={styles.dotsRow}>
-            {SLIDES.map((_, i) => (
-              <View
-                key={i}
-                style={[
-                  styles.dot,
-                  i === slideIdx
-                    ? { width: 24, backgroundColor: "#EFC43B" }
-                    : { width: 7, backgroundColor: "rgba(247,248,245,0.4)" },
-                ]}
-              />
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.onboardBody}>
-          <FadeInView key={`slide-${slideIdx}`}>
-            <View style={[styles.slideIcon, { backgroundColor: theme.secondarySoft }]}>
-              <Icon size={20} color={theme.secondary} />
-            </View>
-            <Text style={[styles.eyebrow, { color: theme.secondary }]}>{slide.eyebrow}</Text>
-            <Text style={[styles.h1, { color: theme.ink }]}>{slide.title}</Text>
-            <Text style={[styles.desc, { color: theme.muted }]}>{slide.description}</Text>
-          </FadeInView>
-
-          <View style={{ gap: 10 }}>
-            <Button
-              fullWidth
-              onPress={() =>
-                slideIdx < SLIDES.length - 1 ? setSlideIdx(slideIdx + 1) : setStage("login")
-              }
-            >
-              <Text style={{ color: theme.primaryInk, fontWeight: "600" }}>
-                {slideIdx < SLIDES.length - 1 ? "Continuar" : "Comenzar ahora"}
-              </Text>
-              <ArrowRight size={16} color={theme.primaryInk} />
-            </Button>
-            <Button fullWidth variant="secondary" onPress={() => loginDemo("camper")}>
-              <Sparkles size={15} color={theme.amber} />
-              <Text style={{ color: theme.ink, fontWeight: "600" }}>
-                Acceso rápido · Cuenta demostrativa
-              </Text>
-            </Button>
-          </View>
-        </View>
-      </SafeAreaView>
+        <OnboardingCarousel
+          slides={SLIDES}
+          onFinish={() => setStage("login")}
+          onDemo={() => loginDemo("camper")}
+        />
+      </>
     );
   }
 
@@ -567,6 +495,13 @@ export function AuthFlow() {
                     ? "Completa tus datos; en el siguiente paso eliges tu asociación, zona y club."
                     : "Te enviaremos un código para crear una nueva contraseña."}
               </Text>
+              {stage !== "recovery" && (
+                <Pressable onPress={() => setTypesOpen(true)} style={{ marginTop: 8, alignSelf: "flex-start" }}>
+                  <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.secondary }}>
+                    ¿Acampante, director u organizador? Ver tipos de cuenta
+                  </Text>
+                </Pressable>
+              )}
 
               {stage !== "recovery" && (
                 <View style={[styles.segment, { backgroundColor: theme.surface2 }]}>
@@ -902,6 +837,7 @@ export function AuthFlow() {
                       emptyText="Todavía nadie ha registrado clubes en esta zona. Sé el primero."
                       onChange={(id) => {
                         setFormError("");
+                        setNoClub(false);
                         setClubId(id);
                       }}
                       footer={(close) => (
@@ -945,70 +881,17 @@ export function AuthFlow() {
                   )}
 
                   {addingClub && (
-                    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 12 }]}>
-                      <Text style={{ fontSize: 15, fontWeight: "700", color: theme.ink }}>Agregar mi club</Text>
-                      <View>
-                        <Text style={[styles.label, { color: theme.ink }]}>Nombre del club</Text>
-                        <TextInput
-                          value={newClubName}
-                          onChangeText={setNewClubName}
-                          placeholder="Ej. Leones de Judá"
-                          placeholderTextColor={theme.muted}
-                          autoCapitalize="words"
-                          style={inputStyle}
-                        />
-                      </View>
-                      <View>
-                        <Text style={[styles.label, { color: theme.ink }]}>Tipo de club</Text>
-                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                          {CLUB_TYPES.map((t) => (
-                            <Pressable
-                              key={t}
-                              onPress={() => setNewClubType(t)}
-                              style={[
-                                styles.pillOption,
-                                {
-                                  borderColor: newClubType === t ? theme.primary : theme.line,
-                                  backgroundColor: newClubType === t ? theme.primary : theme.surface,
-                                },
-                              ]}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: 12,
-                                  fontWeight: "600",
-                                  color: newClubType === t ? theme.primaryInk : theme.ink,
-                                }}
-                              >
-                                {t}
-                              </Text>
-                            </Pressable>
-                          ))}
-                        </View>
-                      </View>
-                      {zoneId && (
-                        <SelectField
-                          label="Iglesia sede (opcional)"
-                          placeholder="¿En qué iglesia se reúne?"
-                          value={newClubChurchId}
-                          options={churchOptions}
-                          searchable
-                          onChange={setNewClubChurchId}
-                        />
-                      )}
-                      <Text style={{ fontSize: 11.5, color: theme.muted }}>
-                        El club quedará disponible para los demás miembros de tu zona y pendiente de
-                        verificación.
-                      </Text>
-                      <View style={{ flexDirection: "row", gap: 10 }}>
-                        <Button variant="secondary" style={{ flex: 1 }} onPress={() => setAddingClub(false)}>
-                          Cancelar
-                        </Button>
-                        <Button style={{ flex: 1 }} disabled={busy} onPress={handleAddClub}>
-                          {busy ? <ActivityIndicator color={theme.primaryInk} /> : "Agregar club"}
-                        </Button>
-                      </View>
-                    </View>
+                    <ClubContactCard
+                      association={association}
+                      onBack={() => setAddingClub(false)}
+                      onContinueWithoutClub={() => {
+                        setNoClub(true);
+                        setClubId(null);
+                        setAddingClub(false);
+                        setFormError("");
+                        setSetupStep(2);
+                      }}
+                    />
                   )}
                 </View>
               )}
@@ -1082,7 +965,7 @@ export function AuthFlow() {
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12 }}>
                       <Users size={13} color="#EFC43B" />
                       <Text style={{ color: "#F7F8F5", fontSize: 12, fontWeight: "600", flex: 1 }}>
-                        {club?.name ?? "—"}
+                        {club?.name ?? (noClub ? "Sin club por ahora" : "—")}
                       </Text>
                     </View>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
@@ -1137,6 +1020,10 @@ export function AuthFlow() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <BottomSheet open={typesOpen} onClose={() => setTypesOpen(false)} title="Tipos de cuenta">
+        <AccountTypesList />
+      </BottomSheet>
 
       <BottomSheet
         open={legalOpen !== null}

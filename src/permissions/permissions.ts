@@ -27,6 +27,10 @@ export type Permission =
   | "clubs.manage_all"
   | "clubs.upload_camp_photos"
   | "clubs.manage_menu"
+  | "clubs.create"
+  | "members.manage"
+  | "meetings.manage"
+  | "roles.assign_director"
   // Inscripciones
   | "registrations.submit"
   | "registrations.approve"
@@ -42,6 +46,7 @@ export type Permission =
   | "specialties.enroll"
   | "specialties.create"
   | "specialties.validate"
+  | "specialties.award"
   | "master_guide.read_own"
   | "master_guide.submit_evidence"
   | "master_guide.review_club"
@@ -53,6 +58,7 @@ export type Permission =
   | "announcements.read"
   | "announcements.publish_club"
   | "announcements.publish_event"
+  | "alerts.publish_official"
   // Mapa
   | "map.read"
   | "map.manage"
@@ -107,6 +113,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     "attendance.read_event",
     "attendance.export",
     "clubs.manage_all",
+    "clubs.create",
+    "roles.assign_director",
     "clubs.upload_camp_photos",
     "registrations.approve",
     "registrations.read_event",
@@ -116,10 +124,12 @@ export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     "specialties.read",
     "specialties.create",
     "specialties.validate",
+    "specialties.award",
     "master_guide.approve",
     "certificates.issue",
     "announcements.read",
     "announcements.publish_event",
+    "alerts.publish_official",
     "map.read",
     "map.manage",
     "emergencies.report",
@@ -134,6 +144,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     "events.read",
     "attendance.scan_club",
     "attendance.read_club",
+    "meetings.manage",
+    "members.manage",
     "clubs.read_own",
     "clubs.manage_own",
     "clubs.upload_camp_photos",
@@ -144,6 +156,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     "scores.request_review",
     "specialties.read",
     "specialties.enroll",
+    "specialties.award",
     "master_guide.review_club",
     "master_guide.approve",
     "announcements.read",
@@ -187,6 +200,8 @@ export const SCREEN_ACCESS_POLICY: Partial<
   "director-club": { roles: ["club_director"], permission: "clubs.manage_own" },
   "director-manage": { roles: ["club_director"], permission: "clubs.manage_own" },
   "master-guide": { roles: ["camper", "club_director", "organizer"] },
+  "org-clubs": { roles: ["organizer"], permission: "clubs.create" },
+  "honor-award": { roles: ["organizer", "club_director"], permission: "specialties.award" },
 };
 
 export function createAuthContext(user: UserProfile, role: UserRole): AuthorizationContext {
@@ -219,6 +234,11 @@ export function hasPermission(
   // Datos médicos requieren permiso explícito asignado al perfil (no automático)
   if (permission === "emergencies.view_medical") {
     return ctx.role === "organizer" && Boolean(ctx.canViewMedicalData);
+  }
+
+  // Nadie se aprueba especialidades a sí mismo (ni director ni organizador).
+  if (permission === "specialties.award" && scope?.ownerUserId && scope.ownerUserId === ctx.userId) {
+    return false;
   }
 
   const basePermissions = ROLE_PERMISSIONS[ctx.role];

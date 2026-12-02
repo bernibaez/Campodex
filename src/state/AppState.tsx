@@ -889,6 +889,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   /** Selector demostrativo (solo prototipo): cambia al perfil de demostración coherente con el rol */
   const setRole = (next: UserRole) => {
+    // Cambiar de rol es SOLO para la cuenta demostrativa. En cuentas reales el rol lo
+    // decide la base de datos (un organizador nombra directores; los organizadores, el administrador).
+    if (!user.isDemoAccount) {
+      notify("Tu tipo de cuenta lo asigna un organizador, no se puede cambiar aquí");
+      return;
+    }
     const nextProfile = demoProfilesByRole[next];
     setRoleState(next);
     setUser(nextProfile);
@@ -1215,7 +1221,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const toggleSpecialtyRequirement = (specialtyId: string, reqId: string) => {
-    if (!hasPermission(authCtx, "specialties.enroll")) return;
+    // El acampante no marca su propio avance: solo director u organizador.
+    if (!hasPermission(authCtx, "specialties.award")) return;
     setSpecialties((prev) =>
       prev.map((sp) => {
         if (sp.id !== specialtyId) return sp;

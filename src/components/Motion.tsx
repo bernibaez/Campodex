@@ -14,28 +14,53 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+/**
+ * Cambio de pantalla suave: la nueva entra deslizándose unos pocos píxeles
+ * desde el lado hacia el que se navega, con un fundido.
+ */
 export function ScreenTransition({
   screenKey,
   children,
   style,
+  direction = "forward",
 }: {
   screenKey: string;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  direction?: "forward" | "back";
 }) {
   const reduced = useReducedMotion();
+  const entering = reduced
+    ? undefined
+    : (direction === "back" ? SlideInLeftSoft : SlideInRightSoft);
   return (
-    <Animated.View
-      key={screenKey}
-      entering={
-        reduced ? undefined : FadeIn.duration(180).easing(Easing.out(Easing.cubic))
-      }
-      style={[{ flex: 1 }, style]}
-    >
+    <Animated.View key={screenKey} entering={entering} style={[{ flex: 1 }, style]}>
       {children}
     </Animated.View>
   );
 }
+
+const SOFT_SLIDE = 28;
+const SlideInRightSoft = () => {
+  "worklet";
+  return {
+    initialValues: { opacity: 0, transform: [{ translateX: SOFT_SLIDE }] },
+    animations: {
+      opacity: withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) }),
+      transform: [{ translateX: withTiming(0, { duration: 280, easing: Easing.out(Easing.cubic) }) }],
+    },
+  };
+};
+const SlideInLeftSoft = () => {
+  "worklet";
+  return {
+    initialValues: { opacity: 0, transform: [{ translateX: -SOFT_SLIDE }] },
+    animations: {
+      opacity: withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) }),
+      transform: [{ translateX: withTiming(0, { duration: 280, easing: Easing.out(Easing.cubic) }) }],
+    },
+  };
+};
 
 export function FadeInView({
   children,

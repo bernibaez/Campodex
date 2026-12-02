@@ -344,6 +344,12 @@ export function SettingsScreen() {
         onPress={() => navigate("privacy")}
       />
       <ListRow
+        icon={<UserRound size={17} color={iconColor} />}
+        title="Tipos de cuenta"
+        detail="Acampante, director y organizador: qué hace cada uno"
+        onPress={() => navigate("account-types")}
+      />
+      <ListRow
         icon={<Info size={17} color={iconColor} />}
         title="Acerca de"
         detail="Versión, créditos y contacto"

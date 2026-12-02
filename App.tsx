@@ -14,6 +14,7 @@ import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { CredentialScreen } from "./src/screens/CredentialScreen";
 import { AttendanceScreen } from "./src/screens/AttendanceScreen";
 import { SpecialtiesScreen } from "./src/screens/SpecialtiesScreen";
+import { CamporeeWorkshopsScreen } from "./src/screens/CamporeeWorkshopsScreen";
 import { RankingScreen } from "./src/screens/RankingScreen";
 import { PassportScreen } from "./src/screens/PassportScreen";
 import { MasterGuideFolderScreen } from "./src/screens/MasterGuideFolderScreen";
@@ -27,6 +28,9 @@ import { DevotionalScreen } from "./src/screens/DevotionalScreen";
 import { CertificatesScreen } from "./src/screens/CertificatesScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { AboutScreen } from "./src/screens/AboutScreen";
+import { AccountTypesScreen } from "./src/screens/AccountTypesScreen";
+import { HonorAwardScreen } from "./src/screens/HonorAwardScreen";
+import { OrganizerClubsScreen } from "./src/screens/organizer/OrganizerClubsScreen";
 import { CamporeesScreen } from "./src/screens/CamporeesScreen";
 import { CamporeeDetailScreen } from "./src/screens/CamporeeDetailScreen";
 import { LegalScreen } from "./src/screens/LegalScreen";
@@ -122,6 +126,14 @@ function ScreenRouter() {
         return <LegalScreen slug="terminos" />;
       case "privacy":
         return <LegalScreen slug="privacidad" />;
+      case "specialty-workshops":
+        return <CamporeeWorkshopsScreen />;
+      case "honor-award":
+        return <HonorAwardScreen />;
+      case "account-types":
+        return <AccountTypesScreen />;
+      case "org-clubs":
+        return <OrganizerClubsScreen />;
       // Organizador
       case "organizer":
         return <OrganizerDashboardScreen />;

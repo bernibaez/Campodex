@@ -44,6 +44,16 @@ Las fotos se suben a **Supabase Storage**, en el bucket público `campconex-medi
 
 > `supabase/migrations/001_campconex_rbac_schema.sql` es el diseño original y queda **solo como referencia**. No lo ejecutes: crearía tablas incompatibles.
 
+## Tipos de cuenta, clubes y especialidades (`supabase/schema_roles.sql`)
+| Tabla / función | Para qué |
+|---|---|
+| `register_club(...)` | Ahora **solo organizadores**; el club queda verificado |
+| `set_club_director(perfil, sí/no)` | El organizador nombra o retira al director (uno por club: índice `profiles_one_director_per_club`) |
+| `set_member_club(perfil, club)` | El organizador (o el director, para quien no tiene club) asigna el club |
+| `association_contacts` | Contactos para "Mi club no aparece"; los publica el organizador |
+| `honors`, `honor_masters`, `honor_master_items` | Catálogo de especialidades JA y maestrías (lectura pública) |
+| `member_honors` | Especialidades obtenidas: solo las escribe un organizador o el director del club de esa persona, nunca la propia persona |
+
 ## Funciones (RPC)
 | Función | Qué hace | Quién puede llamarla |
 |---|---|---|
@@ -59,8 +69,9 @@ Las fotos se suben a **Supabase Storage**, en el bucket público `campconex-medi
 - **Roles** (`profiles.role`): `camper` (acampante, el de todos al registrarse), `club_director` (director de club) y `organizer` (organizador). Solo se cambian desde el SQL Editor:
   ```sql
   -- Director del club al que ya pertenece su perfil
+  -- (mejor desde la app: Gestión → Clubes y directores, que comprueba que el club no tenga ya director)
   update public.profiles set role = 'club_director' where email = 'correo@ejemplo.com';
-  -- Organizador del camporee
+  -- Organizador del camporee (solo por SQL)
   update public.profiles set role = 'organizer' where email = 'correo@ejemplo.com';
   ```
   El usuario debe cerrar sesión y volver a entrar para ver su nuevo menú.

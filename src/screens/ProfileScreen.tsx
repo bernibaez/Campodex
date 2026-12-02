@@ -245,7 +245,8 @@ export function ProfileScreen() {
         </View>
       </View>
 
-      {/* Demo Role Switcher — Exclusivo para prototipo */}
+      {/* Demo Role Switcher — Exclusivo para la cuenta demostrativa */}
+      {user.isDemoAccount && (
       <View
         style={[
           styles.card,
@@ -295,6 +296,7 @@ export function ProfileScreen() {
           })}
         </View>
       </View>
+      )}
 
       <Button fullWidth variant="secondary" onPress={logout}>
         <LogOut size={15} color={theme.danger} />

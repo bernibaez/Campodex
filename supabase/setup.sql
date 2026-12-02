@@ -1,6 +1,7 @@
 -- CampoDex · INSTALACIÓN COMPLETA (esquema + datos).
 -- Generado por supabase/build_seed.py — no editar a mano.
 -- Pega TODO este archivo en Supabase → SQL Editor → Run.
+-- Después ejecuta, una por una, supabase/especialidades/parte-1.sql, parte-2.sql…
 -- Se puede ejecutar varias veces: actualiza sin borrar cuentas.
 
 -- =====================================================================
@@ -860,6 +861,215 @@ begin
       for select using (bucket_id = 'campconex-media');
   end if;
 end $$;
+
+
+-- =====================================================================
+-- CampoDex · TIPOS DE CUENTA, CLUBES, CONTACTOS y ESPECIALIDADES JA
+-- Se ejecuta después de schema.sql y schema_operacion.sql (lo hace setup.sql).
+--
+--  Acampante (camper)        → consulta; no administra nada; no marca sus especialidades.
+--  Director  (club_director) → administra UN club (uno por club): miembros, asistencia,
+--                              reuniones, información de su club; aprueba especialidades
+--                              de los miembros de su club leyendo su QR.
+--  Organizador (organizer)   → crea clubes, nombra directores, publica alertas e
+--                              información oficial; aprueba especialidades de cualquiera.
+-- =====================================================================
+
+-- ---------- Un solo director por club -----------------------------------
+create unique index if not exists profiles_one_director_per_club
+  on public.profiles (club_id) where role = 'club_director' and club_id is not null;
+
+-- ---------- Solo el organizador crea clubes -----------------------------
+create or replace function public.register_club(
+  p_association_id text, p_zone_id text, p_name text, p_club_type text,
+  p_church_id text default null
+) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+  v_name text := btrim(regexp_replace(coalesce(p_name,''), '\s+', ' ', 'g'));
+begin
+  if not public.is_organizer() then
+    raise exception 'Solo un organizador puede crear clubes';
+  end if;
+  if length(v_name) < 3 or length(v_name) > 80 then
+    raise exception 'Nombre de club inválido';
+  end if;
+  if not exists (select 1 from associations where id = p_association_id) then
+    raise exception 'Asociación inexistente';
+  end if;
+  if p_zone_id is not null and not exists (
+    select 1 from zones where id = p_zone_id and association_id = p_association_id) then
+    raise exception 'La zona no pertenece a la asociación';
+  end if;
+  if p_church_id is not null and not exists (
+    select 1 from churches where id = p_church_id and zone_id is not distinct from p_zone_id) then
+    raise exception 'La iglesia no pertenece a la zona';
+  end if;
+
+  select id into v_id from clubs
+   where association_id = p_association_id
+     and zone_id is not distinct from p_zone_id
+     and club_type = p_club_type and lower(name) = lower(v_name);
+  if v_id is not null then
+    update clubs set verified = true where id = v_id;
+    return v_id;
+  end if;
+
+  insert into clubs (association_id, zone_id, church_id, name, club_type, created_by, verified)
+  values (p_association_id, p_zone_id, p_church_id, v_name, p_club_type, auth.uid(), true)
+  returning id into v_id;
+  return v_id;
+end $$;
+revoke execute on function public.register_club(text,text,text,text,text) from public, anon;
+grant execute on function public.register_club(text,text,text,text,text) to authenticated;
+
+-- ---------- El organizador nombra o retira directores --------------------
+create or replace function public.set_club_director(p_profile uuid, p_make_director boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_club uuid; v_role text;
+begin
+  if not public.is_organizer() then
+    raise exception 'Solo un organizador puede nombrar directores';
+  end if;
+  select club_id, role into v_club, v_role from profiles where id = p_profile;
+  if not found then raise exception 'Perfil inexistente'; end if;
+  if v_role = 'organizer' then raise exception 'No se puede cambiar el rol de un organizador'; end if;
+  if p_make_director then
+    if v_club is null then raise exception 'La persona debe pertenecer a un club'; end if;
+    if exists (select 1 from profiles where club_id = v_club and role = 'club_director' and id <> p_profile) then
+      raise exception 'Ese club ya tiene un director';
+    end if;
+    update profiles set role = 'club_director' where id = p_profile;
+  else
+    update profiles set role = 'camper' where id = p_profile;
+  end if;
+end $$;
+revoke execute on function public.set_club_director(uuid, boolean) from public, anon;
+grant execute on function public.set_club_director(uuid, boolean) to authenticated;
+
+-- El organizador puede asignar el club de una persona (p. ej. quien se registró sin club).
+create or replace function public.set_member_club(p_profile uuid, p_club uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_zone text; v_assoc text; v_church text;
+begin
+  if not (public.is_organizer() or public.is_director_of(p_club)) then
+    raise exception 'Solo un organizador o el director de ese club pueden asignar miembros';
+  end if;
+  select zone_id, association_id, church_id into v_zone, v_assoc, v_church from clubs where id = p_club;
+  if not found then raise exception 'Club inexistente'; end if;
+  update profiles
+     set club_id = p_club, zone_id = coalesce(v_zone, zone_id),
+         association_id = v_assoc, church_id = coalesce(v_church, church_id)
+   where id = p_profile
+     and (public.is_organizer() or club_id is null);   -- un director solo suma a quien no tiene club
+  if not found then raise exception 'No se pudo asignar el club'; end if;
+end $$;
+revoke execute on function public.set_member_club(uuid, uuid) from public, anon;
+grant execute on function public.set_member_club(uuid, uuid) to authenticated;
+
+-- ---------- Contactos para "Mi club no aparece" --------------------------
+create table if not exists public.association_contacts (
+  id             uuid primary key default gen_random_uuid(),
+  association_id text not null references public.associations(id) on delete cascade,
+  name           text not null,
+  role_label     text,
+  phone          text,
+  whatsapp       text,
+  email          text,
+  sort           int not null default 0,
+  created_at     timestamptz not null default now()
+);
+alter table public.association_contacts enable row level security;
+grant select on public.association_contacts to anon, authenticated;
+grant insert, update, delete on public.association_contacts to authenticated;
+drop policy if exists "contactos lectura" on public.association_contacts;
+create policy "contactos lectura" on public.association_contacts for select using (true);
+drop policy if exists "organizador gestiona contactos" on public.association_contacts;
+create policy "organizador gestiona contactos" on public.association_contacts
+  for all to authenticated using (public.is_organizer()) with check (public.is_organizer());
+
+-- ---------- Catálogo de especialidades JA y maestrías --------------------
+create table if not exists public.honors (
+  id         text primary key,            -- ej. 'artes-manuales-ceramica'
+  code       text,
+  name       text not null,
+  category   text not null,
+  level      int,
+  english    text,
+  origin     text,                        -- quién la creó (Asociación General, DSA…)
+  sort       int not null default 0
+);
+alter table public.honors add column if not exists origin text;
+alter table public.honors add column if not exists description text;
+alter table public.honors add column if not exists requirements jsonb not null default '[]'::jsonb;
+create index if not exists honors_category_idx on public.honors(category, sort);
+
+-- Maestrías: "groups" = [{label, min, honor_ids[]}]; "mandatory" = ids obligatorios.
+create table if not exists public.honor_masters (
+  id             text primary key,
+  name           text not null,
+  english        text,
+  category       text,
+  required_count int not null,
+  rule           text,
+  mandatory      jsonb not null default '[]'::jsonb,
+  groups         jsonb not null default '[]'::jsonb,
+  sort           int not null default 0
+);
+
+-- Especialidades obtenidas: SOLO las registra un director (de su club) o un organizador,
+-- normalmente tras leer el QR del acampante. Nadie se registra especialidades a sí mismo.
+create table if not exists public.member_honors (
+  id                uuid primary key default gen_random_uuid(),
+  profile_id        uuid not null references public.profiles(id) on delete cascade,
+  honor_id          text not null references public.honors(id) on delete cascade,
+  club_id           uuid references public.clubs(id) on delete set null,
+  approved_by       uuid references public.profiles(id) on delete set null,
+  approved_by_name  text not null,
+  approved_at       timestamptz not null default now(),
+  evidence_url      text,               -- foto de la firma (Storage)
+  signature_svg     text,               -- firma digital dibujada (trazos SVG)
+  notes             text,
+  unique (profile_id, honor_id),
+  check (approved_by is null or approved_by <> profile_id)
+);
+create index if not exists member_honors_profile_idx on public.member_honors(profile_id);
+
+alter table public.honors enable row level security;
+alter table public.honor_masters enable row level security;
+alter table public.member_honors enable row level security;
+grant select on public.honors, public.honor_masters to anon, authenticated;
+grant select, insert, update, delete on public.member_honors to authenticated;
+
+drop policy if exists "catalogo lectura" on public.honors;
+create policy "catalogo lectura" on public.honors for select using (true);
+drop policy if exists "catalogo lectura" on public.honor_masters;
+create policy "catalogo lectura" on public.honor_masters for select using (true);
+
+drop policy if exists "ver especialidades" on public.member_honors;
+create policy "ver especialidades" on public.member_honors for select to authenticated using (
+  profile_id = auth.uid()
+  or public.is_organizer()
+  or exists (select 1 from public.profiles p where p.id = profile_id and public.is_director_of(p.club_id))
+);
+drop policy if exists "aprobar especialidades" on public.member_honors;
+create policy "aprobar especialidades" on public.member_honors for insert to authenticated with check (
+  approved_by = auth.uid() and profile_id <> auth.uid()
+  and (public.is_organizer()
+       or exists (select 1 from public.profiles p where p.id = profile_id and public.is_director_of(p.club_id)))
+);
+drop policy if exists "corregir especialidades" on public.member_honors;
+create policy "corregir especialidades" on public.member_honors for update to authenticated using (
+  public.is_organizer() or approved_by = auth.uid()
+) with check (approved_by = auth.uid() and profile_id <> auth.uid());
+drop policy if exists "retirar especialidades" on public.member_honors;
+create policy "retirar especialidades" on public.member_honors for delete to authenticated using (
+  public.is_organizer() or approved_by = auth.uid()
+);
+
+-- ---------- Avisos oficiales: solo el organizador publica para todos -----
+-- (schema_operacion ya limita al director a su propio club)
 
 
 -- Generado por supabase/build_seed.py — no editar a mano.
@@ -2399,6 +2609,26 @@ insert into public.camporee_songs (id, camporee_id, kind, zone_label, associatio
  ('ade-2023-cq-s71', 'ade-2023-cq', 'oficial', null, null, 'Llenos de su Espíritu', null, '3Ae5DLn7Jmw', 'Jóvenes ADE', '3:13', 70),
  ('ade-2025-av-s72', 'ade-2025-av', 'oficial', null, null, 'Un viaje de fe', null, 'PppZb1iHvwQ', 'Jóvenes ADE', '2:44', 71)
 on conflict (id) do update set camporee_id = excluded.camporee_id, kind = excluded.kind, zone_label = excluded.zone_label, association_id = excluded.association_id, title = excluded.title, artists = excluded.artists, youtube_id = excluded.youtube_id, channel = excluded.channel, duration = excluded.duration, sort = excluded.sort;
+
+insert into public.honor_masters (id, name, english, category, required_count, rule, mandatory, groups, sort) values
+ ('m-acuatica', 'Maestría Acuática', 'Aquatic Master Award', 'Recreación', 7, 'Obtener 7 de las especialidades de la lista (actividades acuáticas). Seguridad básica en el agua, Natación I y Natación I - Avanzado no cuentan.', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["recreacion-buceo", "recreacion-buceo-con-escafandra-i", "recreacion-buceo-con-escafandra-ii", "recreacion-canotaje-i", "recreacion-salto-desde-trampolin", "recreacion-esqui-acuatico-i", "recreacion-kayak", "recreacion-botes-a-motor", "recreacion-natacion-ii", "recreacion-natacion-iii", "recreacion-natacion-iii-avanzado", "recreacion-navegacion", "recreacion-navegacion-a-vela", "recreacion-remo", "recreacion-surf-a-vela"]}]'::jsonb, 0),
+ ('m-en-adra', 'Maestría en ADRA', 'ADRA Master Award', 'ADRA', 7, 'Obtener al menos 6 especialidades de la categoría ADRA y al menos 1 de la lista complementaria. No disponible en la División Norteamericana.', '[]'::jsonb, '[{"label": null, "min": 6, "honor_ids": ["adra-alfabetizacion", "adra-alivio-del-hambre", "adra-asistencia-comunitaria", "adra-desarrollo-comunitario", "adra-reasentamiento-de-refugiados", "adra-resolucion-de-conflictos", "adra-respuesta-a-desastres-i", "adra-respuesta-a-desastres-ii", "adra-servicio-comunitario"]}, {"label": null, "min": 1, "honor_ids": ["crecimiento--apreciacion-de-la-diversidad-cultural", "artes-manual-herencia-cultural", "crecimiento--estudio-de-lenguas-idiomas", "crecimiento--temperancia", "crecimiento--testificacion-de-menores"]}]'::jsonb, 1),
+ ('m-en-agricultura', 'Maestría en Agricultura', 'Farming Master Award', 'Industrias al aire libre', 7, 'Obtener 7 especialidades cualesquiera de la categoría Industrias al aire libre (Actividades agropecuarias).', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["industrias-a-agricultura", "industrias-a-agricultura-de-subsistencia", "industrias-a-apicultura", "industrias-a-cria-de-aves-de-corral", "industrias-a-cria-de-caballos", "industrias-a-cria-de-cabras", "industrias-a-cria-de-ovejas", "industrias-a-cria-de-palomas", "industrias-a-cultivo-de-frutas", "industrias-a-cultivo-de-frutas-pequenas", "industrias-a-cultura-floral", "industrias-a-ganaderia", "industrias-a-ganaderia-lechera", "industrias-a-hidroponia-y-acuaponia", "industrias-a-hidroponia-y-acuaponia-avanzado", "industrias-a-jardineria", "industrias-a-paisajismo", "industrias-a-pesca"]}]'::jsonb, 2),
+ ('m-en-artes-domesticas', 'Maestría en Artes domésticas', 'Homemaking Master Award', 'Artes domésticas', 7, 'Obtener 7 especialidades cualesquiera de la categoría Artes domésticas.', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["artes-domest-acolchado", "artes-domest-alimentos-congelados", "artes-domest-arte-culinario-i", "artes-domest-arte-culinario-ii", "artes-domest-chocolate", "artes-domest-conservacion-de-alimentos", "artes-domest-corte-y-confeccion-i", "artes-domest-corte-y-confeccion-ii", "artes-domest-costura-basica", "artes-domest-deshidratacion-de-alimentos", "artes-domest-economia-domestica", "artes-domest-elaboracion-de-pizzas", "artes-domest-elaboracion-de-pizzas-dsa", "artes-domest-fabricacion-de-tapetes", "artes-domest-lavanderia", "artes-domest-mantenimiento-del-hogar", "artes-domest-nutricion-i", "artes-domest-nutricion-ii", "artes-domest-panaderia", "artes-domest-preparacion-de-comidas-culturales", "artes-domest-presupuesto-familiar", "artes-domest-presupuesto-familiar-dsa", "artes-domest-sastreria", "artes-domest-vestidos-de-tapa"]}]'::jsonb, 3),
+ ('m-en-artesania', 'Maestría en Artesanía', 'Artisan Master Award', 'Artes, manualidades y pasatiempos', 7, 'Obtener 7 especialidades cualesquiera de la categoría Artes, manualidades y pasatiempos.', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["artes-manual-adinkra", "artes-manual-aeromodelismo", "artes-manual-alfareria", "artes-manual-amigurumi", "artes-manual-arte-callejero", "artes-manual-arte-de-envolver-regalos", "artes-manual-arte-digital", "artes-manual-arte-en-bambu", "artes-manual-arte-en-cuero-i-marroquineria-i", "artes-manual-arte-en-cuero-ii-marroquineria-ii", "artes-manual-arte-en-fieltro-trabajos-en-fieltro", "artes-manual-arte-en-hilo", "artes-manual-arte-en-jabon-i-trabajos-en-jabon-i", "artes-manual-arte-en-jabon-ii-trabajos-en-jabon-ii", "artes-manual-arte-en-masa-de-pan", "artes-manual-arte-en-metal-trabajos-en-metal", "artes-manual-arte-en-plastico", "artes-manual-arte-en-telar-trabajos-en-telar", "artes-manual-arte-en-vidrio-trabajos-en-vidrio", "artes-manual-artesania", "artes-manual-automodelismo", "artes-manual-azulejos-de-mosaico", "artes-manual-album-de-recortes-i", "artes-manual-album-de-recortes-ii", "artes-manual-bordado-en-punto-de-cruz", "artes-manual-bordados", "artes-manual-carrera-de-carritos-de-madera-i", "artes-manual-carrera-de-carritos-de-madera-ii", "artes-manual-ceramica", "artes-manual-cesteria", "artes-manual-cinta-americana", "artes-manual-construcciones-con-legos", "artes-manual-construcciones-nativas", "artes-manual-crochet-i", "artes-manual-crochet-ii", "artes-manual-cultura-taina", "artes-manual-decoracion", "artes-manual-decoracion-con-flores-ornamentacion-floral", "artes-manual-decoracion-de-pasteles", "artes-manual-decoupage", "artes-manual-derbi-de-automodelos-de-pino", "artes-manual-derbi-de-automodelos-de-pino-avanzado", "artes-manual-dibujo-i", "artes-manual-dibujo-ii", "artes-manual-diseno-vectorial", "artes-manual-e-v-a-etilvinilacetato", "artes-manual-escultura", "artes-manual-esmaltado-en-cobre-i", "artes-manual-esmaltado-en-cobre-ii", "artes-manual-estampado-con-molde", "artes-manual-fabricacion-de-tarjetas", "artes-manual-fabricacion-de-velas", "artes-manual-falda-escocesa-i", "artes-manual-falda-escocesa-ii", "artes-manual-faros-i", "artes-manual-faros-ii", "artes-manual-filatelia-i", "artes-manual-filatelia-ii", "artes-manual-filigrana-en-papel-i", "artes-manual-filigrana-en-papel-ii", "artes-manual-flores-fuxico", "artes-manual-fotografia", "artes-manual-fotografia-digital", "artes-manual-gaita-i", "artes-manual-gaita-ii", "artes-manual-genealogia-i", "artes-manual-genealogia-ii", "artes-manual-globoflexia", "artes-manual-globos-aerostaticos", "artes-manual-grabado-en-vidrio", "artes-manual-guitarra-dsa", "artes-manual-guitarras-i", "artes-manual-guitarras-ii", "artes-manual-herencia-cultural", "artes-manual-hilado", "artes-manual-historietas-animadas", "artes-manual-indumentaria-de-cuello", "artes-manual-intercambio-de-pines-i", "artes-manual-intercambio-de-pines-ii", "artes-manual-kanzashi", "artes-manual-laminado", "artes-manual-letreros-y-carteles", "artes-manual-lettering-rotulacion-artistica", "artes-manual-macrame", "artes-manual-maquina-de-bolas-great-ball-contraption", "artes-manual-maquina-de-bolas-great-ball-contraption-avanzado", "artes-manual-modelado-de-papel", "artes-manual-modelado-en-yeso", "artes-manual-modelismo-de-cohetes-i", "artes-manual-modelismo-de-cohetes-ii", "artes-manual-modelismo-ferroviario", "artes-manual-modelismo-nautico", "artes-manual-musica-principiantes", "artes-manual-musica-i", "artes-manual-musica-ii", "artes-manual-numismatica-i", "artes-manual-numismatica-ii", "artes-manual-origami-i", "artes-manual-origami-ii", "artes-manual-papel-mache", "artes-manual-pintura-decorativa", "artes-manual-pintura-en-tela", "artes-manual-pintura-en-vidrio", "artes-manual-pintura-i", "artes-manual-pintura-ii", "artes-manual-pirograbado", "artes-manual-plastic-canvas", "artes-manual-plastic-canvas-ii", "artes-manual-plastimodelismo", "artes-manual-poesia-y-composicion", "artes-manual-presas-y-diques", "artes-manual-puentes", "artes-manual-raku", "artes-manual-regata-de-botes-de-juguete-i", "artes-manual-regata-de-botes-de-juguete-ii", "artes-manual-serigrafia-i", "artes-manual-serigrafia-ii", "artes-manual-tallado-en-madera", "artes-manual-tallado-en-piedra", "artes-manual-tapiceria", "artes-manual-tarjetas-postales-i", "artes-manual-tarjetas-postales-ii", "artes-manual-tejados", "artes-manual-tejido-i", "artes-manual-tejido-ii", "artes-manual-tie-dye", "artes-manual-tie-dye-ii", "artes-manual-trabajos-en-madera", "artes-manual-tradicion-aborigen", "artes-manual-tradicion-africana", "artes-manual-tradicion-maori", "artes-manual-tradicion-nativo-americana-i", "artes-manual-tradicion-nativo-americana-ii", "artes-manual-trenzado-i", "artes-manual-trenzado-ii", "artes-manual-zamponas-i", "artes-manual-zamponas-ii"]}]'::jsonb, 4),
+ ('m-en-conservacion', 'Maestría en Conservación', 'Conservation Master Award', 'Naturaleza', 7, 'Obtener 7 especialidades de la lista (flora, biomas y medio ambiente).', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["naturaleza-arena", "naturaleza-combustibles-alternativos-i", "naturaleza-combustibles-alternativos-ii", "naturaleza-conservacion-ambiental", "naturaleza-dunas-i", "naturaleza-dunas-ii", "naturaleza-ecologia-i", "naturaleza-ecologia-ii", "naturaleza-energia-renovable", "naturaleza-animales-en-peligro-de-extincion", "naturaleza-fosiles", "naturaleza-geologia-i", "naturaleza-geologia-ii", "naturaleza-rocas-y-minerales-i", "naturaleza-rocas-y-minerales-ii", "naturaleza-montanas", "naturaleza-cienagas-y-pantanos-i", "naturaleza-cienagas-y-pantanos-ii", "naturaleza-reciclaje", "naturaleza-reciclaje-ii", "naturaleza-rios-y-arroyos-i", "naturaleza-rios-y-arroyos-ii", "vocacionales-silvicultura-i", "vocacionales-silvicultura-ii", "naturaleza-taiga-i", "naturaleza-taiga-ii"]}]'::jsonb, 5),
+ ('m-en-crecimiento-espiritual-y-ministerios', 'Maestría en Crecimiento espiritual y ministerios', 'Spiritual Growth and Ministries Master Award', 'Crecimiento espiritual, superación y herencia', 7, 'Obtener 3 especialidades del grupo Crecimiento espiritual y 4 del grupo Ministerios (7 en total).', '[]'::jsonb, '[{"label": "Crecimiento espiritual", "min": 3, "honor_ids": ["crecimiento--aventurero-para-cristo-i", "crecimiento--aventurero-para-cristo-avanzado", "crecimiento--biblia-viva-memorizar-la-biblia", "crecimiento--marcar-biblias-i", "crecimiento--marcar-biblias-ii", "crecimiento--pacificador-i", "crecimiento--pacificador-ii", "crecimiento--vida-de-oracion-i", "crecimiento--santuario", "vocacionales-administracion"]}, {"label": "Ministerios", "min": 4, "honor_ids": ["vocacionales-arte-cristiano-de-vender", "crecimiento--arte-cristiano-de-predicar-i", "crecimiento--arte-cristiano-de-predicar-ii", "crecimiento--colportaje", "crecimiento--drama-cristiano", "salud-y-cien-enfermeria-casera", "vocacionales-ensenanza", "vocacionales-evangelismo-biblico", "crecimiento--evangelismo-personal", "crecimiento--lengua-de-senas-i", "crecimiento--lengua-de-senas-ii", "crecimiento--narracion-de-historias-cristianas", "crecimiento--predicador-i", "crecimiento--testificacion-de-menores", "crecimiento--titeres-i"]}]'::jsonb, 6),
+ ('m-en-deportes', 'Maestría en Deportes', 'Sportsman Master Award', 'Recreación', 7, 'Obtener 7 especialidades de la lista (deportes de competencia).', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["recreacion-baloncesto", "recreacion-ciclismo-i", "recreacion-ciclismo-ii", "recreacion-aptitud-fisica", "recreacion-esqui-alpino", "recreacion-futbol", "recreacion-futbol-bandera", "recreacion-acrobacia-y-equilibrio-i", "recreacion-golf", "recreacion-atletismo-pista-y-campo", "recreacion-softbol", "recreacion-tenis", "recreacion-tiro-con-arco-i", "recreacion-triatlon-i", "recreacion-ultimate-i", "recreacion-voleibol"]}]'::jsonb, 7),
+ ('m-en-familia-origenes-y-herencia', 'Maestría en Familia, orígenes y herencia', 'Family, Origins and Heritage Master Award', 'Crecimiento espiritual, superación y herencia', 7, 'Obtener las 2 especialidades obligatorias y al menos 5 de la lista (7 en total). Cada División puede sustituir una especialidad de herencia propia.', '["crecimiento--herencia-de-los-pioneros-adventistas", "crecimiento--mensajera-del-senor"]'::jsonb, '[{"label": null, "min": 2, "honor_ids": ["crecimiento--herencia-de-los-pioneros-adventistas", "crecimiento--mensajera-del-senor"]}, {"label": null, "min": 5, "honor_ids": ["crecimiento--arqueologia-biblica", "crecimiento--banderas", "crecimiento--banderas-ii", "crecimiento--ciudadania-cristiana-civismo-cristiano", "crecimiento--creacionismo-i", "crecimiento--creacionismo-ii", "crecimiento--escatologia", "artes-manual-genealogia-i", "crecimiento--estudio-de-lenguas-idiomas", "crecimiento--mejoramiento-de-la-comunidad", "crecimiento--apreciacion-de-la-diversidad-cultural", "crecimiento--vida-familiar"]}]'::jsonb, 8),
+ ('m-en-naturaleza', 'Maestría en Naturaleza', 'Naturalist Master Award', 'Naturaleza', 7, 'Obtener al menos 4 especialidades de flora, al menos 2 de fauna y al menos 1 de fauna doméstica (7 en total).', '[]'::jsonb, '[{"label": "Flora", "min": 4, "honor_ids": ["naturaleza-arboles-i", "naturaleza-arbustos", "naturaleza-cactus-i", "naturaleza-cactus-ii", "naturaleza-cascadas", "naturaleza-climatologia-i", "naturaleza-estrellas-i-cosmografia", "naturaleza-helechos", "naturaleza-hongos", "naturaleza-meteoritos", "naturaleza-conchas-i-moluscos", "naturaleza-orquideas-i", "naturaleza-palmeras", "naturaleza-plantas-caseras", "naturaleza-semillas-i", "naturaleza-semillas-ii", "naturaleza-sol-de-medianoche", "naturaleza-acacias"]}, {"label": "Fauna", "min": 2, "honor_ids": ["naturaleza-anfibios", "naturaleza-antilopes-i", "naturaleza-aranas-aracnidos", "naturaleza-aves-i", "naturaleza-aves-ii", "naturaleza-dinosaurios", "naturaleza-insectos-i", "naturaleza-insectos-ii", "naturaleza-lombrices-i", "naturaleza-mariposas-y-polillas", "naturaleza-marsupiales", "naturaleza-murcielagos-i", "naturaleza-murcielagos-ii", "naturaleza-libelulas-i", "naturaleza-libelulas-ii", "naturaleza-tiburones", "naturaleza-vida-microscopica"]}, {"label": "Fauna doméstica", "min": 1, "honor_ids": ["naturaleza-aves-como-mascotas", "naturaleza-aves-domesticas", "naturaleza-gatos-i", "naturaleza-mamiferos-pequenos-como-mascotas", "naturaleza-peces", "naturaleza-perros"]}]'::jsonb, 9),
+ ('m-en-recreacion', 'Maestría en Recreación', 'Recreation Master Award', 'Recreación', 7, 'Obtener 7 especialidades de la lista (actividades al aire libre no competitivas, no acuáticas ni de campamento).', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["recreacion-papalotes", "recreacion-aptitud-fisica", "recreacion-ejercicios-y-marchas-i", "recreacion-equitacion-i", "recreacion-escalada-i", "recreacion-espeleologia-i", "recreacion-esqui-de-fondo", "recreacion-caminata-con-mochila-excursionismo", "recreacion-geocaching-i", "recreacion-geocaching-geologico-i", "recreacion-letterboxing-i", "recreacion-liderazgo-al-aire-libre-i", "recreacion-monociclo", "recreacion-nudos-i", "recreacion-orientacion", "recreacion-prospeccion-de-oro-i", "recreacion-paseo-a-pie-i", "recreacion-paseo-a-pie-ii", "recreacion-raquetas-de-nieve-i", "recreacion-raquetas-de-nieve-ii", "recreacion-tambores-y-percusion-i"]}]'::jsonb, 10),
+ ('m-en-salud-y-ciencia', 'Maestría en Salud y ciencia', 'Health Master Award', 'Salud y ciencias', 7, 'Obtener 3 especialidades del primer grupo (salud), 2 del segundo (primeros auxilios/rescate) y 2 del tercero (ciencia): 7 en total.', '[]'::jsonb, '[{"label": "Salud", "min": 3, "honor_ids": ["salud-y-cien-cerebro-y-conducta", "salud-y-cien-cuidado-de-ninos", "salud-y-cien-digestion", "salud-y-cien-enfermeria-casera", "salud-y-cien-huesos-musculos-y-articulaciones", "salud-y-cien-salud-y-curacion", "salud-y-cien-sangre-y-defensas-del-cuerpo"]}, {"label": "Primeros auxilios y rescate", "min": 2, "honor_ids": ["salud-y-cien-alerta-roja", "salud-y-cien-primeros-auxilios-i", "salud-y-cien-primeros-auxilios-ii", "salud-y-cien-primeros-auxilios-iii", "salud-y-cien-rcp-reanimacion-cardiopulmonar", "salud-y-cien-rescate-basico"]}, {"label": "Ciencia", "min": 2, "honor_ids": ["salud-y-cien-fisica", "salud-y-cien-quimica", "naturaleza-vida-microscopica", "salud-y-cien-virus", "salud-y-cien-optica"]}]'::jsonb, 11),
+ ('m-en-tecnologia-moderna', 'Maestría en Tecnología moderna', 'Modern Technology Master Award', 'Vocacionales', 7, 'Obtener 7 especialidades de la lista (tecnología).', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["vocacionales-inteligencia-artificial", "vocacionales-computadoras-i", "vocacionales-computadoras-ii", "vocacionales-ingenieria", "vocacionales-internet-i", "vocacionales-internet-ii", "vocacionales-redes-sociales", "vocacionales-procesar-texto", "vocacionales-video"]}]'::jsonb, 12),
+ ('m-en-testificacion', 'Maestría en Testificación', 'Witnessing Master Award', 'Crecimiento espiritual, superación y herencia', 7, 'Obtener 7 especialidades cualesquiera de la categoría Crecimiento espiritual, superación y herencia. (Retirada en la DNA, reemplazada por Crecimiento espiritual y ministerios + Familia, orígenes y herencia; sigue publicada en el manual de Mundo J.A para la DIA.)', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["crecimiento--01-las-sagradas-escrituras", "crecimiento--02-la-trinidad", "crecimiento--03-dios-el-padre", "crecimiento--04-dios-el-hijo-jesucristo", "crecimiento--05-dios-el-espiritu-santo", "crecimiento--06-la-creacion", "crecimiento--07-la-naturaleza-humana", "crecimiento--08-el-gran-conflicto", "crecimiento--09-vida-muerte-y-resurreccion-de-cristo", "crecimiento--10-la-experiencia-de-la-salvacion", "crecimiento--11-crecer-en-cristo", "crecimiento--12-la-iglesia", "crecimiento--13-el-remanente-y-su-mision", "crecimiento--14-la-unidad-en-el-cuerpo-de-cristo", "crecimiento--15-el-bautismo", "crecimiento--16-la-cena-del-senor-santa-cena", "crecimiento--17-dones-y-ministerios-espirituales", "crecimiento--18-el-don-de-profecia", "crecimiento--19-la-ley-de-dios", "crecimiento--20-el-sabado", "crecimiento--21-la-mayordomia", "crecimiento--22-la-conducta-cristiana", "crecimiento--23-el-matrimonio-y-la-familia", "crecimiento--24-el-ministerio-de-cristo-en-el-santuario-celestial", "crecimiento--25-la-segunda-venida-de-cristo", "crecimiento--26-la-muerte-y-la-resurreccion", "crecimiento--27-el-milenio-y-el-fin-del-pecado", "crecimiento--28-la-tierra-nueva", "crecimiento--adoracion-cristiana", "crecimiento--alabanza-y-adoracion", "crecimiento--apocalipsis", "crecimiento--apreciacion-de-la-diversidad-cultural", "crecimiento--aprecio-del-sabado", "crecimiento--arqueologia-biblica", "crecimiento--arte-cristiano-de-predicar-i", "crecimiento--arte-cristiano-de-predicar-ii", "crecimiento--asistencia-a-los-refugiados", "crecimiento--audio-y-sonido-i", "crecimiento--audio-y-sonido-ii", "crecimiento--aventurero-para-cristo-avanzado", "crecimiento--aventurero-para-cristo-i", "crecimiento--banderas", "crecimiento--banderas-ii", "crecimiento--biblia-viva-memorizar-la-biblia", "crecimiento--braile", "crecimiento--buena-conducta-escolar", "crecimiento--ceremonias", "crecimiento--ciudadania-cristiana-civismo-cristiano", "crecimiento--colportaje", "crecimiento--creacionismo-i", "crecimiento--creacionismo-ii", "crecimiento--critica-de-medios", "crecimiento--cultura-sudamericana", "crecimiento--desarrollo-rural", "crecimiento--descubrimiento-biblico-i", "crecimiento--descubrimiento-biblico-i-avanzado", "crecimiento--descubrimiento-biblico-ii", "crecimiento--descubrimiento-biblico-ii-avanzado", "crecimiento--descubrimiento-biblico-iii", "crecimiento--descubrimiento-biblico-iii-avanzado", "crecimiento--descubrimiento-biblico-iv", "crecimiento--descubrimiento-biblico-iv-avanzado", "crecimiento--descubrimiento-biblico-v", "crecimiento--descubrimiento-biblico-v-avanzado", "crecimiento--descubrimiento-biblico-vi", "crecimiento--descubrimiento-biblico-vi-avanzado", "crecimiento--desfile-con-carros-alegoricos-i", "crecimiento--desfile-con-carros-alegoricos-ii", "crecimiento--discipulos-y-apostoles", "crecimiento--drama-cristiano", "crecimiento--educacion-inclusiva", "crecimiento--el-diluvio-de-noe", "crecimiento--escatologia", "crecimiento--espiritu-de-profecia", "crecimiento--estudio-biblico-en-grupo-pequeno-i", "crecimiento--estudio-biblico-en-grupo-pequeno-ii", "crecimiento--estudio-de-lenguas-idiomas", "crecimiento--evaluacion-comunitaria", "crecimiento--evangelismo-personal", "crecimiento--evangelismo-web-i", "crecimiento--evangelismo-web-ii", "crecimiento--formacion-de-equipos-cristianos", "crecimiento--herencia-adventista-afroamericana-en-la-dna", "crecimiento--herencia-adventista-afroamericana-en-la-dna-avanzado", "crecimiento--herencia-de-la-iglesia-adventista-i", "crecimiento--herencia-de-la-iglesia-adventista-ii", "crecimiento--herencia-de-los-pioneros-adventistas", "crecimiento--himnos", "crecimiento--historia-de-la-iasd", "crecimiento--historiador-eclesiastico", "crecimiento--idiomas-avanzado", "crecimiento--inteligencia-emocional", "crecimiento--intercesor", "crecimiento--interpretacion-biblica", "crecimiento--intervencion-en-crisis", "crecimiento--introduccion-a-la-herencia-de-los-pioneros-adventistas", "crecimiento--investigador-biblico", "crecimiento--jesus-i-su-vida", "crecimiento--jesus-ii-mi-salvador", "crecimiento--jesus-iii-sus-milagros", "crecimiento--jesus-iv-metodo-de-mision", "crecimiento--jesus-v-sus-ensenanzas", "crecimiento--jesus-vi-en-la-profecia", "crecimiento--jueces-de-israel", "crecimiento--lengua-de-senas-i", "crecimiento--lengua-de-senas-ii", "crecimiento--libro-de-daniel", "crecimiento--liderazgo-de-menores-direccion-de-menores", "crecimiento--marcar-biblias-i", "crecimiento--marcar-biblias-ii", "crecimiento--mayordomia", "crecimiento--mejoramiento-de-la-comunidad", "crecimiento--mensajera-del-senor", "crecimiento--mensajes-de-los-tres-angeles", "crecimiento--ministerio-ante-el-desastre", "crecimiento--ministerio-de-alimentacion", "crecimiento--ministerio-de-transmision-de-medios", "crecimiento--modales-cristianos", "crecimiento--mujeres-en-la-historia-adventista", "crecimiento--narracion-de-historias-cristianas", "crecimiento--pacificador-i", "crecimiento--pacificador-ii", "crecimiento--parabolas-de-jesus", "crecimiento--patriarcas-de-la-biblia", "crecimiento--patriotismo", "crecimiento--pioneros-adventistas", "crecimiento--predicador-i", "crecimiento--predicador-ii", "crecimiento--prevencion-del-acoso-i", "crecimiento--prevencion-del-acoso-ii", "crecimiento--primeros-misioneros-adventistas", "crecimiento--profetas-y-profecia-i", "crecimiento--profetas-y-profecia-ii", "crecimiento--relaciones-saludables", "crecimiento--reyes-de-israel", "crecimiento--santuario", "crecimiento--santuario-ii", "crecimiento--servicio-a-la-comunidad", "crecimiento--temperancia", "crecimiento--testificacion-de-menores", "crecimiento--titeres-i", "crecimiento--titeres-ii", "crecimiento--transformador-del-mundo-world-changer", "crecimiento--transmision-de-cultos-en-linea", "crecimiento--tutoria", "crecimiento--viajes-misioneros-al-extranjero", "crecimiento--vida-de-oracion-i", "crecimiento--vida-de-oracion-ii", "crecimiento--vida-familiar", "crecimiento--vida-misionera", "crecimiento--visitacion-cristiana"]}]'::jsonb, 13),
+ ('m-en-vida-en-la-naturaleza', 'Maestría en Vida en la naturaleza', 'Wilderness Master Award', 'Recreación', 7, 'Obtener 7 especialidades de la lista (campamento y vida al aire libre).', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["recreacion-arte-de-acampar-campismo", "recreacion-campamento-en-invierno", "recreacion-habilidades-de-campamento-iv-arte-de-acampar-iv", "recreacion-cocina-en-horno-holandes", "recreacion-caminata-con-mochila-excursionismo", "recreacion-fogatas-y-cocina-al-aire-libre", "recreacion-liderazgo-al-aire-libre-i", "recreacion-liderazgo-en-la-naturaleza-i", "recreacion-nudos-i", "recreacion-orientacion", "recreacion-pionerismo", "naturaleza-plantas-silvestres-comestibles", "recreacion-seguridad-en-el-campamento-i", "recreacion-paseo-a-pie-i", "recreacion-paseo-a-pie-ii", "recreacion-supervivencia-en-climas-templados", "recreacion-tiendas-de-campana", "recreacion-vida-silvestre"]}]'::jsonb, 14),
+ ('m-en-zoologia', 'Maestría en Zoología', 'Zoology Master Award', 'Naturaleza', 7, 'Obtener 1 especialidad del primer grupo, 4 de fauna silvestre y 2 de fauna doméstica (7 en total).', '[]'::jsonb, '[{"label": null, "min": 1, "honor_ids": ["naturaleza-cetaceos", "naturaleza-animales-en-peligro-de-extincion", "naturaleza-mamiferos-i", "naturaleza-mamiferos-marinos"]}, {"label": "Fauna silvestre", "min": 4, "honor_ids": ["naturaleza-anfibios", "naturaleza-antilopes-i", "naturaleza-aranas-aracnidos", "naturaleza-aves-i", "naturaleza-aves-ii", "naturaleza-dinosaurios", "naturaleza-insectos-i", "naturaleza-insectos-ii", "naturaleza-lombrices-i", "naturaleza-mariposas-y-polillas", "naturaleza-marsupiales", "naturaleza-murcielagos-i", "naturaleza-murcielagos-ii", "naturaleza-libelulas-i", "naturaleza-libelulas-ii", "naturaleza-tiburones", "naturaleza-vida-microscopica"]}, {"label": "Fauna doméstica", "min": 2, "honor_ids": ["naturaleza-animales-domesticos", "naturaleza-aves-como-mascotas", "naturaleza-aves-domesticas", "naturaleza-cuidado-y-adiestramiento-de-perros", "naturaleza-gatos-i", "naturaleza-loros-y-cacatuas", "naturaleza-mamiferos-pequenos-como-mascotas", "naturaleza-peces", "naturaleza-perros", "naturaleza-reptiles-i", "naturaleza-reptiles-ii"]}]'::jsonb, 15),
+ ('m-tecnica', 'Maestría Técnica', 'Technician Master Award', 'Vocacionales', 7, 'Obtener 7 especialidades cualesquiera de la categoría Vocacionales (en la DNA solo de una lista de 34).', '[]'::jsonb, '[{"label": null, "min": 7, "honor_ids": ["vocacionales-administracion", "vocacionales-agrimensura", "vocacionales-albanileria", "vocacionales-arboricultura", "vocacionales-arte-cristiano-de-vender", "vocacionales-aviadores", "vocacionales-banderas-nauticas", "vocacionales-blogs", "vocacionales-carpinteria", "vocacionales-computacion-i-basico", "vocacionales-computacion-ii-intermedio", "vocacionales-computacion-iii-regular", "vocacionales-computacion-iv-avanzado", "vocacionales-computacion-v-especializado", "vocacionales-computadoras-i", "vocacionales-computadoras-ii", "vocacionales-computadoras-y-dispositivos-moviles", "vocacionales-computadoras-y-dispositivos-moviles-avanzado", "vocacionales-comunicaciones-i", "vocacionales-comunicaciones-ii", "vocacionales-contabilidad-i", "vocacionales-contabilidad-ii", "vocacionales-codigo-de-semaforo", "vocacionales-codigo-morse", "vocacionales-criptografia", "vocacionales-criptografia-ii", "vocacionales-critica-de-medios-visuales", "vocacionales-cuidado-y-mantenimiento-de-guitarras", "vocacionales-derechos-fundamentales", "vocacionales-desarrollo-de-software", "vocacionales-detectar-el-peligro-spy-danger", "vocacionales-disenador-web-i", "vocacionales-disenador-web-ii", "vocacionales-drones", "vocacionales-ebanisteria-trabajos-en-madera", "vocacionales-electricidad", "vocacionales-electronica", "vocacionales-empapelado-de-pared", "vocacionales-encuadernacion", "vocacionales-ensamblaje-y-mantenimiento-de-computadoras", "vocacionales-ensenanza", "vocacionales-evangelismo-biblico", "vocacionales-fabricacion-de-jabon-i", "vocacionales-fabricacion-de-jabon-ii", "vocacionales-fundicion-de-peltre", "vocacionales-herreria", "vocacionales-imprenta", "vocacionales-impresion-3d", "vocacionales-informacion-programable", "vocacionales-ingenieria", "vocacionales-instalacion-de-azulejos", "vocacionales-inteligencia-artificial", "vocacionales-internet-i", "vocacionales-internet-ii", "vocacionales-interprete-de-lenguaje-gestual", "vocacionales-logistica", "vocacionales-manejo-y-mantenimiento-de-impresoras", "vocacionales-mantenimiento-de-bicicletas", "vocacionales-mecanografia", "vocacionales-mecanica-de-automoviles-i", "vocacionales-mecanica-de-automoviles-ii", "vocacionales-mercadotecnia-i", "vocacionales-mercadotecnia-ii", "vocacionales-modelado-textil", "vocacionales-motores-pequenos", "vocacionales-negocios", "vocacionales-nociones-de-economia", "vocacionales-peluqueria", "vocacionales-periodismo", "vocacionales-pintura-exterior-de-casas", "vocacionales-pintura-interior-de-casas", "vocacionales-plomeria-fontaneria", "vocacionales-preparacion-y-prevencion-de-incendios-forestales", "vocacionales-procesar-texto", "vocacionales-produccion-de-video", "vocacionales-radio-de-banda-ciudadana", "vocacionales-radioaficion-i", "vocacionales-radioaficion-ii", "vocacionales-radioelectronica", "vocacionales-redes-sociales", "vocacionales-reparacion-de-calzado-zapateria", "vocacionales-restauracion-y-conservacion-de-documentos", "vocacionales-robotica-i", "vocacionales-robotica-ii", "vocacionales-salud-y-curacion", "vocacionales-secretariado", "vocacionales-seguridad-ante-incendios", "vocacionales-seguridad-en-redes-sociales", "vocacionales-signos-senales-y-simbolos", "vocacionales-silvicultura-i", "vocacionales-silvicultura-ii", "vocacionales-soldadura", "vocacionales-soldadura-division-norteamericana", "vocacionales-taquigrafia", "vocacionales-tecnologia-movil", "vocacionales-tenedor-de-libros-bibliotecologia", "vocacionales-tecnico-de-audio", "vocacionales-torno-mecanico", "vocacionales-video", "vocacionales-video-avanzado"]}]'::jsonb, 16)
+on conflict (id) do update set name = excluded.name, english = excluded.english, category = excluded.category, required_count = excluded.required_count, rule = excluded.rule, mandatory = excluded.mandatory, groups = excluded.groups, sort = excluded.sort;
 
 insert into public.legal_documents (slug, title, version, content) values
  ('terminos', 'Términos y Condiciones', '1.0', 'Última actualización: 30 de noviembre de 2026 · Versión 1.0

@@ -11,6 +11,7 @@ CampoDex es una app móvil (y web) para los camporees de Aventureros, Conquistad
 | 5 | [Base de datos: tablas y seguridad](05-base-de-datos.md) | Desarrolladores |
 | 6 | [Datos y fuentes (catálogo, camporees, canciones)](06-datos-y-fuentes.md) | Quien mantiene la información |
 | 7 | [Legal y privacidad](07-legal-y-privacidad.md) | Responsables del proyecto |
+| 8 | [Tipos de cuenta y especialidades](08-tipos-de-cuenta-y-especialidades.md) | Todos (**roles, QR y firma**) |
 
 ## Arranque rápido
 
@@ -26,5 +27,6 @@ npm run web          # versión navegador
 | `npm start` | Inicia Expo (celular con Expo Go) |
 | `npm run web` | Abre la app en el navegador |
 | `npm run typecheck` | Revisa errores de TypeScript |
+| `npm test` | Pruebas de roles y permisos |
 | `npm run db:check` | Verifica `.env`, tablas, funciones y ajustes de Supabase |
-| `npm run db:build` | Regenera `supabase/setup.sql` desde los datos (`src/data`, `supabase/data`, `supabase/legal`) |
+| `npm run db:build` | Regenera `supabase/setup.sql` y `supabase/especialidades/` desde los datos (`src/data`, `supabase/data`, `supabase/legal`) |

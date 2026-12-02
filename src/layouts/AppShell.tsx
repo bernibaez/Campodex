@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,7 +16,15 @@ import {
   Users,
 } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
-import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
+import Animated, {
+  FadeInDown,
+  FadeOutDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { useAppState } from "../state/AppState";
 import { getDefaultHomeForRole, ROLE_LABELS } from "../permissions";
 import type { Screen, UserRole } from "../types";
@@ -34,12 +42,12 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
   organizer: [
     { target: "organizer", label: "Inicio", icon: Home, matches: ["organizer", "home"] },
     { target: "org-events", label: "Eventos", icon: CalendarDays, matches: ["org-events", "agenda"] },
-    { target: "scanner", label: "Escanear", icon: QrCode, matches: ["scanner"] },
+    { target: "scanner", label: "Escanear", icon: QrCode, matches: ["scanner", "honor-award"] },
     {
       target: "org-manage",
       label: "Gestión",
       icon: LayoutGrid,
-      matches: ["org-manage", "organizer-roster", "organizer-content", "organizer-eval", "map"],
+      matches: ["org-manage", "organizer-roster", "organizer-content", "organizer-eval", "map", "org-clubs"],
     },
     { target: "profile", label: "Perfil", icon: UserRound, matches: ["profile", "settings"] },
   ],
@@ -56,7 +64,7 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
       target: "director-manage",
       label: "Gestión",
       icon: LayoutGrid,
-      matches: ["director-manage", "food", "map", "ranking"],
+      matches: ["director-manage", "food", "map", "ranking", "scanner", "honor-award"],
     },
     { target: "profile", label: "Perfil", icon: UserRound, matches: ["profile", "settings"] },
   ],
@@ -71,6 +79,7 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
       matches: [
         "explore",
         "specialties",
+        "specialty-workshops",
         "ranking",
         "passport",
         "master-guide",
@@ -92,58 +101,94 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
   ],
 };
 
+/** Índice de la pestaña a la que pertenece una pantalla (-1 si no es de la barra). */
+export function navIndexFor(role: UserRole, screen: Screen): number {
+  return ROLE_NAV_ITEMS[role].findIndex((n) => n.target === screen || n.matches.includes(screen));
+}
+
+/**
+ * Barra inferior flotante: una píldora de color se desliza hasta la pestaña activa,
+ * que muestra su nombre; el ícono rebota levemente al tocarlo.
+ */
 export function RoleBasedNavigation() {
   const { theme, screen, role, navigate } = useAppState();
   const insets = useSafeAreaInsets();
   const items = ROLE_NAV_ITEMS[role];
+  const activeIndex = Math.max(0, navIndexFor(role, screen));
+  const [barWidth, setBarWidth] = useState(0);
+  const slot = barWidth > 0 ? (barWidth - 12) / items.length : 0;
+  const x = useSharedValue(0);
+
+  useEffect(() => {
+    if (slot > 0) x.value = withSpring(activeIndex * slot, { damping: 18, stiffness: 180, mass: 0.7 });
+  }, [activeIndex, slot, x]);
+
+  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
-    <View
-      style={[
-        styles.tabBar,
-        {
-          backgroundColor: theme.surface,
-          borderTopColor: theme.line,
-          paddingBottom: Math.max(10, insets.bottom),
-        },
-      ]}
-    >
-      {items.map(({ target, label, icon: Icon, matches }) => {
-        const isActive = screen === target || matches.includes(screen);
-        return (
-          <Pressable
+    <View style={[styles.tabWrap, { paddingBottom: Math.max(10, insets.bottom) }]}>
+      <View
+        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+        style={[
+          styles.tabBar,
+          { backgroundColor: theme.surface, borderColor: theme.line, shadowColor: theme.isDark ? "#000" : "#102C36" },
+        ]}
+      >
+        {slot > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.tabPill, { width: slot, backgroundColor: theme.primary }, pillStyle]}
+          />
+        )}
+        {items.map(({ target, label, icon }, i) => (
+          <TabButton
             key={target}
+            label={label}
+            icon={icon}
+            active={i === activeIndex && navIndexFor(role, screen) >= 0}
             onPress={() => navigate(target)}
-            accessibilityLabel={label}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isActive }}
-            style={styles.tabItem}
-          >
-            <View style={styles.tabIconWrap}>
-              <Icon
-                size={20}
-                color={isActive ? theme.primary : theme.muted}
-                strokeWidth={isActive ? 2.2 : 1.7}
-              />
-              {isActive && (
-                <View style={[styles.activeDot, { backgroundColor: theme.accent }]} />
-              )}
-            </View>
-            <Text
-              style={[
-                styles.tabLabel,
-                {
-                  color: isActive ? theme.primary : theme.muted,
-                  fontWeight: isActive ? "700" : "500",
-                },
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
+          />
+        ))}
+      </View>
     </View>
+  );
+}
+
+function TabButton({
+  label,
+  icon: Icon,
+  active,
+  onPress,
+}: {
+  label: string;
+  icon: typeof Home;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { theme } = useAppState();
+  const scale = useSharedValue(1);
+  const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return (
+    <Pressable
+      onPress={() => {
+        scale.value = withSequence(withTiming(0.82, { duration: 90 }), withSpring(1, { damping: 9, stiffness: 260 }));
+        onPress();
+      }}
+      accessibilityLabel={label}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      style={styles.tabItem}
+    >
+      <Animated.View style={iconStyle}>
+        <Icon size={20} color={active ? theme.primaryInk : theme.muted} strokeWidth={active ? 2.3 : 1.8} />
+      </Animated.View>
+      <Text
+        numberOfLines={1}
+        style={[styles.tabLabel, { color: active ? theme.primaryInk : theme.muted, fontWeight: active ? "800" : "600" }]}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -169,6 +214,17 @@ export function RoleBasedLayout({
   } = useAppState();
   const insets = useSafeAreaInsets();
   const pendingSync = offlineQueue.filter((o) => o.status === "pending").length;
+
+  // Dirección del deslizamiento: hacia la derecha si la nueva pestaña está a la derecha,
+  // y "entrar" desde la derecha al abrir una pantalla de detalle.
+  const prevScreen = useRef(screen);
+  const direction = useRef<"forward" | "back">("forward");
+  if (prevScreen.current !== screen) {
+    const from = navIndexFor(role, prevScreen.current);
+    const to = navIndexFor(role, screen);
+    direction.current = from >= 0 && to >= 0 && to < from ? "back" : "forward";
+    prevScreen.current = screen;
+  }
 
   return (
     <SafeAreaView
@@ -230,7 +286,9 @@ export function RoleBasedLayout({
       )}
 
       <View style={styles.content}>
-        <ScreenTransition screenKey={screen}>{children}</ScreenTransition>
+        <ScreenTransition screenKey={screen} direction={direction.current}>
+          {children}
+        </ScreenTransition>
       </View>
 
       {!hideNav && <RoleBasedNavigation />}
@@ -240,7 +298,7 @@ export function RoleBasedLayout({
           entering={FadeInDown.duration(180)}
           exiting={FadeOutDown.duration(160)}
           pointerEvents="none"
-          style={[styles.toastWrap, { bottom: hideNav ? 28 : 76 + insets.bottom }]}
+          style={[styles.toastWrap, { bottom: hideNav ? 28 : 92 + insets.bottom }]}
         >
           <View
             style={[
@@ -326,38 +384,35 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   content: { flex: 1 },
+  tabWrap: { paddingHorizontal: 14, paddingTop: 6 },
   tabBar: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-around",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 8,
-    paddingHorizontal: 8,
+    borderRadius: 26,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 6,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    elevation: 10,
+  },
+  tabPill: {
+    position: "absolute",
+    left: 6,
+    top: 6,
+    bottom: 6,
+    borderRadius: 20,
   },
   tabItem: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 3,
-    paddingVertical: 2,
-  },
-  tabIconWrap: {
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-    width: 28,
-    height: 24,
-  },
-  activeDot: {
-    position: "absolute",
-    top: -3,
-    right: 0,
-    width: 5,
-    height: 5,
-    borderRadius: 3,
+    paddingVertical: 8,
+    borderRadius: 20,
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 10.5,
     letterSpacing: 0.1,
   },
   toastWrap: {
