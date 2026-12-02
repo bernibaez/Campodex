@@ -1,5 +1,6 @@
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import {
   Award,
   Building2,
@@ -7,8 +8,11 @@ import {
   ChevronRight,
   FileBadge,
   History,
+  Camera,
   LogOut,
   Medal,
+  MessageCircle,
+  Pencil,
   QrCode,
   Settings,
   ShieldCheck,
@@ -23,6 +27,10 @@ import {
   SectionTitle,
   ThemeToggleButton,
 } from "../components/ui";
+import { Avatar, RankCard } from "../components/SocialUI";
+import { friendlySocialError, socialService } from "../services/socialService";
+import { rankFor } from "../services/rankService";
+import { useMyXp, useOpenPerson, useSocialCtx, useUnreadMessages } from "../state/socialNav";
 
 export function ProfileScreen() {
   const {
@@ -36,11 +44,67 @@ export function ProfileScreen() {
     completedSpecialtiesCount,
     badges,
     logout,
+    notify,
   } = useAppState();
+  const ctx = useSocialCtx();
+  const xp = useMyXp();
+  const unreadMessages = useUnreadMessages();
+  const openPerson = useOpenPerson();
+  const [photoUrl, setPhotoUrl] = useState<string | null | undefined>(user.photoUrl);
+  const [bio, setBio] = useState<string>("");
+  const [editingBio, setEditingBio] = useState(false);
+  const [bioDraft, setBioDraft] = useState("");
+  const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    socialService
+      .myExtras(ctx)
+      .then((x) => {
+        if (!alive) return;
+        if (x.photoUrl !== undefined) setPhotoUrl(x.photoUrl ?? user.photoUrl);
+        setBio(x.bio ?? "");
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [ctx, user.photoUrl]);
+
+  const changePhoto = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.6, allowsEditing: true, aspect: [1, 1], mediaTypes: ["images"] });
+    if (res.canceled || !res.assets[0]) return;
+    setUploading(true);
+    try {
+      const out = await socialService.updateMyProfile(ctx, { photoUri: res.assets[0].uri });
+      setPhotoUrl(out.photoUrl);
+      notify("Foto de perfil actualizada");
+    } catch (e) {
+      notify(friendlySocialError(e));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const saveBio = async () => {
+    try {
+      const out = await socialService.updateMyProfile(ctx, { bio: bioDraft });
+      setBio(out.bio ?? "");
+      setEditingBio(false);
+    } catch (e) {
+      notify(friendlySocialError(e));
+    }
+  };
 
   const unlockedCount = badges.filter((b) => b.unlocked).length;
 
   const menuRows = [
+    {
+      icon: MessageCircle,
+      title: "Mensajes y amigos",
+      detail: unreadMessages > 0 ? `${unreadMessages} sin leer` : "Chats, solicitudes y buscar personas",
+      screen: "social" as const,
+    },
     {
       icon: Users,
       title: `Club ${user.clubName}`,
@@ -61,8 +125,8 @@ export function ProfileScreen() {
     },
     {
       icon: Medal,
-      title: "Pasaporte y logros",
-      detail: "Sellos digitales y desafíos",
+      title: "Logros",
+      detail: "Insignias desbloqueadas",
       screen: "passport" as const,
     },
     {
@@ -101,11 +165,12 @@ export function ProfileScreen() {
         ]}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-          <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-            <Text style={[styles.avatarText, { color: theme.primaryInk }]}>
-              {user.avatarInitials}
-            </Text>
-          </View>
+          <Pressable onPress={changePhoto} disabled={uploading} accessibilityLabel="Cambiar foto de perfil">
+            <Avatar name={user.fullName} photoUrl={photoUrl} size={64} ring={rankFor(xp.total).rank.color} />
+            <View style={[styles.camBadge, { backgroundColor: theme.secondary, borderColor: theme.surface }]}>
+              {uploading ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Camera size={12} color="#FFFFFF" />}
+            </View>
+          </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={[styles.roleEyebrow, { color: theme.secondary }]}>
               {user.category.toUpperCase()} · {user.position.toUpperCase()}
@@ -114,6 +179,38 @@ export function ProfileScreen() {
             <Text style={[styles.codeText, { color: theme.muted }]}>{user.uniqueCode}</Text>
           </View>
         </View>
+
+        {editingBio ? (
+          <View style={{ marginTop: 12, gap: 8 }}>
+            <TextInput
+              value={bioDraft}
+              onChangeText={setBioDraft}
+              placeholder="Una frase sobre ti (se ve en tu perfil público)"
+              placeholderTextColor={theme.muted}
+              maxLength={160}
+              multiline
+              autoFocus
+              style={[styles.bioInput, { color: theme.ink, borderColor: theme.line, backgroundColor: theme.bg }]}
+            />
+            <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
+              <Button size="sm" variant="ghost" onPress={() => setEditingBio(false)}>Cancelar</Button>
+              <Button size="sm" onPress={saveBio}>Guardar</Button>
+            </View>
+          </View>
+        ) : (
+          <Pressable
+            onPress={() => {
+              setBioDraft(bio);
+              setEditingBio(true);
+            }}
+            style={styles.bioRow}
+          >
+            <Text style={{ flex: 1, fontSize: 13.5, color: bio ? theme.ink : theme.muted, fontStyle: bio ? "normal" : "italic" }}>
+              {bio || "Añade una frase a tu perfil"}
+            </Text>
+            <Pencil size={14} color={theme.muted} />
+          </Pressable>
+        )}
 
         <View style={[styles.orgBox, { backgroundColor: theme.bg }]}>
           <View style={styles.orgPair}>
@@ -164,6 +261,11 @@ export function ProfileScreen() {
           </React.Fragment>
         ))}
       </View>
+
+      <RankCard xp={xp} onPress={() => navigate("ranks")} />
+      <Pressable onPress={() => openPerson(user.id, user.fullName)} style={{ alignSelf: "center", padding: 4 }}>
+        <Text style={{ color: theme.secondary, fontWeight: "700", fontSize: 13 }}>Ver mi perfil público</Text>
+      </Pressable>
 
       {/* Digital Credential Shortcut */}
       <Pressable
@@ -317,6 +419,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   avatarText: { fontSize: 17, fontWeight: "700" },
+  camBadge: { position: "absolute", right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  bioRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12 },
+  bioInput: { minHeight: 64, borderWidth: 1, borderRadius: 12, padding: 10, fontSize: 14, textAlignVertical: "top" },
   roleEyebrow: { fontSize: 9.5, fontWeight: "700", letterSpacing: 0.9 },
   fullName: { fontSize: 19, fontWeight: "700", marginTop: 2, letterSpacing: -0.3 },
   codeText: { fontSize: 12, marginTop: 1 },

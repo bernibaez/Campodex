@@ -86,7 +86,7 @@ const SLIDES = [
     eyebrow: "IDENTIDAD Y PROGRESO",
     title: "Participa con confianza.",
     description:
-      "Lleva tu credencial digital con QR dinámico, sigue tu asistencia y suma sellos en tu pasaporte.",
+      "Lleva tu credencial digital con QR dinámico, sigue tu asistencia, sube de rango y cumple misiones diarias.",
   },
 ];
 

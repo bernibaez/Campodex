@@ -44,6 +44,11 @@ import { OrganizerEvaluationScreen } from "./src/screens/organizer/OrganizerEval
 import { DirectorDashboardScreen } from "./src/screens/director/DirectorDashboardScreen";
 import { DirectorClubScreen } from "./src/screens/director/DirectorClubScreen";
 import { DirectorManagementScreen } from "./src/screens/director/DirectorManagementScreen";
+import { SocialScreen } from "./src/screens/social/SocialScreen";
+import { PersonProfileScreen } from "./src/screens/social/PersonProfileScreen";
+import { ChatScreen } from "./src/screens/social/ChatScreen";
+import { RanksScreen } from "./src/screens/social/RanksScreen";
+import { CamporeeGate } from "./src/screens/CamporeeGate";
 import type { Screen } from "./src/types";
 
 function ScreenRouter() {
@@ -128,6 +133,15 @@ function ScreenRouter() {
         return <LegalScreen slug="privacidad" />;
       case "specialty-workshops":
         return <CamporeeWorkshopsScreen />;
+      // Red social
+      case "social":
+        return <SocialScreen />;
+      case "person":
+        return <PersonProfileScreen />;
+      case "chat":
+        return <ChatScreen />;
+      case "ranks":
+        return <RanksScreen />;
       case "honor-award":
         return <HonorAwardScreen />;
       case "account-types":
@@ -162,8 +176,10 @@ function ScreenRouter() {
   const isFocus = screen === "scanner";
 
   return (
-    <RoleBasedLayout hideNav={isFocus} hideTopBar={isFocus}>
-      <ProtectedRoute screen={screen}>{renderScreen(screen)}</ProtectedRoute>
+    <RoleBasedLayout hideNav={isFocus || screen === "chat"} hideTopBar={isFocus}>
+      <ProtectedRoute screen={screen}>
+        <CamporeeGate screen={screen}>{renderScreen(screen)}</CamporeeGate>
+      </ProtectedRoute>
     </RoleBasedLayout>
   );
 }

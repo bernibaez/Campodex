@@ -15,6 +15,8 @@ import {
   XCircle,
 } from "lucide-react-native";
 import { useAppState } from "../../state/AppState";
+import { isSupabaseConfigured } from "../../services/supabase";
+import { camporeeModeService } from "../../services/camporeeModeService";
 import { BottomSheet } from "../../components/BottomSheet";
 import { ScannerLaser } from "../../components/Motion";
 import { Button, SearchInput } from "../../components/ui";
@@ -34,9 +36,12 @@ export function ScannerScreen() {
     navigate,
     notify,
     offlineMode,
+    camporee,
   } = useAppState();
   const [scanState, setScanState] = useState<ScanStatus>("idle");
-  const [mode, setMode] = useState<"entry" | "exit" | "specialty">("entry");
+  const [mode, setMode] = useState<"gate" | "entry" | "exit" | "specialty">(role === "organizer" ? "gate" : "entry");
+  // Puerta del camporee: "llega" activa el modo camporee de la persona, "se va" lo apaga.
+  const [gateIn, setGateIn] = useState(true);
   const [lastPerson, setLastPerson] = useState<{ name: string; code: string; club?: string } | null>(
     null,
   );
@@ -49,7 +54,34 @@ export function ScannerScreen() {
     role === "club_director" ? roster.filter((r) => r.clubId === user.clubId) : roster;
   const enrolledSpecialties = specialties.filter((s) => s.enrolled && s.enrollment);
 
+  const runGate = (code: string) => {
+    const person = roster.find(
+      (r) => r.code.toUpperCase() === code.trim().toUpperCase() || r.name.toLowerCase() === code.trim().toLowerCase(),
+    );
+    const live = isSupabaseConfigured && !user.isDemoAccount;
+    if (!live && !person) {
+      setScanState("invalid");
+      setLastPerson({ name: "Credencial no reconocida", code });
+      return;
+    }
+    camporeeModeService
+      .setPresence({ live, code: person?.code ?? code, camporeeId: camporee.id, title: camporee.name, inCamp: gateIn })
+      .then((r) => {
+        const name = r.name ?? person?.name ?? code;
+        setScanState("success");
+        setSessionCount((c) => c + 1);
+        setLastPerson({ name, code: person?.code ?? code, club: gateIn ? "Modo camporee activado" : "Salió del camporee" });
+        notify(gateIn ? `${name} entró al camporee` : `${name} salió del camporee`);
+      })
+      .catch((e: { message?: string }) => {
+        setScanState("invalid");
+        setLastPerson({ name: e?.message || "No se pudo registrar", code });
+        notify(e?.message || "No se pudo registrar en la puerta");
+      });
+  };
+
   const runValidation = (code: string) => {
+    if (mode === "gate") return runGate(code);
     const upper = code.trim().toUpperCase();
     // Auto-detecta QR de especialidad (SP-... o CAMPODEX:SP|...) o modo especialidad activo
     if (
@@ -202,9 +234,10 @@ export function ScannerScreen() {
       <View style={styles.modeRow}>
         {(role === "organizer"
           ? ([
+              ["gate", "Puerta"],
               ["entry", "Entrada"],
               ["exit", "Salida"],
-              ["specialty", "QR Especialidad"],
+              ["specialty", "Especialidad"],
             ] as const)
           : ([
               ["entry", "Control de entrada"],
@@ -231,6 +264,33 @@ export function ScannerScreen() {
           );
         })}
       </View>
+
+      {mode === "gate" && (
+        <View style={{ gap: 6, marginTop: 8 }}>
+          <View style={styles.modeRow}>
+            {([
+              [true, "Llega al camporee"],
+              [false, "Se va del camporee"],
+            ] as const).map(([v, lbl]) => (
+              <Pressable
+                key={lbl}
+                onPress={() => {
+                  setGateIn(v);
+                  setScanState("idle");
+                }}
+                style={[styles.modeBtn, gateIn === v && { backgroundColor: "rgba(239,196,59,0.2)", borderColor: "#EFC43B" }]}
+              >
+                <Text style={{ fontSize: 11.5, fontWeight: "700", color: gateIn === v ? "#EFC43B" : "rgba(247,248,245,0.65)" }}>{lbl}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={{ fontSize: 11.5, color: "rgba(247,248,245,0.6)", textAlign: "center" }}>
+            {gateIn
+              ? "Al escanear, la persona entra en modo camporee: se le activan el mapa, el ranking y las comidas."
+              : "Al escanear, se apaga su modo camporee."}
+          </Text>
+        </View>
+      )}
 
       <View style={styles.center}>
         <View style={[styles.frame, { borderColor: frameBorder }]}>

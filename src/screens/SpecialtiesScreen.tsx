@@ -19,6 +19,8 @@ import { Button, PageHeader, SearchInput } from "../components/ui";
 import { SignatureView } from "../components/SignaturePad";
 import { HonorBadge } from "../components/HonorBadge";
 import { isSupabaseConfigured } from "../services/supabase";
+import { missionService } from "../services/missionService";
+import { useSocialCtx } from "../state/socialNav";
 import {
   findHonor,
   honorCatalog,
@@ -50,16 +52,19 @@ export function SpecialtiesScreen() {
   const [visible, setVisible] = useState(30);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [reqs, setReqs] = useState<string[] | null | "loading">(null);
+  const missionCtx = useSocialCtx();
 
   useEffect(() => {
     if (!selected) return;
     let alive = true;
     setReqs("loading");
     honorService.requirements(selected.id).then((r) => alive && setReqs(r));
+    // Misión diaria: repasar los requisitos de una especialidad.
+    missionService.claim(missionCtx, "especialidad");
     return () => {
       alive = false;
     };
-  }, [selected]);
+  }, [selected, missionCtx]);
 
   const enterCategory = (cat: string | null) => {
     setOpenCat(cat);

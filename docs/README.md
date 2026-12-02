@@ -12,6 +12,7 @@ CampoDex es una app móvil (y web) para los camporees de Aventureros, Conquistad
 | 6 | [Datos y fuentes (catálogo, camporees, canciones)](06-datos-y-fuentes.md) | Quien mantiene la información |
 | 7 | [Legal y privacidad](07-legal-y-privacidad.md) | Responsables del proyecto |
 | 8 | [Tipos de cuenta y especialidades](08-tipos-de-cuenta-y-especialidades.md) | Todos (**roles, QR y firma**) |
+| 9 | [Social, modo camporee y misiones](09-red-social.md) | Todos |
 
 ## Arranque rápido
 

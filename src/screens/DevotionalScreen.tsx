@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react-native";
 import { devotionalToday } from "../data";
+import { reflexionDelDia } from "../data/reflexiones";
 import { useAppState } from "../state/AppState";
 import { Button, PageHeader, SectionTitle } from "../components/ui";
 
@@ -39,8 +40,8 @@ export function DevotionalScreen() {
             VERSÍCULO DEL DÍA
           </Text>
         </View>
-        <Text style={styles.verseText}>{devotionalToday.verse}</Text>
-        <Text style={styles.verseRef}>{devotionalToday.reference}</Text>
+        <Text style={styles.verseText}>{reflexionDelDia().text}</Text>
+        <Text style={styles.verseRef}>{reflexionDelDia().ref} · RVR1960</Text>
       </View>
 
       <View

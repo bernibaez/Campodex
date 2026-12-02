@@ -8,6 +8,7 @@ export type Tab =
   | "agenda"
   | "map"
   | "explore"
+  | "social"
   | "profile"
   | "org-events"
   | "scanner"
@@ -45,7 +46,10 @@ export type Screen =
   | "account-types"
   | "org-clubs"
   | "honor-award"
-  | "specialty-workshops";
+  | "specialty-workshops"
+  | "person"
+  | "chat"
+  | "ranks";
 
 export type MemberCategory = "Aventurero" | "Conquistador" | "Guía Mayor";
 export type ClubPosition =

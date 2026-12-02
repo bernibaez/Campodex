@@ -1,0 +1,77 @@
+import { supabase } from "./supabase";
+import { storageService } from "./storageService";
+import type { Screen } from "../types";
+
+/**
+ * Modo camporee: se activa cuando un organizador marca la entrada de la persona
+ * en la puerta del camporee (escaneando su código). Mientras esté dentro, la app
+ * muestra el mapa, el ranking de clubes y lo demás que solo sirve en el camporee.
+ */
+
+export interface CamporeeStatus {
+  inCamp: boolean;
+  camporeeId?: string;
+  title?: string;
+  since?: string;
+}
+
+/** Pantallas que solo funcionan dentro del camporee. */
+export const CAMPOREE_ONLY_SCREENS: Screen[] = ["map", "ranking", "food", "lost", "specialty-workshops"];
+
+type DemoPresence = Record<string, { camporeeId: string; title: string; status: "in" | "out"; at: string }>;
+const DEMO_KEY = "camporee_presence";
+
+type Listener = () => void;
+const listeners = new Set<Listener>();
+const emit = () => listeners.forEach((fn) => fn());
+
+export const camporeeModeService = {
+  onChange(fn: Listener) {
+    listeners.add(fn);
+    return () => {
+      listeners.delete(fn);
+    };
+  },
+
+  /** Estado de la cuenta actual. En demo se busca por su código (GM-2027-0842…). */
+  async myStatus(live: boolean, code: string): Promise<CamporeeStatus> {
+    if (!live || !supabase) {
+      const all = await storageService.get<DemoPresence>(DEMO_KEY, {});
+      const p = all[code.toUpperCase()];
+      return p?.status === "in" ? { inCamp: true, camporeeId: p.camporeeId, title: p.title, since: p.at } : { inCamp: false };
+    }
+    const { data, error } = await supabase.rpc("my_camporee_status");
+    if (error || !data) return { inCamp: false };
+    const r = data as { camporee_id: string; title: string; since: string };
+    return { inCamp: true, camporeeId: r.camporee_id, title: r.title, since: r.since };
+  },
+
+  /** Solo organizadores: marca entrada (true) o salida (false) por código de participante. */
+  async setPresence(opts: { live: boolean; code: string; camporeeId: string; title: string; inCamp: boolean }): Promise<{ name?: string }> {
+    const code = opts.code.trim().toUpperCase();
+    if (!opts.live || !supabase) {
+      const all = await storageService.get<DemoPresence>(DEMO_KEY, {});
+      all[code] = { camporeeId: opts.camporeeId, title: opts.title, status: opts.inCamp ? "in" : "out", at: new Date().toISOString() };
+      await storageService.set(DEMO_KEY, all);
+      emit();
+      return {};
+    }
+    const { data, error } = await supabase.rpc("set_camporee_presence", { p_code: code, p_camporee: opts.camporeeId, p_in: opts.inCamp });
+    if (error) throw error;
+    emit();
+    return { name: (data as { full_name?: string } | null)?.full_name };
+  },
+
+  /** Escucha cambios del propio estado en tiempo real (cuando el organizador escanea). */
+  listen(live: boolean, meId: string): () => void {
+    if (!live || !supabase) return () => undefined;
+    const client = supabase;
+    const ch = client
+      .channel(`presence-${meId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "camporee_presence", filter: `profile_id=eq.${meId}` }, () => emit())
+      .subscribe();
+    return () => {
+      client.removeChannel(ch);
+    };
+  },
+};
