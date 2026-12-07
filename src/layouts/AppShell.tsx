@@ -75,13 +75,14 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
   camper: [
     { target: "home", label: "Inicio", icon: Home, matches: ["home"] },
     { target: "agenda", label: "Agenda", icon: CalendarDays, matches: ["agenda"] },
-    { target: "social", label: "Social", icon: Users, matches: ["social", "person", "chat", "ranks"] },
+    { target: "social", label: "Social", icon: Users, matches: ["social", "person", "chat"] },
     {
       target: "explore",
       label: "Explorar",
       icon: Compass,
       matches: [
         "explore",
+        "ranks",
         "specialties",
         "specialty-workshops",
         "ranking",

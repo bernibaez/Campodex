@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Award,
@@ -11,7 +11,7 @@ import {
   QrCode,
   Sparkles,
   Trophy,
-  Target,
+  Users,
   CalendarDays,
 } from "lucide-react-native";
 import { HERO_IMAGE, resolveCampImage } from "../data";
@@ -21,6 +21,7 @@ import { FadeInView, PulseDot } from "../components/Motion";
 import { ProgressRing, SectionTitle } from "../components/ui";
 import { useCamporeeMode } from "../state/camporeeMode";
 import { CamporeeModeBanner } from "./CamporeeGate";
+import { MissionsCard, ReflectionCard } from "../components/DailyUI";
 import {
   camporeeDay,
   camporeeStatus,
@@ -48,6 +49,8 @@ export function HomeScreen() {
     toggleSavePost,
   } = useAppState();
   const camp = useCamporeeMode();
+  const homeScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const reflectionY = useRef(0);
 
   // Camporee destacado de la asociación del usuario: en curso, próximo o el último realizado.
   const { featured } = useCamporees(user.associationId);
@@ -79,6 +82,7 @@ export function HomeScreen() {
 
   return (
     <ScrollView
+      ref={homeScroll}
       contentContainerStyle={styles.container}
       showsVerticalScrollIndicator={false}
     >
@@ -252,6 +256,12 @@ export function HomeScreen() {
 
       <CamporeeModeBanner />
 
+      {/* Reflexión del día y misiones diarias */}
+      <View onLayout={(e) => (reflectionY.current = e.nativeEvent.layout.y)}>
+        <ReflectionCard />
+      </View>
+      <MissionsCard onReflection={() => homeScroll.current?.scrollTo({ y: Math.max(0, reflectionY.current - 12), animated: true })} />
+
       {/* Compact Attendance Progress */}
       <Pressable
         onPress={() => navigate("attendance")}
@@ -293,7 +303,7 @@ export function HomeScreen() {
                   { screen: "ranking" as const, title: "Ranking", sub: `Tu club: ${myClubRank}.º lugar`, icon: Trophy, accent: true },
                 ]
               : [
-                  { screen: "social" as const, title: "Misiones", sub: "Gana XP hoy", icon: Target, accent: false },
+                  { screen: "social" as const, title: "Social", sub: "Amigos y mensajes", icon: Users, accent: false },
                   { screen: "agenda" as const, title: "Agenda", sub: "Lo que viene", icon: CalendarDays, accent: true },
                 ]),
             {

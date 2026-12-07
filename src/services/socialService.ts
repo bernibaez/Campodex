@@ -67,6 +67,9 @@ export interface SocialContext {
   clubName?: string;
 }
 
+/** Canales de tiempo real compartidos (uno por cuenta). */
+const liveChannels = new Map<string, { channel: ReturnType<NonNullable<typeof supabase>["channel"]>; users: number }>();
+
 // ---------- Avisos de cambios (para refrescar pantallas) -----------------
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -388,13 +391,32 @@ export const socialService = {
   /** Escucha mensajes nuevos en tiempo real (base de datos). Devuelve la función para dejar de escuchar. */
   listen(ctx: SocialContext): () => void {
     if (!ctx.live || !supabase) return () => {};
+    // Un solo canal por cuenta aunque varias pantallas escuchen a la vez: Supabase
+    // reutiliza el canal con el mismo nombre y lanza un error si se le agregan
+    // callbacks después de subscribe() (eso cerraba la app al abrir Perfil).
     const sb = supabase;
-    const channel = sb
-      .channel(`dm-${ctx.meId}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `recipient=eq.${ctx.meId}` }, () => emit())
-      .subscribe();
+    const key = `dm-${ctx.meId}`;
+    let entry = liveChannels.get(key);
+    if (!entry) {
+      const channel = sb
+        .channel(key)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `recipient=eq.${ctx.meId}` }, () => emit())
+        .subscribe();
+      entry = { channel, users: 0 };
+      liveChannels.set(key, entry);
+    }
+    entry.users += 1;
+    let released = false;
     return () => {
-      sb.removeChannel(channel);
+      if (released) return;
+      released = true;
+      const e = liveChannels.get(key);
+      if (!e) return;
+      e.users -= 1;
+      if (e.users <= 0) {
+        liveChannels.delete(key);
+        sb.removeChannel(e.channel);
+      }
     };
   },
 

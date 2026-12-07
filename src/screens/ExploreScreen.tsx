@@ -14,12 +14,16 @@ import {
   Newspaper,
   PackageSearch,
   Soup,
+  Trophy,
   Users,
 } from "lucide-react-native";
 import { useAppState } from "../state/AppState";
 import type { FeatureCardItem } from "../types";
 import { ListRow, PageHeader, SearchInput, SectionTitle } from "../components/ui";
 import { useCamporeeMode } from "../state/camporeeMode";
+import { RankCard } from "../components/SocialUI";
+import { rankFor } from "../services/rankService";
+import { useMyXp } from "../state/socialNav";
 import { CamporeeModeBanner } from "./CamporeeGate";
 
 export function ExploreScreen() {
@@ -37,6 +41,8 @@ export function ExploreScreen() {
     clubCampSites,
   } = useAppState();
   const camp = useCamporeeMode();
+  const xp = useMyXp();
+  const myXpRank = rankFor(xp.total).rank;
   const [query, setQuery] = useState("");
 
   const myRank = rankedClubs.findIndex((c) => c.name === user.clubName) + 1 || 4;
@@ -57,6 +63,12 @@ export function ExploreScreen() {
   }, [clubMenus, user.clubId]);
 
   const experienceModules: FeatureCardItem[] = [
+    {
+      screen: "ranks",
+      title: "Rangos y XP",
+      description: `${myXpRank.name} · ${xp.total.toLocaleString("es-DO")} XP · cómo subir de rango`,
+      icon: Trophy,
+    },
     {
       screen: "food",
       title: "Menú de comida del club",
@@ -149,7 +161,7 @@ export function ExploreScreen() {
 
   const expList = useMemo(
     () => filterList(experienceModules),
-    [query, posts, specialties, rankedClubs, badges, completedSpecialtiesCount, myCampSite, camp.unlocked],
+    [query, posts, specialties, rankedClubs, badges, completedSpecialtiesCount, myCampSite, camp.unlocked, xp.total],
   );
   const srvList = useMemo(() => filterList(servicesModules), [query, lostItems, camp.unlocked]);
 
@@ -165,6 +177,8 @@ export function ExploreScreen() {
         onChangeText={setQuery}
         placeholder="Buscar menú del club, especialidades, certificados..."
       />
+
+      {!query && <RankCard xp={xp} compact onPress={() => navigate("ranks")} />}
 
       {!query && <CamporeeModeBanner />}
 
@@ -224,7 +238,7 @@ export function ExploreScreen() {
 
       {!query && (
         <Pressable
-          onPress={() => navigate("social")}
+          onPress={() => navigate("home")}
           style={[
             styles.banner,
             { backgroundColor: theme.isDark ? "#142E38" : "#102C36" },

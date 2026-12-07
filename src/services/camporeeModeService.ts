@@ -66,8 +66,11 @@ export const camporeeModeService = {
   listen(live: boolean, meId: string): () => void {
     if (!live || !supabase) return () => undefined;
     const client = supabase;
+    const key = `presence-${meId}`;
+    // Supabase reutiliza canales con el mismo nombre: si ya existe, no se le agregan callbacks.
+    if (client.getChannels().some((c) => c.topic === `realtime:${key}`)) return () => undefined;
     const ch = client
-      .channel(`presence-${meId}`)
+      .channel(key)
       .on("postgres_changes", { event: "*", schema: "public", table: "camporee_presence", filter: `profile_id=eq.${meId}` }, () => emit())
       .subscribe();
     return () => {
