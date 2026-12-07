@@ -134,7 +134,13 @@ export const authService = {
         .single());
     }
     if (error) throw error;
-    return toUserProfile(data as unknown as ProfileRow);
+    const profile = toUserProfile(data as unknown as ProfileRow);
+    // Estado del QR: lo decide la base de datos (club, membresía y clase aprobada).
+    const { data: cred, error: credErr } = await sb.rpc("my_credential_status");
+    if (!credErr && cred && typeof (cred as any).status === "string") {
+      profile.credentialStatus = (cred as any).status;
+    }
+    return profile;
   },
 
   /** Devuelve el perfil si quedó la sesión abierta, o null si hay que confirmar el correo. */

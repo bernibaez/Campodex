@@ -1,6 +1,18 @@
 import { supabase } from "./supabase";
 import { storageService } from "./storageService";
 import type { Screen } from "../types";
+import { camporeeRosterService, DEMO_DIRECTOR_CODE } from "./camporeeRosterService";
+
+export interface GateResult {
+  name?: string;
+  /** true si se escaneó el QR de un director y entró/salió su grupo. */
+  group: boolean;
+  club?: string;
+  /** Personas que entraron o salieron (incluye al escaneado). */
+  count: number;
+  /** Inscritos que no entraron porque su QR ya no está activo. */
+  skipped: string[];
+}
 
 /**
  * Modo camporee: se activa cuando un organizador marca la entrada de la persona
@@ -46,20 +58,44 @@ export const camporeeModeService = {
     return { inCamp: true, camporeeId: r.camporee_id, title: r.title, since: r.since };
   },
 
-  /** Solo organizadores: marca entrada (true) o salida (false) por código de participante. */
-  async setPresence(opts: { live: boolean; code: string; camporeeId: string; title: string; inCamp: boolean }): Promise<{ name?: string }> {
+  /**
+   * Solo organizadores: marca entrada (true) o salida (false) por código.
+   * Si el código es de un director, entra o sale también todo su grupo inscrito.
+   */
+  async setPresence(opts: { live: boolean; code: string; camporeeId: string; title: string; inCamp: boolean }): Promise<GateResult> {
     const code = opts.code.trim().toUpperCase();
     if (!opts.live || !supabase) {
       const all = await storageService.get<DemoPresence>(DEMO_KEY, {});
-      all[code] = { camporeeId: opts.camporeeId, title: opts.title, status: opts.inCamp ? "in" : "out", at: new Date().toISOString() };
+      const at = new Date().toISOString();
+      const mark = (c: string) =>
+        (all[c.toUpperCase()] = { camporeeId: opts.camporeeId, title: opts.title, status: opts.inCamp ? "in" : "out", at });
+      mark(code);
+      const result: GateResult = { group: false, count: 1, skipped: [] };
+      if (code === DEMO_DIRECTOR_CODE) {
+        const members = await camporeeRosterService.demoEnrolledCodes(opts.camporeeId);
+        result.group = true;
+        result.name = "Josué Rodríguez";
+        result.club = "Leones de Judá";
+        for (const m of members) {
+          if (opts.inCamp && !m.active) {
+            result.skipped.push(m.name);
+            continue;
+          }
+          mark(m.code);
+          result.count += 1;
+        }
+      }
       await storageService.set(DEMO_KEY, all);
       emit();
-      return {};
+      camporeeRosterService.emit();
+      return result;
     }
     const { data, error } = await supabase.rpc("set_camporee_presence", { p_code: code, p_camporee: opts.camporeeId, p_in: opts.inCamp });
     if (error) throw error;
     emit();
-    return { name: (data as { full_name?: string } | null)?.full_name };
+    camporeeRosterService.emit();
+    const d = (data ?? {}) as { full_name?: string; group?: boolean; club?: string; count?: number; skipped?: string[] };
+    return { name: d.full_name, group: !!d.group, club: d.club, count: d.count ?? 1, skipped: d.skipped ?? [] };
   },
 
   /** Escucha cambios del propio estado en tiempo real (cuando el organizador escanea). */

@@ -17,7 +17,8 @@ import {
   Users,
 } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
-import { useUnreadMessages } from "../state/socialNav";
+import { useSocialCtx, useUnreadMessages } from "../state/socialNav";
+import { classService } from "../services/classService";
 import { useCamporeeModeSync } from "../state/camporeeMode";
 import { missionService } from "../services/missionService";
 import Animated, {
@@ -55,22 +56,53 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
     },
     { target: "profile", label: "Perfil", icon: UserRound, matches: ["profile", "settings"] },
   ],
+  // El director tiene todo lo del acampante más «Mi club» con sus funciones de director.
   club_director: [
-    { target: "director", label: "Inicio", icon: Home, matches: ["director", "home"] },
+    { target: "home", label: "Inicio", icon: Home, matches: ["home", "agenda"] },
     {
-      target: "director-club",
+      target: "director",
       label: "Mi club",
-      icon: Users,
-      matches: ["director-club", "club"],
+      icon: ShieldCheck,
+      matches: [
+        "director",
+        "director-club",
+        "director-manage",
+        "club-requests",
+        "camporee-roster",
+        "club",
+        "scanner",
+        "honor-award",
+      ],
     },
-    { target: "agenda", label: "Agenda", icon: CalendarDays, matches: ["agenda"] },
+    { target: "social", label: "Social", icon: Users, matches: ["social", "person", "chat"] },
     {
-      target: "director-manage",
-      label: "Gestión",
-      icon: LayoutGrid,
-      matches: ["director-manage", "food", "map", "ranking", "scanner", "honor-award"],
+      target: "explore",
+      label: "Explorar",
+      icon: Compass,
+      matches: [
+        "explore",
+        "ranks",
+        "class-card",
+        "specialties",
+        "specialty-workshops",
+        "ranking",
+        "passport",
+        "master-guide",
+        "community",
+        "food",
+        "map",
+        "devotional",
+        "lost",
+        "certificates",
+        "emergency",
+      ],
     },
-    { target: "profile", label: "Perfil", icon: UserRound, matches: ["profile", "settings"] },
+    {
+      target: "profile",
+      label: "Perfil",
+      icon: UserRound,
+      matches: ["profile", "credential", "attendance", "settings"],
+    },
   ],
   camper: [
     { target: "home", label: "Inicio", icon: Home, matches: ["home"] },
@@ -83,6 +115,7 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
       matches: [
         "explore",
         "ranks",
+        "class-card",
         "specialties",
         "specialty-workshops",
         "ranking",
@@ -208,6 +241,7 @@ export function RoleBasedLayout({
 }) {
   const {
     theme,
+    user,
     dark,
     screen,
     role,
@@ -221,6 +255,11 @@ export function RoleBasedLayout({
   const insets = useSafeAreaInsets();
   const unreadMessages = useUnreadMessages();
   useCamporeeModeSync();
+  // Si en el registro eligió clase y fotos de evidencia, se suben al entrar.
+  const socialCtx = useSocialCtx();
+  useEffect(() => {
+    classService.flushPending(socialCtx, user.email);
+  }, [socialCtx, user.email]);
   // Aviso cuando se cumple una misión diaria.
   useEffect(() => missionService.onChange((c) => c && notify(`Misión cumplida · +${c.xp} XP`)), [notify]);
   const pendingSync = offlineQueue.filter((o) => o.status === "pending").length;

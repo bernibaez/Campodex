@@ -21,6 +21,7 @@ import { FadeInView, PulseDot } from "../components/Motion";
 import { ProgressRing, SectionTitle } from "../components/ui";
 import { useCamporeeMode } from "../state/camporeeMode";
 import { CamporeeModeBanner } from "./CamporeeGate";
+import { DirectorHomeCard } from "./director/DirectorHomeCard";
 import { MissionsCard, ReflectionCard } from "../components/DailyUI";
 import {
   camporeeDay,
@@ -37,6 +38,7 @@ export function HomeScreen() {
   const {
     theme,
     user,
+    role,
     navigate,
     openOnMap,
     attendedCount,
@@ -194,7 +196,13 @@ export function HomeScreen() {
           <Text style={styles.passTitle}>Credencial digital</Text>
           <Text style={styles.passSub}>
             {user.uniqueCode} ·{" "}
-            {user.credentialStatus === "active" ? "Pase QR activo" : "Revisar estado"}
+            {user.credentialStatus === "active"
+              ? "Pase QR activo"
+              : user.credentialStatus === "pending"
+                ? "QR pendiente de aprobación"
+                : user.credentialStatus === "no_club"
+                  ? "Sin club · QR inactivo"
+                  : "QR inactivo · revisar"}
           </Text>
         </View>
         <ChevronRight size={18} color="rgba(247,248,245,0.65)" />
@@ -253,6 +261,8 @@ export function HomeScreen() {
           </Pressable>
         </View>
       </View>
+
+      {role === "club_director" && <DirectorHomeCard />}
 
       <CamporeeModeBanner />
 

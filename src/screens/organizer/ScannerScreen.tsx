@@ -16,6 +16,7 @@ import {
 } from "lucide-react-native";
 import { useAppState } from "../../state/AppState";
 import { isSupabaseConfigured } from "../../services/supabase";
+import { DEMO_DIRECTOR_CODE } from "../../services/camporeeRosterService";
 import { camporeeModeService } from "../../services/camporeeModeService";
 import { BottomSheet } from "../../components/BottomSheet";
 import { ScannerLaser } from "../../components/Motion";
@@ -59,7 +60,7 @@ export function ScannerScreen() {
       (r) => r.code.toUpperCase() === code.trim().toUpperCase() || r.name.toLowerCase() === code.trim().toLowerCase(),
     );
     const live = isSupabaseConfigured && !user.isDemoAccount;
-    if (!live && !person) {
+    if (!live && !person && code.trim().toUpperCase() !== DEMO_DIRECTOR_CODE) {
       setScanState("invalid");
       setLastPerson({ name: "Credencial no reconocida", code });
       return;
@@ -69,7 +70,23 @@ export function ScannerScreen() {
       .then((r) => {
         const name = r.name ?? person?.name ?? code;
         setScanState("success");
-        setSessionCount((c) => c + 1);
+        setSessionCount((c) => c + r.count);
+        if (r.group) {
+          // QR de director: entra o sale todo el grupo inscrito del club.
+          const others = r.count - 1;
+          const skipped = r.skipped.length ? ` · no entraron (QR inactivo): ${r.skipped.join(", ")}` : "";
+          setLastPerson({
+            name: `${r.club ?? "Club"} · ${r.count} persona${r.count === 1 ? "" : "s"}`,
+            code: person?.code ?? code,
+            club: `Director ${name} + ${others} inscrito${others === 1 ? "" : "s"}${skipped}`,
+          });
+          notify(
+            gateIn
+              ? `Entró el grupo de ${r.club ?? name}: ${r.count} persona${r.count === 1 ? "" : "s"}${r.skipped.length ? ` (${r.skipped.length} sin QR activo)` : ""}`
+              : `Salió el grupo de ${r.club ?? name}: ${r.count} persona${r.count === 1 ? "" : "s"}`,
+          );
+          return;
+        }
         setLastPerson({ name, code: person?.code ?? code, club: gateIn ? "Modo camporee activado" : "Salió del camporee" });
         notify(gateIn ? `${name} entró al camporee` : `${name} salió del camporee`);
       })
@@ -286,8 +303,8 @@ export function ScannerScreen() {
           </View>
           <Text style={{ fontSize: 11.5, color: "rgba(247,248,245,0.6)", textAlign: "center" }}>
             {gateIn
-              ? "Al escanear, la persona entra en modo camporee: se le activan el mapa, el ranking y las comidas."
-              : "Al escanear, se apaga su modo camporee."}
+              ? "Escanea el QR del director: entra con todos los inscritos de su club. También puedes escanear a alguien suelto."
+              : "Escanea el QR del director para que salga todo su grupo, o el de una persona sola."}
           </Text>
         </View>
       )}

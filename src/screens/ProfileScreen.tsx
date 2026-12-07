@@ -6,6 +6,7 @@ import {
   Building2,
   CalendarCheck,
   ChevronRight,
+  ClipboardList,
   FileBadge,
   History,
   Camera,
@@ -122,6 +123,12 @@ export function ProfileScreen() {
       title: "Especialidades",
       detail: `${completedSpecialtiesCount} aprobadas`,
       screen: "specialties" as const,
+    },
+    {
+      icon: ClipboardList,
+      title: "Mi tarjeta de clase",
+      detail: "Clase progresiva y puntos completados",
+      screen: "class-card" as const,
     },
     {
       icon: Medal,

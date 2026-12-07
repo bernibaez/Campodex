@@ -58,6 +58,7 @@ begin
   if not exists (select 1 from camporees where id = p_camporee) then
     raise exception 'Camporee desconocido' using errcode = 'P0002';
   end if;
+  -- (schema_inscritos.sql la redefine: exige QR activo y hace entrar al grupo del director.)
   insert into camporee_presence (camporee_id, profile_id, status, checked_in_at, checked_out_at, updated_by)
   values (p_camporee, v_id, case when p_in then 'in' else 'out' end, now(),
           case when p_in then null else now() end, auth.uid())

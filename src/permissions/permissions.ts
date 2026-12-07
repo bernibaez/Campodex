@@ -164,6 +164,11 @@ export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     "map.read",
     "emergencies.report",
     "reports.read_club",
+    // El director también es acampante: todo lo del acampante para sí mismo.
+    "attendance.read_own",
+    "master_guide.read_own",
+    "master_guide.submit_evidence",
+    "certificates.read_own",
   ]),
 
   camper: new Set<Permission>([
@@ -199,6 +204,8 @@ export const SCREEN_ACCESS_POLICY: Partial<
   director: { roles: ["club_director"] },
   "director-club": { roles: ["club_director"], permission: "clubs.manage_own" },
   "director-manage": { roles: ["club_director"], permission: "clubs.manage_own" },
+  "club-requests": { roles: ["club_director", "organizer"] },
+  "camporee-roster": { roles: ["club_director"], permission: "clubs.manage_own" },
   "master-guide": { roles: ["camper", "club_director", "organizer"] },
   "org-clubs": { roles: ["organizer"], permission: "clubs.create" },
   "honor-award": { roles: ["organizer", "club_director"], permission: "specialties.award" },
@@ -306,6 +313,6 @@ export function canAccessScreen(
 
 export function getDefaultHomeForRole(role: UserRole): Screen {
   if (role === "organizer") return "organizer";
-  if (role === "club_director") return "director";
+  // El director entra al Inicio del acampante (con su tarjeta de director arriba).
   return "home";
 }

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   AlertTriangle,
@@ -9,6 +9,8 @@ import {
   ShieldAlert,
   ShieldCheck,
   TentTree,
+  UserX,
+  Upload,
   X,
   XCircle,
 } from "lucide-react-native";
@@ -18,6 +20,9 @@ import { useAppState } from "../state/AppState";
 import type { CredentialStatus } from "../types";
 import { QrSvg } from "../components/QrSvg";
 import { Button, PageHeader } from "../components/ui";
+import { membershipService, type MyCredential } from "../services/membershipService";
+import { classService } from "../services/classService";
+import { isSupabaseConfigured } from "../services/supabase";
 
 const STATUS_META: Record<
   CredentialStatus,
@@ -34,8 +39,29 @@ const STATUS_META: Record<
     label: "PENDIENTE",
     bg: "#FBF3D5",
     fg: "#99720F",
-    note: "En espera de confirmación final por parte del director de club.",
+    note: "Tu director debe aprobar tu solicitud y la evidencia de tu clase.",
     icon: Clock,
+  },
+  no_club: {
+    label: "SIN CLUB",
+    bg: "rgba(247,248,245,0.16)",
+    fg: "#F7F8F5",
+    note: "No perteneces a ningún club. Pide a tu director que te agregue.",
+    icon: XCircle,
+  },
+  inactive: {
+    label: "INACTIVO",
+    bg: "#ECEEF1",
+    fg: "#4A525C",
+    note: "Tu director te marcó como inactivo. Habla con él para reactivarte.",
+    icon: ShieldAlert,
+  },
+  rejected: {
+    label: "RECHAZADO",
+    bg: "#FBECEC",
+    fg: "#C93B3B",
+    note: "Tu director rechazó la solicitud. Revisa el motivo y vuelve a intentarlo.",
+    icon: UserX,
   },
   expired: {
     label: "EXPIRADO",
@@ -57,7 +83,33 @@ export function CredentialScreen() {
   const { theme, user, offlineMode, setCredentialStatus, navigate } = useAppState();
   const [fullscreen, setFullscreen] = useState(false);
 
+  const live = isSupabaseConfigured && !user.isDemoAccount;
+  const [cred, setCred] = useState<MyCredential | null>(null);
+
+  // El estado real del QR lo decide la base de datos; se refresca al abrir y al cambiar algo.
+  useEffect(() => {
+    if (!live) return;
+    let alive = true;
+    const load = () =>
+      membershipService.myCredential(true).then((c) => {
+        if (!alive || !c) return;
+        setCred(c);
+        if (c.status !== user.credentialStatus) setCredentialStatus(c.status);
+      });
+    load();
+    const offA = membershipService.onChange(load);
+    const offB = classService.onChange(load);
+    return () => {
+      alive = false;
+      offA();
+      offB();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live]);
+
   const isActive = user.credentialStatus === "active";
+  const evidenceMissing =
+    user.credentialStatus === "pending" && (cred?.classStatus === "sin-evidencia" || cred?.classStatus === "rechazada");
   const { matrix, secondsLeft, payload, progressPct } = useDynamicQrMatrix(user.uniqueCode);
   const meta = STATUS_META[user.credentialStatus];
   const StatusIcon = meta.icon;
@@ -160,7 +212,38 @@ export function CredentialScreen() {
         </View>
       </View>
 
-      {/* Status Simulator */}
+      {!isActive && (
+        <View style={[styles.simBox, { backgroundColor: theme.surface, borderColor: theme.line, gap: 10 }]}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <StatusIcon size={16} color={theme.secondary} />
+            <Text style={{ fontSize: 14, fontWeight: "800", color: theme.ink, flex: 1 }}>Tu QR todavía no está activo</Text>
+          </View>
+          <Text style={{ fontSize: 12.5, color: theme.muted, lineHeight: 18 }}>
+            {user.credentialStatus === "pending"
+              ? evidenceMissing
+                ? "Falta la evidencia de tu clase (foto de la tarjeta firmada o del certificado). Súbela y tu director la revisará."
+                : cred?.membership === "pending"
+                  ? `Tu solicitud para entrar a ${user.clubName} está esperando al director del club.`
+                  : "Tu director está revisando la evidencia de tu clase."
+              : meta.note}
+          </Text>
+          {user.credentialStatus === "rejected" && cred?.note ? (
+            <Text style={{ fontSize: 12.5, color: theme.ink }}>
+              <Text style={{ fontWeight: "800" }}>Motivo: </Text>
+              {cred.note}
+            </Text>
+          ) : null}
+          {(evidenceMissing || user.credentialStatus === "rejected") && (
+            <Button fullWidth variant="soft" onPress={() => navigate("class-card")}>
+              <Upload size={15} color={theme.secondary} />
+              <Text style={{ color: theme.secondary, fontWeight: "700" }}>Ir a mi tarjeta de clase</Text>
+            </Button>
+          )}
+        </View>
+      )}
+
+      {/* Status Simulator (solo demo) */}
+      {!live && (
       <View
         style={[
           styles.simBox,
@@ -179,7 +262,9 @@ export function CredentialScreen() {
               ["active", "Activo"],
               ["pending", "Pendiente"],
               ["expired", "Expirado"],
-              ["unregistered", "No inscrito"],
+              ["no_club", "Sin club"],
+              ["inactive", "Inactivo"],
+              ["rejected", "Rechazado"],
             ] as [CredentialStatus, string][]
           ).map(([k, lbl]) => {
             const selected = user.credentialStatus === k;
@@ -209,6 +294,8 @@ export function CredentialScreen() {
           })}
         </View>
       </View>
+
+      )}
 
       <View
         style={[
@@ -250,7 +337,9 @@ export function CredentialScreen() {
             {user.clubName} · {user.uniqueCode}
           </Text>
           <View style={styles.fullQrBox}>
-            <QrSvg matrix={matrix} size={244} color="#102C36" />
+            <View style={{ opacity: isActive ? 1 : 0.32 }}>
+              <QrSvg matrix={matrix} size={244} color={isActive ? "#102C36" : "#5F7177"} />
+            </View>
             <Text style={[styles.payloadText, { marginTop: 10 }]}>{payload}</Text>
           </View>
           <Text style={styles.fullTimer}>

@@ -6,6 +6,7 @@ import {
   ChartNoAxesColumnIncreasing,
   ChefHat,
   ChevronRight,
+  ClipboardList,
   CircleAlert,
   Clock,
   FileBadge,
@@ -25,6 +26,8 @@ import { RankCard } from "../components/SocialUI";
 import { rankFor } from "../services/rankService";
 import { useMyXp } from "../state/socialNav";
 import { CamporeeModeBanner } from "./CamporeeGate";
+import { useMyClass } from "./ClassCardScreen";
+import { classById } from "../data/clasesProgresivas";
 
 export function ExploreScreen() {
   const {
@@ -44,6 +47,7 @@ export function ExploreScreen() {
   const xp = useMyXp();
   const myXpRank = rankFor(xp.total).rank;
   const [query, setQuery] = useState("");
+  const myClass = classById(useMyClass().state?.enrollment?.classId);
 
   const myRank = rankedClubs.findIndex((c) => c.name === user.clubName) + 1 || 4;
   const unlockedBadges = badges.filter((b) => b.unlocked).length;
@@ -63,6 +67,12 @@ export function ExploreScreen() {
   }, [clubMenus, user.clubId]);
 
   const experienceModules: FeatureCardItem[] = [
+    {
+      screen: "class-card",
+      title: "Mi tarjeta de clase",
+      description: myClass ? `${myClass.name} · tacha los puntos que completes` : "Elige tu clase: Amigo, Compañero, Explorador…",
+      icon: ClipboardList,
+    },
     {
       screen: "ranks",
       title: "Rangos y XP",

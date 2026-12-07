@@ -27,6 +27,7 @@ export function OrganizerClubsScreen() {
   const [name, setName] = useState("");
   const [type, setType] = useState<ClubType>("Conquistadores");
   const [churchId, setChurchId] = useState<string | null>(null);
+  const [director, setDirector] = useState("");
   const [busy, setBusy] = useState(false);
 
   const [query, setQuery] = useState("");
@@ -80,10 +81,12 @@ export function OrganizerClubsScreen() {
       if (!assocId) throw new Error("Elige la asociación.");
       if (zones.length > 0 && !zoneId) throw new Error("Elige la zona.");
       if (name.trim().length < 3) throw new Error("Escribe el nombre del club.");
-      await adminService.createClub({ associationId: assocId, zoneId, name, clubType: type, churchId });
+      if (director.trim().length < 4) throw new Error("Indica el director: su código (CQ-…, GM-…) o su correo.");
+      await adminService.createClubWithDirector({ associationId: assocId, zoneId, name, clubType: type, churchId, director });
       setName("");
+      setDirector("");
       setClubs(await catalogService.clubs(assocId, zoneId));
-    }, "Club creado y verificado");
+    }, "Club creado y director nombrado");
 
   const search = () =>
     run(async () => {
@@ -157,9 +160,22 @@ export function OrganizerClubsScreen() {
             onChange={setChurchId}
           />
         )}
+        <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.ink, marginTop: 4 }}>Director del club</Text>
+        <TextInput
+          value={director}
+          onChangeText={setDirector}
+          placeholder="Código (GM-2026-…) o correo del director"
+          placeholderTextColor={theme.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={inputStyle}
+        />
+        <Text style={{ fontSize: 11.5, color: theme.muted, lineHeight: 16 }}>
+          El director debe tener cuenta en CampoDex. Queda a cargo del club y aprueba a los miembros que se registren.
+        </Text>
         <Button fullWidth disabled={busy} onPress={createClub}>
           <Plus size={15} color={theme.primaryInk} />
-          <Text style={{ color: theme.primaryInk, fontWeight: "700" }}>Crear club verificado</Text>
+          <Text style={{ color: theme.primaryInk, fontWeight: "700" }}>Crear club y nombrar director</Text>
         </Button>
         {clubs.length > 0 && (
           <Text style={{ fontSize: 12, color: theme.muted }}>

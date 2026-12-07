@@ -48,6 +48,9 @@ import { SocialScreen } from "./src/screens/social/SocialScreen";
 import { PersonProfileScreen } from "./src/screens/social/PersonProfileScreen";
 import { ChatScreen } from "./src/screens/social/ChatScreen";
 import { RanksScreen } from "./src/screens/social/RanksScreen";
+import { ClassCardScreen } from "./src/screens/ClassCardScreen";
+import { ClubRequestsScreen } from "./src/screens/director/ClubRequestsScreen";
+import { CamporeeRosterScreen } from "./src/screens/director/CamporeeRosterScreen";
 import { CamporeeGate } from "./src/screens/CamporeeGate";
 import type { Screen } from "./src/types";
 
@@ -81,7 +84,7 @@ function ScreenRouter() {
     switch (current) {
       case "home":
         if (role === "organizer") return <OrganizerDashboardScreen />;
-        if (role === "club_director") return <DirectorDashboardScreen />;
+        // El director ve el Inicio del acampante; su panel está en «Mi club».
         return <HomeScreen />;
       case "agenda":
         return <AgendaScreen />;
@@ -142,6 +145,12 @@ function ScreenRouter() {
         return <ChatScreen />;
       case "ranks":
         return <RanksScreen />;
+      case "class-card":
+        return <ClassCardScreen />;
+      case "club-requests":
+        return <ClubRequestsScreen />;
+      case "camporee-roster":
+        return <CamporeeRosterScreen />;
       case "honor-award":
         return <HonorAwardScreen />;
       case "account-types":
