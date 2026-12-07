@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { BadgeCheck, CheckCircle2, Clock, QrCode, XCircle } from "lucide-react-native";
 import { useAppState } from "../state/AppState";
+import { agendaDays } from "../data/mockData";
 import {
   Button,
   Chip,
@@ -21,6 +22,7 @@ export function AttendanceScreen() {
     totalTrackedAttendance,
     navigate,
     setRole,
+    camporeePhase,
   } = useAppState();
   const [filter, setFilter] = useState<Filter>("Todas");
 
@@ -107,9 +109,24 @@ export function AttendanceScreen() {
         ]}
       >
         <SectionTitle title="Progreso por jornada" />
-        <ProgressBar value={100} label="Viernes 16 · Día 1" />
-        <ProgressBar value={pct} label="Sábado 17 · Día 2 (en curso)" />
-        <ProgressBar value={0} label="Domingo 18 · Día 3" />
+        {camporeePhase.phase === "live" || camporeePhase.phase === "finished" ? (
+          agendaDays.map((d, idx) => {
+            const ofDay = attendanceActivities.filter((a) => a.dayId === d.id);
+            const done = ofDay.filter((a) => a.attendanceStatus === "attended").length;
+            const isToday = camporeePhase.phase === "live" && camporeePhase.day === idx + 1;
+            return (
+              <ProgressBar
+                key={d.id}
+                value={ofDay.length ? Math.round((done / ofDay.length) * 100) : 0}
+                label={`${d.fullLabel.split(" · ")[0]} · Día ${idx + 1}${isToday ? " (en curso)" : ""}`}
+              />
+            );
+          })
+        ) : (
+          <Text style={{ fontSize: 12.5, color: theme.muted, lineHeight: 18 }}>
+            El camporee todavía no empieza: tu asistencia se registra cuando escanean tu QR en cada actividad.
+          </Text>
+        )}
       </View>
 
       <View style={styles.demoCard}>

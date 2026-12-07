@@ -14,6 +14,8 @@ import {
 } from "lucide-react-native";
 import { clubsCatalog, resolveCampImage } from "../data";
 import { useAppState } from "../state/AppState";
+import { currentDayId } from "../services/camporeePhase";
+import { agendaDays } from "../data/mockData";
 import { Button, PageHeader, SectionTitle } from "../components/ui";
 
 export function ClubScreen() {
@@ -28,17 +30,18 @@ export function ClubScreen() {
     clubAnnouncements,
     navigate,
     openOnMap,
+    camporeePhase,
   } = useAppState();
   const club = clubsCatalog.find((c) => c.id === user.clubId) || clubsCatalog[0];
   const rankIdx = rankedClubs.findIndex((c) => c.name === club.name);
-  const rankedClub = rankIdx >= 0 ? rankedClubs[rankIdx] : rankedClubs[0];
+  const rankedClub = rankIdx >= 0 ? rankedClubs[rankIdx] : null;
   const members = roster.filter((p) => p.club === club.name);
   const myAnnouncements = clubAnnouncements.filter((a) => a.clubId === club.id);
 
   const myCampSite =
     clubCampSites.find((s) => s.clubId === user.clubId) || clubCampSites[0];
   const todayMeals = clubMenus.filter(
-    (m) => (m.clubId === user.clubId || m.clubId === "cl-leones") && m.dayId === "day-2",
+    (m) => (m.clubId === user.clubId || m.clubId === "cl-leones") && m.dayId === currentDayId(camporeePhase),
   );
 
   return (
@@ -72,11 +75,11 @@ export function ClubScreen() {
             <Text style={styles.kpiLbl}>Presentes</Text>
           </View>
           <View style={styles.kpiCell}>
-            <Text style={styles.kpiVal}>{rankIdx >= 0 ? `${rankIdx + 1}.º` : "4.º"}</Text>
+            <Text style={styles.kpiVal}>{rankIdx >= 0 ? `${rankIdx + 1}.º` : "—"}</Text>
             <Text style={styles.kpiLbl}>Posición</Text>
           </View>
           <View style={styles.kpiCell}>
-            <Text style={[styles.kpiVal, { color: "#EFC43B" }]}>{rankedClub?.score ?? 918}</Text>
+            <Text style={[styles.kpiVal, { color: "#EFC43B" }]}>{rankedClub ? rankedClub.score : "—"}</Text>
             <Text style={styles.kpiLbl}>Puntos</Text>
           </View>
         </View>
@@ -179,7 +182,8 @@ export function ClubScreen() {
             </View>
             <View>
               <Text style={{ fontSize: 14, fontWeight: "700", color: theme.ink }}>
-                Hoy · Sábado 17
+                {camporeePhase.phase === "live" ? "Hoy" : "Primer día"} ·{" "}
+                {(agendaDays.find((d) => d.id === currentDayId(camporeePhase)) ?? agendaDays[0]).fullLabel.split(" · ")[0]}
               </Text>
               <Text style={{ fontSize: 11.5, color: theme.muted }}>
                 {myCampSite?.kitchenArea || "Cocina del club"}

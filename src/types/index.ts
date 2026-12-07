@@ -255,6 +255,8 @@ export interface CamporeeInfo {
   status?: "active" | "upcoming" | "finished";
   categories?: MemberCategory[];
   regulationsSummary?: string;
+  /** false si la asociación no ha anunciado ningún camporee (cuentas reales). */
+  announced?: boolean;
 }
 
 export type ActivityCategory =

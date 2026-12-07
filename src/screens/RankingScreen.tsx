@@ -24,7 +24,7 @@ const COMPETITIONS = [
 ];
 
 export function RankingScreen() {
-  const { theme, rankedClubs, user, role, navigate } = useAppState();
+  const { theme, rankedClubs, user, role, navigate, camporeePhase } = useAppState();
   const [compFilter, setCompFilter] = useState("Todas");
   const [selectedClubId, setSelectedClubId] = useState<string | null>(null);
 
@@ -46,7 +46,11 @@ export function RankingScreen() {
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
       <PageHeader
         title="Competencias y ranking"
-        subtitle="Clasificación en vivo"
+        subtitle={
+          camporeePhase.phase === "live"
+            ? `Solo clubes inscritos · Día ${camporeePhase.day} de ${camporeePhase.total}`
+            : "Resultados finales · clubes inscritos"
+        }
         back
       />
 
@@ -112,6 +116,13 @@ export function RankingScreen() {
       </ScrollView>
 
       <SectionTitle title="Clasificación general" />
+      {sorted.length === 0 && (
+        <Text style={{ fontSize: 13, color: theme.muted, lineHeight: 19 }}>
+          {rankedClubs.length === 0
+            ? "Todavía no hay clubes con la inscripción aprobada en este camporee."
+            : "Ningún club tiene resultados en esta competencia."}
+        </Text>
+      )}
       <View style={{ gap: 8 }}>
         {sorted.map((club, index) => {
           const rank = index + 1;

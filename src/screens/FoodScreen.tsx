@@ -16,6 +16,7 @@ import {
 import { agendaDays, CAMP_PHOTOS } from "../data";
 import { useDynamicQrMatrix } from "../hooks/useCamporeeHooks";
 import { useAppState } from "../state/AppState";
+import { currentDayId } from "../services/camporeePhase";
 import type { ClubMealEntry } from "../types";
 import { BottomSheet } from "../components/BottomSheet";
 import { QrSvg } from "../components/QrSvg";
@@ -34,10 +35,11 @@ export function FoodScreen() {
     clubMenus,
     addClubMealEntry,
     isClubLeader,
+    camporeePhase,
   } = useAppState();
 
   const [activeTab, setActiveTab] = useState<"club" | "central">("club");
-  const [selectedDay, setSelectedDay] = useState("day-2");
+  const [selectedDay, setSelectedDay] = useState(() => currentDayId(camporeePhase));
   const [passOpen, setPassOpen] = useState(false);
 
   // Leader menu editor modal state

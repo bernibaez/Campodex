@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { CalendarClock, Clock, MapPin, Plus, XCircle } from "lucide-react-native";
 import { agendaDays } from "../../data";
 import { useAppState } from "../../state/AppState";
+import { currentDayId } from "../../services/camporeePhase";
 import type { Activity, ActivityCategory } from "../../types";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button, Chip, PageHeader } from "../../components/ui";
@@ -17,10 +18,10 @@ const CATS: ActivityCategory[] = [
 ];
 
 export function OrganizerEventsScreen() {
-  const { theme, activities, createActivity, updateActivitySchedule, cancelActivity } =
+  const { theme, activities, createActivity, updateActivitySchedule, cancelActivity, camporeePhase } =
     useAppState();
 
-  const [selectedDay, setSelectedDay] = useState("day-2");
+  const [selectedDay, setSelectedDay] = useState(() => currentDayId(camporeePhase));
   const [createOpen, setCreateOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
 

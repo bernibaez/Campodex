@@ -22,7 +22,7 @@ const CRED_LABEL: Record<string, string> = {
  * en la puerta solo escanean el QR del director y entra todo el grupo.
  */
 export function CamporeeRosterScreen() {
-  const { theme, user, camporee, navigate, notify } = useAppState();
+  const { theme, user, camporee, navigate, notify, participatingClubIds, registrations } = useAppState();
   const ctx = useSocialCtx();
   const camps = useCamporees(user.associationId);
 
@@ -158,6 +158,17 @@ export function CamporeeRosterScreen() {
           </ScrollView>
         )}
         <Text style={{ color: theme.ink, fontWeight: "800", fontSize: 15 }}>{campTitle}</Text>
+        {campId === camporee.id && !participatingClubIds.includes(user.clubId) && (
+          <View style={[styles.notice, { backgroundColor: theme.accentSoft, borderColor: theme.line }]}>
+            <Text style={{ color: theme.ink, fontWeight: "800", fontSize: 13 }}>Tu club todavía no está inscrito en este camporee</Text>
+            <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 17 }}>
+              {registrations.some((r) => r.camporeeId === camporee.id && r.clubId === user.clubId && r.status === "pending")
+                ? "La inscripción está pendiente de aprobación de la organización."
+                : "Envía la inscripción del club."}{" "}
+              Puedes preparar la lista, pero en la puerta solo entran los clubes con la inscripción aprobada.
+            </Text>
+          </View>
+        )}
         {inside > 0 && <Text style={{ color: "#2E7D32", fontSize: 12.5, fontWeight: "700" }}>{inside} ya dentro del camporee</Text>}
 
         <SearchInput value={query} onChangeText={setQuery} placeholder="Buscar miembro" />
@@ -231,6 +242,7 @@ export function CamporeeRosterScreen() {
 }
 
 const styles = StyleSheet.create({
+  notice: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 4 },
   container: { padding: 18, paddingBottom: 160, gap: 12 },
   hero: { borderRadius: 18, padding: 14, flexDirection: "row", gap: 12, alignItems: "center" },
   qrBtn: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderRadius: 14, paddingVertical: 10 },

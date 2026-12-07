@@ -70,7 +70,8 @@ begin
   return jsonb_build_object('profile_id', v_id, 'full_name', v_name, 'status', case when p_in then 'in' else 'out' end);
 end $$;
 
--- ¿Estoy dentro de un camporee ahora? (se apaga solo un día después de que termina)
+-- ¿Estoy dentro de un camporee ahora? Solo durante sus fechas: antes de que
+-- empiece o después de que termine nadie está en modo camporee.
 create or replace function public.my_camporee_status() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('camporee_id', c.id, 'title', c.title, 'since', cp.checked_in_at)
@@ -78,7 +79,8 @@ language sql stable security definer set search_path = public as $$
     join camporees c on c.id = cp.camporee_id
    where cp.profile_id = auth.uid()
      and cp.status = 'in'
-     and coalesce(c.end_date, c.start_date + 7) + 1 >= public.today_rd()
+     and c.date_precision = 'day'
+     and public.today_rd() between c.start_date and coalesce(c.end_date, c.start_date)
    order by cp.checked_in_at desc
    limit 1
 $$;

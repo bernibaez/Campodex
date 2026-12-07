@@ -19,6 +19,8 @@ import {
   Users,
 } from "lucide-react-native";
 import { useAppState } from "../state/AppState";
+import { currentDayId } from "../services/camporeePhase";
+import { agendaDays } from "../data/mockData";
 import type { FeatureCardItem } from "../types";
 import { ListRow, PageHeader, SearchInput, SectionTitle } from "../components/ui";
 import { useCamporeeMode } from "../state/camporeeMode";
@@ -42,6 +44,7 @@ export function ExploreScreen() {
     lostItems,
     clubMenus,
     clubCampSites,
+    camporeePhase,
   } = useAppState();
   const camp = useCamporeeMode();
   const xp = useMyXp();
@@ -49,7 +52,7 @@ export function ExploreScreen() {
   const [query, setQuery] = useState("");
   const myClass = classById(useMyClass().state?.enrollment?.classId);
 
-  const myRank = rankedClubs.findIndex((c) => c.name === user.clubName) + 1 || 4;
+  const myRank = rankedClubs.findIndex((c) => c.name === user.clubName) + 1;
   const unlockedBadges = badges.filter((b) => b.unlocked).length;
   const activeSpecs = specialties.filter(
     (s) => s.enrolled && s.validationStatus !== "validated",
@@ -61,9 +64,9 @@ export function ExploreScreen() {
   );
 
   const todayClubMeals = useMemo(() => {
-    const exact = clubMenus.filter((m) => m.clubId === user.clubId && m.dayId === "day-2");
+    const exact = clubMenus.filter((m) => m.clubId === user.clubId && m.dayId === currentDayId(camporeePhase));
     if (exact.length > 0) return exact;
-    return clubMenus.filter((m) => m.clubId === "cl-leones" && m.dayId === "day-2");
+    return clubMenus.filter((m) => m.clubId === "cl-leones" && m.dayId === currentDayId(camporeePhase));
   }, [clubMenus, user.clubId]);
 
   const experienceModules: FeatureCardItem[] = [
@@ -102,7 +105,7 @@ export function ExploreScreen() {
     {
       screen: "ranking",
       title: "Competencias y ranking",
-      description: `${user.clubName} · ${myRank}.º lugar`,
+      description: myRank ? `${user.clubName} · ${myRank}.º lugar` : `${user.clubName} · no inscrito en este camporee`,
       icon: ChartNoAxesColumnIncreasing,
     },
     {
@@ -217,7 +220,7 @@ export function ExploreScreen() {
                     Cocina del club · {myCampSite?.parcelCode || "B-14"}
                   </Text>
                   <Text style={{ fontSize: 11.5, color: theme.muted }}>
-                    Sábado 17 · Toca para ver todos los días
+                    {(agendaDays.find((d) => d.id === currentDayId(camporeePhase)) ?? agendaDays[0]).fullLabel.split(" · ")[0]} · Toca para ver todos los días
                   </Text>
                 </View>
               </View>

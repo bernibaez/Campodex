@@ -30,6 +30,8 @@ import {
   mapLocations as initialMapLocations,
 } from "../data";
 import { storageService } from "../services/storageService";
+import { computeCamporeePhase, phaseActivities, type CamporeePhase } from "../services/camporeePhase";
+import { camporeeRosterService } from "../services/camporeeRosterService";
 import { authService } from "../services/authService";
 import {
   camporeeDay,
@@ -120,6 +122,12 @@ export interface AppStateValue {
   user: UserProfile;
   camporee: CamporeeInfo;
   updateCamporeeInfo: (patch: Partial<CamporeeInfo>) => boolean;
+  /** Fase real del camporee (anunciado, en curso, terminado) según la fecha de hoy. */
+  camporeePhase: CamporeePhase;
+  /** Solo demo: finge que hoy es ese día del camporee (null = fecha real). */
+  simulateCamporeeDay: (day: number | null) => void;
+  /** Clubes con la inscripción aprobada en el camporee: los únicos que compiten y suman puntos. */
+  participatingClubIds: string[];
 
   loginDemo: (initialRole?: UserRole) => void;
   completeAuth: (profile: UserProfile) => void;
@@ -497,7 +505,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setMapLocationsList(sMapLocs);
       setClubCampSites(sClubSites);
       setClubMenus(sClubMenus);
-      setRegistrations(sRegs);
+      // Inscripciones base de la demo que falten en datos guardados de versiones anteriores.
+      setRegistrations([
+        ...initialRegistrations.filter((r) => !sRegs.some((x) => x.id === r.id)),
+        ...sRegs,
+      ]);
       setEmergencyReports(sEmerg);
       setClubAnnouncements(sClubAnn);
       setClubEquipment(sClubEq);
@@ -782,7 +794,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hydrated || !isAuthenticated || user.isDemoAccount) return;
     const op = pickOperationalCamporee(user.associationId);
-    if (!op || op.id === camporee.id) return;
+    if (!op) {
+      // La asociación no ha anunciado ningún camporee: nadie puede estar en modo camporee.
+      setCamporee((prev) => (prev.announced === false ? prev : { ...prev, announced: false }));
+      return;
+    }
+    if (op.id === camporee.id && camporee.announced !== false) return;
     const days = op.end_date
       ? Math.round((new Date(op.end_date).getTime() - new Date(op.start_date).getTime()) / 86_400_000) + 1
       : 1;
@@ -798,6 +815,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       totalDays: days,
       currentDay: Math.max(1, Math.min(days, camporeeDay(op).day)),
       status: camporeeStatus(op) === "live" ? "active" : "upcoming",
+      announced: true,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, isAuthenticated, user.id, user.associationId]);
@@ -920,13 +938,70 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
+  // ---------- Fase del camporee (fecha real) ----------
+  const [demoSimDay, setDemoSimDay] = useState<number | null>(null);
+  const [clockTick, setClockTick] = useState(0);
+  useEffect(() => {
+    storageService.get<number | null>("demoSimDay", null).then((d) => setDemoSimDay(d ?? null));
+    const t = setInterval(() => setClockTick((n) => n + 1), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const camporeePhase = useMemo(
+    () => computeCamporeePhase(camporee, new Date(), user.isDemoAccount ? demoSimDay : null),
+    // clockTick: recalcula cada minuto (cambio de día y de actividad en curso).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [camporee, demoSimDay, user.isDemoAccount, clockTick],
+  );
+  const simulateCamporeeDay = (day: number | null) => {
+    if (!user.isDemoAccount) return;
+    setDemoSimDay(day);
+    void storageService.set("demoSimDay", day);
+    notify(day == null ? "Demo: fecha real" : `Demo: simulando el día ${day} del camporee`);
+  };
+  /** Las actividades nunca están «en curso» si el camporee no ha empezado. */
+  const phasedActivities = useMemo(() => phaseActivities(activities, camporeePhase), [activities, camporeePhase]);
+
+  // ---------- Clubes participantes ----------
+  const [liveParticipants, setLiveParticipants] = useState<{ id: string; name: string; association: string }[]>([]);
+  useEffect(() => {
+    if (!isAuthenticated || user.isDemoAccount || !isSupabaseConfigured) {
+      setLiveParticipants([]);
+      return;
+    }
+    let active = true;
+    camporeeRosterService.participatingClubs(camporee.id).then((list) => active && setLiveParticipants(list));
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, user.isDemoAccount, camporee.id, registrations]);
+  const participatingClubIds = useMemo(() => {
+    const ids = new Set(
+      registrations.filter((r) => r.camporeeId === camporee.id && r.status === "approved").map((r) => r.clubId),
+    );
+    liveParticipants.forEach((c) => ids.add(c.id));
+    return [...ids];
+  }, [registrations, camporee.id, liveParticipants]);
+  /** El ranking solo muestra a los clubes que participan (los demás no tienen puntos en este camporee). */
+  const visibleRankedClubs = useMemo(() => {
+    const ids = new Set(participatingClubIds);
+    const list = rankedClubs.filter((c) => ids.has(c.id));
+    for (const p of liveParticipants) {
+      if (!list.some((c) => c.id === p.id)) list.push(emptyRankedClub(p, list.length + 1));
+    }
+    // Antes de que empiece el camporee nadie tiene puntos.
+    if (camporeePhase.phase === "upcoming" || camporeePhase.phase === "none") {
+      return list.map((c, i) => ({ ...emptyRankedClub(c, i + 1), district: c.district, category: c.category }));
+    }
+    return list.sort((a, b) => b.score - a.score);
+  }, [rankedClubs, participatingClubIds, liveParticipants, camporeePhase.phase]);
+
   const attendanceActivities = useMemo(() => {
     const trackedIds = [101, 102, 103, 104, 105, 200, 201, 202, 203, 204];
-    const base = [...activities, initialAbsentActivity];
+    const base = phaseActivities([...activities, initialAbsentActivity], camporeePhase);
     return trackedIds
       .map((id) => base.find((a) => a.id === id))
       .filter((a): a is Activity => Boolean(a));
-  }, [activities]);
+  }, [activities, camporeePhase]);
 
   const attendedCount = useMemo(
     () => attendanceActivities.filter((a) => a.attendanceStatus === "attended").length,
@@ -1704,14 +1779,24 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       notify("No tienes autorización para registrar puntuaciones");
       return false;
     }
-    const nowLabel = `Sábado 17 · ${nowHHMM()}`;
+    if (camporeePhase.phase !== "live") {
+      notify("Solo se pueden dar puntos mientras el camporee está en curso");
+      return false;
+    }
+    const participant = visibleRankedClubs.find((c) => c.id === clubId);
+    if (!participant) {
+      notify("Ese club no está inscrito en este camporee");
+      return false;
+    }
+    const nowLabel = `Día ${camporeePhase.day} · ${nowHHMM()}`;
     const newEval: ClubEvaluation = {
       ...evaluation,
       id: `ev-${Date.now()}`,
       dateLabel: nowLabel,
       published: true,
     };
-    setRankedClubs((prev) => {
+    setRankedClubs((prevRaw) => {
+      const prev = prevRaw.some((c) => c.id === clubId) ? prevRaw : [...prevRaw, participant];
       const sortedBefore = [...prev].sort((a, b) => b.score - a.score);
       const rankBeforeMap = new Map(sortedBefore.map((c, idx) => [c.id, idx + 1]));
       const updated = prev.map((club) => {
@@ -2361,6 +2446,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const loginDemo = (initialRole: UserRole = "camper") => {
     const profile = demoProfilesByRole[initialRole];
+    if (camporee.id !== defaultCamporeeInfo.id || camporee.announced === false) setCamporee(defaultCamporeeInfo);
     setUser(profile);
     setRoleState(initialRole);
     setIsAuthenticated(true);
@@ -2464,6 +2550,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       user,
       camporee,
       updateCamporeeInfo,
+      camporeePhase,
+      simulateCamporeeDay,
+      participatingClubIds,
       loginDemo,
       completeAuth,
       logout,
@@ -2516,7 +2605,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         };
         notify(`Estado de tu QR: ${labels[status]}`);
       },
-      activities,
+      activities: phasedActivities,
       attendanceActivities,
       favorites,
       reminders,
@@ -2555,7 +2644,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       toggleSavePost,
       addCommentToPost,
       publishOfficialPost,
-      rankedClubs,
+      rankedClubs: visibleRankedClubs,
       recordClubEvaluation,
       requestScoreReview,
       badges,
@@ -2610,6 +2699,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       resetDemoData,
     }),
     [
+      camporeePhase,
+      phasedActivities,
+      visibleRankedClubs,
+      participatingClubIds,
       hydrated,
       theme,
       isAuthenticated,
@@ -2673,4 +2766,18 @@ export function useAppState() {
   const ctx = useContext(AppStateContext);
   if (!ctx) throw new Error("useAppState must be used inside AppStateProvider");
   return ctx;
+}
+
+function emptyRankedClub(c: { id: string; name: string; association: string }, rank: number): RankedClub {
+  return {
+    id: c.id,
+    name: c.name,
+    association: c.association,
+    district: "",
+    category: "Conquistadores",
+    score: 0,
+    previousRank: rank,
+    medals: { gold: 0, silver: 0, bronze: 0 },
+    evaluations: [],
+  };
 }
