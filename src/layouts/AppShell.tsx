@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Bell,
@@ -239,6 +239,9 @@ export function RoleBasedLayout({
   hideNav?: boolean;
   hideTopBar?: boolean;
 }) {
+  // Celulares angostos (≤ 360 px): la etiqueta del rol se reduce al ícono para que quepan los botones.
+  const { width } = useWindowDimensions();
+  const narrow = width <= 360;
   const {
     theme,
     user,
@@ -283,7 +286,7 @@ export function RoleBasedLayout({
       <StatusBar style={hideTopBar || dark ? "light" : "dark"} />
 
       {!hideTopBar && (
-        <View style={[styles.topbar, { backgroundColor: theme.bg }]}>
+        <View style={[styles.topbar, { backgroundColor: theme.bg }, narrow && { paddingHorizontal: 14 }]}>
           <Pressable onPress={() => navigate(getDefaultHomeForRole(role))}>
             <BrandMark />
           </Pressable>
@@ -292,12 +295,15 @@ export function RoleBasedLayout({
             {role !== "camper" && (
               <Pressable
                 onPress={() => navigate(getDefaultHomeForRole(role))}
+                accessibilityLabel={role === "organizer" ? "Organizador" : "Director"}
                 style={[styles.rolePill, { backgroundColor: theme.secondarySoft }]}
               >
                 <ShieldCheck size={12} color={theme.secondary} />
-                <Text style={[styles.rolePillText, { color: theme.secondary }]}>
-                  {role === "organizer" ? "Organizador" : "Director"}
-                </Text>
+                {!narrow && (
+                  <Text style={[styles.rolePillText, { color: theme.secondary }]}>
+                    {role === "organizer" ? "Organizador" : "Director"}
+                  </Text>
+                )}
               </Pressable>
             )}
 

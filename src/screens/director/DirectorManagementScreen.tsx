@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import {
   Award,
   Camera,
@@ -30,6 +30,7 @@ export function DirectorManagementScreen() {
     addClubEquipment,
     addClubBudgetEntry,
   } = useAppState();
+  const narrow = useWindowDimensions().width <= 360;
   const {
     club,
     ranked,
@@ -62,7 +63,8 @@ export function DirectorManagementScreen() {
         subtitle={`${club.name} · Administración interna`}
       />
 
-      <View style={[styles.seg, { backgroundColor: theme.surface2 }]}>
+      {/* En celulares angostos las 4 pestañas pasan a 2 filas para que no se monten. */}
+      <View style={[styles.seg, { backgroundColor: theme.surface2 }, narrow && styles.segWrap]}>
         {(
           [
             ["registrations", "Inscripción"],
@@ -76,9 +78,10 @@ export function DirectorManagementScreen() {
             <Pressable
               key={k}
               onPress={() => setTab(k)}
-              style={[styles.segBtn, active && { backgroundColor: theme.surface }]}
+              style={[styles.segBtn, narrow && styles.segBtnHalf, active && { backgroundColor: theme.surface }]}
             >
               <Text
+                numberOfLines={1}
                 style={{
                   fontSize: 11.5,
                   fontWeight: active ? "700" : "500",
@@ -446,6 +449,8 @@ export function DirectorManagementScreen() {
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 20, paddingTop: 8, gap: 14, paddingBottom: 32 },
   seg: { flexDirection: "row", padding: 3, borderRadius: 12 },
+  segWrap: { flexWrap: "wrap", rowGap: 3 },
+  segBtnHalf: { flexBasis: "50%", flexGrow: 0 },
   segBtn: {
     flex: 1,
     minHeight: 36,

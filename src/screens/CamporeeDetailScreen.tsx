@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import {
-  Dimensions,
   Image,
   ImageBackground,
   Linking,
@@ -13,8 +12,6 @@ import {
 } from "react-native";
 import {
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   Droplets,
   Images,
   Instagram,
@@ -28,6 +25,7 @@ import {
 import { useAppState } from "../state/AppState";
 import { Button, ListRow, PageHeader, SectionTitle } from "../components/ui";
 import { HERO_IMAGE } from "../data";
+import { PhotoCarousel } from "../components/PhotoCarousel";
 import {
   ASSOCIATION_CODES,
   ASSOCIATION_INSTAGRAM,
@@ -49,6 +47,7 @@ export function CamporeeDetailScreen() {
   const songs = useCamporeeSongs(c?.id ?? null);
   const countdown = useCountdown(c ? `${c.start_date}T00:00:00` : new Date().toISOString());
   const [viewer, setViewer] = useState<number | null>(null);
+  const [galIndex, setGalIndex] = useState(0);
 
   const groups = useMemo(() => {
     const by = (k: CamporeeSong["kind"]) => songs.filter((s) => s.kind === k);
@@ -93,7 +92,6 @@ export function CamporeeDetailScreen() {
   const userInstagram = ASSOCIATION_INSTAGRAM[user.associationId] ?? null;
   const igLink = instagram ?? (c.association_id === null ? userInstagram : null);
   const gallery = c.gallery ?? [];
-  const thumbSize = (Math.min(Dimensions.get("window").width, 720) - 40 - 16) / 3;
 
   const SongRow = ({ s }: { s: CamporeeSong }) => {
     const tag =
@@ -221,20 +219,24 @@ export function CamporeeDetailScreen() {
       {/* ---------- Galería ---------- */}
       <SectionTitle title={gallery.length ? `Galería (${gallery.length})` : "Galería"} />
       {gallery.length > 0 ? (
-        <View style={styles.grid}>
-          {gallery.map((uri, i) => (
-            <Pressable
-              key={uri}
-              onPress={() => setViewer(i)}
-              accessibilityRole="imagebutton"
-              accessibilityLabel={`Foto ${i + 1} de ${gallery.length}`}
-            >
-              <Image
-                source={{ uri }}
-                style={{ width: thumbSize, height: thumbSize, borderRadius: 10, backgroundColor: theme.surface2 }}
-              />
-            </Pressable>
-          ))}
+        <View style={{ gap: 8 }}>
+          {/* Desliza a la izquierda o a la derecha para cambiar de foto; tócala para verla grande. */}
+          <PhotoCarousel uris={gallery} index={galIndex} onIndexChange={setGalIndex} onPressItem={setViewer} />
+          {gallery.length > 1 && (
+            <View style={styles.grid}>
+              {gallery.map((uri, i) => (
+                <Pressable
+                  key={`${uri}-${i}`}
+                  onPress={() => setGalIndex(i)}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={`Mostrar foto ${i + 1} de ${gallery.length}`}
+                  style={[styles.thumb, { borderColor: i === galIndex ? theme.secondary : "transparent" }]}
+                >
+                  <Image source={{ uri }} style={[styles.thumbImg, { backgroundColor: theme.surface2 }]} />
+                </Pressable>
+              ))}
+            </View>
+          )}
         </View>
       ) : (
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, flexDirection: "row", gap: 10, alignItems: "center" }]}>
@@ -288,26 +290,24 @@ export function CamporeeDetailScreen() {
       <Modal visible={viewer !== null} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
         <View style={styles.viewer}>
           {viewer !== null && (
-            <Image source={{ uri: gallery[viewer] }} style={styles.viewerImg} resizeMode="contain" />
+            <View style={styles.viewerImg}>
+              <PhotoCarousel
+                uris={gallery}
+                index={viewer}
+                onIndexChange={(i) => {
+                  setViewer(i);
+                  setGalIndex(i);
+                }}
+                height="100%"
+                resizeMode="contain"
+                rounded={false}
+                dark
+              />
+            </View>
           )}
           <Pressable onPress={() => setViewer(null)} style={[styles.viewerBtn, { top: 40, right: 20 }]} accessibilityLabel="Cerrar">
             <X size={24} color="#FFFFFF" />
           </Pressable>
-          {viewer !== null && viewer > 0 && (
-            <Pressable onPress={() => setViewer(viewer - 1)} style={[styles.viewerBtn, { left: 16 }]} accessibilityLabel="Foto anterior">
-              <ChevronLeft size={28} color="#FFFFFF" />
-            </Pressable>
-          )}
-          {viewer !== null && viewer < gallery.length - 1 && (
-            <Pressable onPress={() => setViewer(viewer + 1)} style={[styles.viewerBtn, { right: 16 }]} accessibilityLabel="Foto siguiente">
-              <ChevronRight size={28} color="#FFFFFF" />
-            </Pressable>
-          )}
-          {viewer !== null && (
-            <Text style={styles.viewerCount}>
-              {viewer + 1} / {gallery.length}
-            </Text>
-          )}
         </View>
       </Modal>
     </ScrollView>
@@ -348,7 +348,10 @@ const styles = StyleSheet.create({
   infoLbl: { fontSize: 11, fontWeight: "700", letterSpacing: 0.4 },
   infoVal: { fontSize: 14, fontWeight: "600", marginTop: 1 },
   stat: { flex: 1, borderRadius: 14, borderWidth: 1, padding: 12, alignItems: "center" },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  // Miniaturas en 3 columnas que se ajustan al ancho disponible (sin huecos vacíos).
+  grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -3 },
+  thumb: { width: "33.333%", aspectRatio: 1, padding: 3, borderWidth: 2, borderRadius: 12 },
+  thumbImg: { width: "100%", height: "100%", borderRadius: 9 },
   groupTitle: { fontSize: 10.5, fontWeight: "800", letterSpacing: 0.8, marginTop: 4 },
   song: { flexDirection: "row", gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, alignItems: "center" },
   songThumb: { width: 96, height: 54, alignItems: "center", justifyContent: "center" },
@@ -381,5 +384,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  viewerCount: { position: "absolute", bottom: 40, color: "#FFFFFF", fontSize: 13, fontWeight: "600" },
 });
