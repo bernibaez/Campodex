@@ -74,13 +74,19 @@ export function HomeScreen() {
     activities.find((a) => a.status === "upcoming") ||
     activities[0];
 
-  const myClubRank = rankedClubs.findIndex((c) => c.name === user.clubName) + 1 || 4;
+  const myClubRank = rankedClubs.findIndex((c) => c.name === user.clubName) + 1;
   const inProgressSpecialties = specialties.filter(
     (s) => s.enrolled && s.validationStatus !== "validated",
   ).length;
   const featuredPost = posts[0];
   const remaining = Math.max(0, totalTrackedAttendance - attendedCount);
   const isNow = currentActivity.status === "now";
+  // Antes del camporee la tarjeta anuncia su primera actividad; si no hay camporee o ya terminó, no se muestra.
+  const showActivity = camp.phase.phase === "live" || camp.phase.phase === "upcoming";
+  const activityEyebrow =
+    camp.phase.phase === "live"
+      ? `${isNow ? "EN CURSO" : "PRÓXIMA"} · ${currentActivity.time} – ${currentActivity.endTime}`
+      : `AL EMPEZAR EL CAMPOREE · ${currentActivity.dayLabel.toUpperCase()} · ${currentActivity.time}`;
 
   return (
     <ScrollView
@@ -209,6 +215,7 @@ export function HomeScreen() {
       </Pressable>
 
       {/* Current / Next Activity — Clean Light Surface */}
+      {showActivity && (
       <View
         style={[
           styles.activityCard,
@@ -236,7 +243,7 @@ export function HomeScreen() {
                   { color: isNow ? theme.amber : theme.secondary },
                 ]}
               >
-                {isNow ? "EN CURSO" : "PRÓXIMA"} · {currentActivity.time} – {currentActivity.endTime}
+                {activityEyebrow}
               </Text>
             </View>
             {camp.unlocked && (
@@ -261,6 +268,7 @@ export function HomeScreen() {
           </Pressable>
         </View>
       </View>
+      )}
 
       {role === "club_director" && <DirectorHomeCard />}
 
@@ -310,7 +318,7 @@ export function HomeScreen() {
             ...(camp.unlocked
               ? [
                   { screen: "map" as const, title: "Mapa", sub: "Zonas del camporee", icon: Map, accent: false },
-                  { screen: "ranking" as const, title: "Ranking", sub: `Tu club: ${myClubRank}.º lugar`, icon: Trophy, accent: true },
+                  { screen: "ranking" as const, title: "Ranking", sub: myClubRank ? `Tu club: ${myClubRank}.º lugar` : "Tu club no compite", icon: Trophy, accent: true },
                 ]
               : [
                   { screen: "social" as const, title: "Social", sub: "Amigos y mensajes", icon: Users, accent: false },

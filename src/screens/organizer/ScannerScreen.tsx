@@ -17,6 +17,7 @@ import {
 import { useAppState } from "../../state/AppState";
 import { isSupabaseConfigured } from "../../services/supabase";
 import { DEMO_DIRECTOR_CODE } from "../../services/camporeeRosterService";
+import { phaseLabel } from "../../services/camporeePhase";
 import { camporeeModeService } from "../../services/camporeeModeService";
 import { BottomSheet } from "../../components/BottomSheet";
 import { ScannerLaser } from "../../components/Motion";
@@ -38,7 +39,17 @@ export function ScannerScreen() {
     notify,
     offlineMode,
     camporee,
+    camporeePhase,
+    participatingClubIds,
+    registrations,
   } = useAppState();
+  const campLive = camporeePhase.phase === "live";
+  const closedReason =
+    camporeePhase.phase === "none"
+      ? "No hay ningún camporee anunciado"
+      : camporeePhase.phase === "upcoming"
+        ? `${camporee.name} todavía no empieza (${phaseLabel(camporeePhase, camporee.datesLabel).toLowerCase()})`
+        : `${camporee.name} ya terminó`;
   const [scanState, setScanState] = useState<ScanStatus>("idle");
   const [mode, setMode] = useState<"gate" | "entry" | "exit" | "specialty">(role === "organizer" ? "gate" : "entry");
   // Puerta del camporee: "llega" activa el modo camporee de la persona, "se va" lo apaga.
@@ -55,15 +66,30 @@ export function ScannerScreen() {
     role === "club_director" ? roster.filter((r) => r.clubId === user.clubId) : roster;
   const enrolledSpecialties = specialties.filter((s) => s.enrolled && s.enrollment);
 
+  const reject = (name: string, code: string) => {
+    setScanState("invalid");
+    setLastPerson({ name, code });
+    notify(name);
+  };
+
   const runGate = (code: string) => {
+    // La puerta solo abre durante las fechas del camporee anunciado.
+    if (gateIn && !campLive) return reject(closedReason, code);
     const person = roster.find(
       (r) => r.code.toUpperCase() === code.trim().toUpperCase() || r.name.toLowerCase() === code.trim().toLowerCase(),
     );
     const live = isSupabaseConfigured && !user.isDemoAccount;
-    if (!live && !person && code.trim().toUpperCase() !== DEMO_DIRECTOR_CODE) {
+    const isDemoDirector = code.trim().toUpperCase() === DEMO_DIRECTOR_CODE;
+    if (!live && !person && !isDemoDirector) {
       setScanState("invalid");
       setLastPerson({ name: "Credencial no reconocida", code });
       return;
+    }
+    // Demo: solo entran los clubes con la inscripción aprobada (la base de datos lo exige en cuentas reales).
+    const clubId = isDemoDirector ? "cl-leones" : person?.clubId;
+    if (!live && gateIn && clubId && clubId !== "cl-staff" && !participatingClubIds.includes(clubId)) {
+      const clubName = person?.club ?? registrations.find((r) => r.clubId === clubId)?.clubName ?? "Su club";
+      return reject(`${clubName} no está inscrito en este camporee`, code);
     }
     camporeeModeService
       .setPresence({ live, code: person?.code ?? code, camporeeId: camporee.id, title: camporee.name, inCamp: gateIn })
@@ -99,6 +125,9 @@ export function ScannerScreen() {
 
   const runValidation = (code: string) => {
     if (mode === "gate") return runGate(code);
+    // La asistencia a eventos del camporee solo existe mientras el camporee está en curso
+    // (el director sí puede pasar lista en las reuniones de su club cualquier día).
+    if (role === "organizer" && (mode === "entry" || mode === "exit") && !campLive) return reject(closedReason, code);
     const upper = code.trim().toUpperCase();
     // Auto-detecta QR de especialidad (SP-... o CAMPODEX:SP|...) o modo especialidad activo
     if (
@@ -301,6 +330,11 @@ export function ScannerScreen() {
               </Pressable>
             ))}
           </View>
+          {!campLive && (
+            <Text style={{ fontSize: 12, color: "#EFC43B", textAlign: "center", fontWeight: "700" }}>
+              Puerta cerrada: {closedReason}. Solo se puede marcar la salida.
+            </Text>
+          )}
           <Text style={{ fontSize: 11.5, color: "rgba(247,248,245,0.6)", textAlign: "center" }}>
             {gateIn
               ? "Escanea el QR del director: entra con todos los inscritos de su club. También puedes escanear a alguien suelto."
@@ -345,7 +379,7 @@ export function ScannerScreen() {
             <View style={{ alignItems: "center", gap: 6 }}>
               <XCircle size={50} color="#E66060" />
               <Text style={{ color: "#E66060", fontSize: 15.5, fontWeight: "700" }}>
-                Credencial inválida
+                {mode === "gate" && lastPerson?.name !== "Credencial no reconocida" ? "No puede entrar" : "Credencial inválida"}
               </Text>
             </View>
           )}

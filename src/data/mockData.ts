@@ -41,7 +41,7 @@ export const camporeeInfo: CamporeeInfo = {
   association: "Central Dominicana",
   datesLabel: "16 – 19 de julio, 2027",
   startIso: "2027-07-16T18:00:00-04:00",
-  currentDay: 2,
+  currentDay: 1,
   totalDays: 4,
   participantsCount: 1240,
   clubsCount: 86,
@@ -49,7 +49,7 @@ export const camporeeInfo: CamporeeInfo = {
   associationsCount: 4,
   registrationsOpen: true,
   maxCapacity: 1500,
-  status: "active",
+  status: "upcoming",
   categories: ["Aventurero", "Conquistador", "Guía Mayor"],
   regulationsSummary:
     "Reglamento Oficial 2027: Uniforme de gala para cultos, registro QR obligatorio por actividad y política de protección al menor vigente.",
@@ -1913,6 +1913,21 @@ export const initialMasterGuideRequirements: MasterGuideRequirement[] = [
 
 export const initialRegistrations: RegistrationRequest[] = [
   {
+    id: "reg-0",
+    camporeeId: "cc-firmes-2027",
+    clubId: "cl-leones",
+    clubName: "Leones de Judá",
+    associationName: "Central Dominicana",
+    submittedBy: "Josué Rodríguez",
+    memberCount: 24,
+    memberNames: ["Delegación principal (24 integrantes)"],
+    documentsReady: true,
+    paymentStatus: "Verificado",
+    status: "approved",
+    submittedAt: "2 jun · 10:20",
+    reviewedBy: "Carlos Méndez",
+  },
+  {
     id: "reg-1",
     camporeeId: "cc-firmes-2027",
     clubId: "cl-leones",
@@ -1954,7 +1969,7 @@ export const initialRegistrations: RegistrationRequest[] = [
     documentsReady: true,
     paymentStatus: "Verificado",
     status: "approved",
-    submittedAt: "Vie 16 · 13:10",
+    submittedAt: "28 may · 13:10",
     reviewedBy: "Carlos Méndez",
   },
 ];

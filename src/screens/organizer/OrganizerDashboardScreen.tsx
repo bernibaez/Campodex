@@ -19,6 +19,8 @@ import {
 import { useAppState } from "../../state/AppState";
 import { useCurrentCamporee } from "../../hooks/useCurrentCamporee";
 import { ProgressBar, SectionTitle } from "../../components/ui";
+import { CamporeeModeBanner } from "../CamporeeGate";
+import { phaseLabel } from "../../services/camporeePhase";
 
 export function OrganizerDashboardScreen() {
   const {
@@ -31,7 +33,10 @@ export function OrganizerDashboardScreen() {
     rankedClubs,
     registrations,
     emergencyReports,
+    camporeePhase,
+    participatingClubIds,
   } = useAppState();
+  const campLive = camporeePhase.phase === "live";
   const { camporee, pendingRegistrationsCount, openIncidentsCount } = useCurrentCamporee();
 
   const checkedInRoster = roster.filter((r) => r.checkedIn).length;
@@ -58,10 +63,12 @@ export function OrganizerDashboardScreen() {
           </View>
           <Text style={[styles.title, { color: theme.ink }]}>{camporee.name}</Text>
           <Text style={[styles.subtitle, { color: theme.muted }]}>
-            Día {camporee.currentDay} de {camporee.totalDays} · {camporee.associationsCount || 4} asociaciones · {camporee.location.split(" · ")[0]}
+            {phaseLabel(camporeePhase, camporee.datesLabel)} · {camporee.location.split(" · ")[0]}
           </Text>
         </View>
       </View>
+
+      <CamporeeModeBanner />
 
       {/* Clean 2x2 Key Indicators */}
       <View style={styles.kpiGrid}>
@@ -71,16 +78,14 @@ export function OrganizerDashboardScreen() {
             {camporee.participantsCount.toLocaleString("es-DO")}
           </Text>
           <Text style={[styles.kpiMeta, { color: theme.secondary }]}>
-            {attendancePct}% asistencia hoy
+            {campLive ? `${attendancePct}% asistencia hoy` : "Asistencia al empezar el camporee"}
           </Text>
         </View>
 
         <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-          <Text style={[styles.kpiLabel, { color: theme.muted }]}>CLUBES</Text>
-          <Text style={[styles.kpiVal, { color: theme.ink }]}>{camporee.clubsCount}</Text>
-          <Text style={[styles.kpiMeta, { color: theme.muted }]}>
-            {camporee.districtsCount} distritos · {camporee.associationsCount || 4} asoc.
-          </Text>
+          <Text style={[styles.kpiLabel, { color: theme.muted }]}>CLUBES INSCRITOS</Text>
+          <Text style={[styles.kpiVal, { color: theme.ink }]}>{participatingClubIds.length}</Text>
+          <Text style={[styles.kpiMeta, { color: theme.muted }]}>Con inscripción aprobada</Text>
         </View>
 
         <Pressable
@@ -128,7 +133,9 @@ export function OrganizerDashboardScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.scanEyebrow}>CONTROL DE ASISTENCIA</Text>
           <Text style={styles.scanTitle}>Escanear credenciales CampID</Text>
-          <Text style={styles.scanSub}>Entrada/salida · Prevención de duplicados</Text>
+          <Text style={styles.scanSub}>
+            {campLive ? "Puerta y eventos · Prevención de duplicados" : "Puerta cerrada hasta que empiece el camporee"}
+          </Text>
         </View>
         <ChevronRight size={18} color="rgba(247,248,245,0.65)" />
       </Pressable>
@@ -258,14 +265,23 @@ export function OrganizerDashboardScreen() {
           </Pressable>
         </View>
 
-        <ProgressBar value={attendancePct} label="Asistencia general del sábado" />
-        <ProgressBar value={92} label="Clubes acreditados con inspección" />
+        {campLive ? (
+          <ProgressBar value={attendancePct} label={`Asistencia general · día ${camporeePhase.day}`} />
+        ) : (
+          <Text style={{ fontSize: 12.5, color: theme.muted, lineHeight: 18 }}>
+            La asistencia y los puntos empiezan a contar cuando el camporee esté en curso.
+          </Text>
+        )}
 
         <View style={[styles.summaryFooter, { borderTopColor: theme.line }]}>
           <View style={styles.summaryChip}>
             <Trophy size={13} color={theme.amber} />
             <Text style={{ fontSize: 12, color: theme.ink, fontWeight: "600" }}>
-              Líder: {topClub?.name} ({topClub?.score} pts)
+              {campLive || camporeePhase.phase === "finished"
+                ? topClub
+                  ? `Líder: ${topClub.name} (${topClub.score} pts)`
+                  : "Sin clubes inscritos"
+                : `${participatingClubIds.length} clubes inscritos`}
             </Text>
           </View>
           <View style={styles.summaryChip}>

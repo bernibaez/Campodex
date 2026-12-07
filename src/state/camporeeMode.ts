@@ -37,7 +37,7 @@ export function useCamporeeModeSync() {
 }
 
 export function useCamporeeMode() {
-  const { role } = useAppState();
+  const { role, camporeePhase } = useAppState();
   const [, force] = useState(0);
   useEffect(() => {
     const fn = () => force((n) => n + 1);
@@ -46,10 +46,17 @@ export function useCamporeeMode() {
       subs.delete(fn);
     };
   }, []);
-  /** Los organizadores siempre ven las funciones del camporee (las administran). */
-  const unlocked = current.inCamp || role === "organizer";
+  // Sin camporee anunciado o fuera de sus fechas nadie está en modo camporee,
+  // aunque quede guardada una entrada antigua en la puerta.
+  const live = camporeePhase.phase === "live";
+  const inCamp = live && current.inCamp;
+  /** El organizador no necesita que lo escaneen, pero solo mientras el camporee está en curso. */
+  const unlocked = live && (inCamp || role === "organizer");
   return {
     ...current,
+    inCamp,
+    live,
+    phase: camporeePhase,
     unlocked,
     /** ¿Esta pantalla está disponible ahora? */
     allows: (screen: Screen) => unlocked || !CAMPOREE_ONLY_SCREENS.includes(screen),

@@ -40,3 +40,40 @@ Después de actualizar el código hay que volver a ejecutar `supabase/setup.sql`
 
 - La lista se guarda en el dispositivo (`demo_camp_roster_<camporee>`).
 - El código de director de prueba es `DIR-2027-0115` (Josué Rodríguez, Leones de Judá). Escanéalo como organizador en la puerta para ver la entrada en grupo.
+
+## Cuándo existe el modo camporee
+
+El modo camporee depende de la **fecha real** (hora de República Dominicana), no de que alguien lo active:
+
+| Fase | Cuándo | Qué pasa |
+|---|---|---|
+| Sin camporee | La asociación no ha anunciado ninguno | Nadie está en modo camporee. Inicio dice «No hay ningún camporee anunciado» |
+| Próximo | Anunciado, pero no ha llegado la fecha | Inicio muestra «Faltan N días». La agenda no tiene nada «en curso» y nadie tiene asistencia. La puerta está cerrada y no se dan puntos |
+| En curso | Entre la fecha de inicio y la de fin | «Día X de Y». El acampante entra en modo camporee cuando lo escanean en la puerta. El organizador lo tiene activo sin que lo escaneen |
+| Terminado | Después de la fecha de fin | El modo camporee se apaga para todos. Los resultados quedan cerrados |
+
+- Las actividades de la agenda se marcan como terminadas, en curso o próximas según el día y la hora.
+- El mapa, el ranking, las comidas, los objetos perdidos y los talleres solo se abren con el camporee en curso, también para el organizador.
+
+## Clubes participantes y puntos
+
+- Un club **participa** en un camporee cuando su inscripción (*Gestión › Inscripciones*) está **aprobada** por la organización.
+- Solo los clubes participantes aparecen en el ranking y en *Evaluar*, y solo ellos reciben puntos.
+- Los puntos solo se pueden dar mientras el camporee está en curso. Antes de que empiece, todos los clubes inscritos están en 0.
+- En la puerta solo entran miembros de clubes participantes (los organizadores no necesitan club).
+- El director puede preparar la lista de inscritos antes de que aprueben su club. La pantalla le avisa que su club todavía no está inscrito.
+
+En la base de datos (`schema_inscritos.sql`):
+
+| Pieza | Qué hace |
+|---|---|
+| `camporee_is_live(camporee)` | ¿Hoy está entre la fecha de inicio y la de fin? |
+| `club_in_camporee(camporee, club)` | ¿El club tiene la inscripción aprobada? |
+| `camporee_participating_clubs(camporee)` | Lista de clubes participantes (para el ranking) |
+| Trigger `competition_scores_guard` | Rechaza puntos fuera de las fechas o para clubes no inscritos |
+| `set_camporee_presence` | La puerta solo abre en las fechas y solo para clubes inscritos |
+| `my_camporee_status` | Solo devuelve «dentro» durante las fechas del camporee |
+
+## Simular la fecha en la demo
+
+En la demo, el camporee de prueba (*Firmes en la Fe 2027*, 16–19 de julio de 2027) todavía no ha empezado, así que todo está apagado. Para probar el modo camporee, entra como **Organizador** y, en Inicio, usa **Demo · Simular fecha** (Día 1 a Día 4). **Fecha real** lo devuelve a la fecha de hoy. La simulación solo existe en la cuenta demo.

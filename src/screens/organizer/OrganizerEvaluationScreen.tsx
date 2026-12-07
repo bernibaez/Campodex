@@ -4,6 +4,7 @@ import { BookOpen, CheckCircle2, Plus, QrCode, Sparkles, Users } from "lucide-re
 import { useAppState } from "../../state/AppState";
 import { Button, PageHeader, SectionTitle } from "../../components/ui";
 import { SpecialtyPublisherForm } from "../../components/SpecialtyPublisherForm";
+import { phaseLabel } from "../../services/camporeePhase";
 
 export function OrganizerEvaluationScreen() {
   const {
@@ -15,9 +16,14 @@ export function OrganizerEvaluationScreen() {
     validateSpecialtyAttendanceByQr,
     navigate,
     notify,
+    camporee,
+    camporeePhase,
   } = useAppState();
+  const campLive = camporeePhase.phase === "live";
   const [tab, setTab] = useState<"competitions" | "specialties">("competitions");
-  const [clubId, setClubId] = useState("cl-leones");
+  // rankedClubs ya trae solo los clubes con la inscripción aprobada en este camporee.
+  const [clubId, setClubId] = useState(rankedClubs[0]?.id ?? "");
+  const selectedId = rankedClubs.some((c) => c.id === clubId) ? clubId : (rankedClubs[0]?.id ?? "");
   const [score, setScore] = useState(96);
   const [showPublishForm, setShowPublishForm] = useState(false);
   const [qrInput, setQrInput] = useState("");
@@ -49,9 +55,33 @@ export function OrganizerEvaluationScreen() {
         ))}
       </View>
 
-      {tab === "competitions" ? (
+      {tab === "competitions" && !campLive ? (
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-          <Text style={{ fontSize: 14, fontWeight: "700", color: theme.ink }}>Selecciona club</Text>
+          <Text style={{ fontSize: 14.5, fontWeight: "800", color: theme.ink }}>Las competencias aún no están abiertas</Text>
+          <Text style={{ fontSize: 13, color: theme.muted, lineHeight: 19 }}>
+            {camporeePhase.phase === "none"
+              ? "No hay ningún camporee anunciado. Los puntos solo se dan durante un camporee."
+              : camporeePhase.phase === "finished"
+                ? `${camporee.name} ya terminó: los resultados quedaron cerrados.`
+                : `${camporee.name} (${camporee.datesLabel}) todavía no empieza: ${phaseLabel(camporeePhase).toLowerCase()}. Podrás calificar a los clubes inscritos durante esos días.`}
+          </Text>
+          <Text style={{ fontSize: 12.5, color: theme.muted }}>
+            Clubes inscritos: {rankedClubs.length ? rankedClubs.map((c) => c.name).join(", ") : "ninguno todavía"}
+          </Text>
+        </View>
+      ) : tab === "competitions" && rankedClubs.length === 0 ? (
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <Text style={{ fontSize: 14.5, fontWeight: "800", color: theme.ink }}>Ningún club inscrito</Text>
+          <Text style={{ fontSize: 13, color: theme.muted, lineHeight: 19 }}>
+            Solo compiten los clubes con la inscripción aprobada. Apruébalas en Gestión › Inscripciones.
+          </Text>
+          <Button fullWidth variant="secondary" onPress={() => navigate("org-manage")}>
+            Ver inscripciones
+          </Button>
+        </View>
+      ) : tab === "competitions" ? (
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <Text style={{ fontSize: 14, fontWeight: "700", color: theme.ink }}>Clubes inscritos · Día {camporeePhase.day}</Text>
           <View style={{ gap: 8 }}>
             {rankedClubs.map((c) => (
               <Pressable
@@ -60,8 +90,8 @@ export function OrganizerEvaluationScreen() {
                 style={[
                   styles.optRow,
                   {
-                    backgroundColor: clubId === c.id ? theme.secondarySoft : theme.bg,
-                    borderColor: clubId === c.id ? theme.secondary : theme.line,
+                    backgroundColor: selectedId === c.id ? theme.secondarySoft : theme.bg,
+                    borderColor: selectedId === c.id ? theme.secondary : theme.line,
                   },
                 ]}
               >
@@ -95,7 +125,7 @@ export function OrganizerEvaluationScreen() {
           <Button
             fullWidth
             onPress={() =>
-              recordClubEvaluation(clubId, {
+              recordClubEvaluation(selectedId, {
                 competition: "Nudos y pionerismo",
                 totalScore: score,
                 maxScore: 100,

@@ -7,7 +7,62 @@
 --  · En la puerta basta con escanear el QR del DIRECTOR: entran (o salen)
 --    él y todos los inscritos de su club para ese camporee.
 --  · Escanear a un acampante suelto sigue funcionando como antes.
+--  · La puerta solo abre durante las fechas del camporee, y solo para
+--    clubes con la inscripción aprobada (camporee_registrations).
+--  · Los puntos (competition_scores) solo se dan mientras el camporee está
+--    en curso y solo a clubes inscritos.
 -- =====================================================================
+
+-- ---------- ¿El camporee está en curso? ¿El club participa? -------------
+create or replace function public.camporee_is_live(p_camporee text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from camporees c
+     where c.id = p_camporee and c.date_precision = 'day'
+       and public.today_rd() between c.start_date and coalesce(c.end_date, c.start_date))
+$$;
+
+create or replace function public.club_in_camporee(p_camporee text, p_club uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from camporee_registrations r
+     where r.camporee_id = p_camporee and r.club_id = p_club and r.status = 'approved')
+$$;
+
+-- Clubes que participan (inscripción aprobada). slug = id del club en texto.
+create or replace function public.camporee_participating_clubs(p_camporee text)
+returns table (slug text, name text, association text)
+language sql stable security definer set search_path = public as $$
+  select c.id::text, c.name, a.name
+    from clubs c left join associations a on a.id = c.association_id
+   where public.club_in_camporee(p_camporee, c.id)
+   order by c.name
+$$;
+
+revoke all on function public.camporee_is_live(text), public.club_in_camporee(text, uuid),
+  public.camporee_participating_clubs(text) from public, anon;
+grant execute on function public.camporee_is_live(text), public.club_in_camporee(text, uuid),
+  public.camporee_participating_clubs(text) to authenticated;
+
+-- Puntos: solo durante el camporee y solo para clubes inscritos.
+create or replace function public.competition_scores_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_camp text;
+begin
+  select camporee_id into v_camp from competitions where id = new.competition_id;
+  if not public.camporee_is_live(v_camp) then
+    raise exception 'Solo se pueden dar puntos mientras el camporee está en curso' using errcode = '42501';
+  end if;
+  if not public.club_in_camporee(v_camp, new.club_id) then
+    raise exception 'Ese club no está inscrito en este camporee' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+drop trigger if exists competition_scores_guard on public.competition_scores;
+create trigger competition_scores_guard
+  before insert or update of competition_id, club_id, total_score, penalty on public.competition_scores
+  for each row execute function public.competition_scores_guard();
 
 create table if not exists public.camporee_club_roster (
   camporee_id text not null references public.camporees(id) on delete cascade,
@@ -112,6 +167,10 @@ begin
   if not exists (select 1 from camporees where id = p_camporee) then
     raise exception 'Camporee desconocido' using errcode = 'P0002';
   end if;
+  -- La puerta solo abre en las fechas del camporee (salir siempre se puede).
+  if p_in and not public.camporee_is_live(p_camporee) then
+    raise exception 'El camporee no está en curso: la puerta abre en sus fechas' using errcode = '42501';
+  end if;
 
   if p_in then
     v_st := public.credential_status(v_id);
@@ -123,6 +182,11 @@ begin
                   when 'rejected' then 'solicitud rechazada'
                   else v_st end
         using errcode = '42501';
+    end if;
+    -- Solo entran los clubes con la inscripción aprobada (los organizadores no tienen club que inscribir).
+    if v_role <> 'organizer' and (v_club is null or not public.club_in_camporee(p_camporee, v_club)) then
+      raise exception '% no está inscrito en este camporee',
+        coalesce((select name from clubs where id = v_club), 'Su club') using errcode = '42501';
     end if;
   end if;
 

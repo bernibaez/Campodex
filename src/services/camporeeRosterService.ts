@@ -93,6 +93,21 @@ export const camporeeRosterService = {
   },
 
   /** Demo: códigos de los inscritos (para que la puerta haga entrar al grupo). */
+  /**
+   * Clubes que participan en el camporee: los que tienen la inscripción aprobada
+   * por la organización. Solo cuentas reales (en la demo salen de las inscripciones locales).
+   */
+  async participatingClubs(camporeeId: string): Promise<{ id: string; name: string; association: string }[]> {
+    if (!supabase) return [];
+    const { data, error } = await supabase.rpc("camporee_participating_clubs", { p_camporee: camporeeId });
+    if (error || !Array.isArray(data)) return [];
+    return (data as { slug: string; name: string; association: string | null }[]).map((r) => ({
+      id: r.slug,
+      name: r.name,
+      association: r.association ?? "",
+    }));
+  },
+
   async demoEnrolledCodes(camporeeId: string): Promise<{ code: string; name: string; active: boolean }[]> {
     const rows = await camporeeRosterService.list(false, camporeeId);
     return rows.filter((r) => r.enrolled).map((r) => ({ code: r.uniqueCode, name: r.fullName, active: r.credential === "active" }));
