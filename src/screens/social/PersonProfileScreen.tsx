@@ -1,16 +1,20 @@
 import React, { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Ban, Check, Clock, Flag, MessageCircle, MoreHorizontal, UserMinus, UserPlus, X } from "lucide-react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Award, Ban, Check, Clock, Flag, Grid3X3, MessageCircle, MoreHorizontal, UserMinus, UserPlus, X } from "lucide-react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useAppState } from "../../state/AppState";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button, PageHeader } from "../../components/ui";
 import { Avatar, RankCard } from "../../components/SocialUI";
 import { HonorBadge } from "../../components/HonorBadge";
+import { PostCard } from "../../components/social/PostCard";
+import { CommentsSheet } from "../../components/social/CommentsSheet";
+import { resolveCampImage } from "../../data/camporeePhotos";
 import { findHonor, honorsByCategory, useMemberHonors, type Honor } from "../../services/honorService";
 import { computeXp, rankFor } from "../../services/rankService";
 import { friendlySocialError, socialService } from "../../services/socialService";
-import { useOpenChat, useSocialCtx, useSocialData, useSocialNav } from "../../state/socialNav";
+import { socialFeedService, type SocialPost } from "../../services/socialFeedService";
+import { useFeedData, useOpenChat, useOpenPerson, useSocialCtx, useSocialData, useSocialNav } from "../../state/socialNav";
 
 const CATEGORY_COLORS = ["#2D6A4F", "#1D4E89", "#9C4221", "#6B3FA0", "#B7791F", "#0F766E", "#B83280", "#2F855A", "#4A5568", "#C05621", "#2B6CB0"];
 const colorOf = (cat: string) => {
@@ -24,10 +28,16 @@ export function PersonProfileScreen() {
   const ctx = useSocialCtx();
   const nav = useSocialNav();
   const openChat = useOpenChat();
+  const openPerson = useOpenPerson();
   const id = nav.personId;
   const { user, attendedCount } = useAppState();
   const isSelf = id === ctx.meId;
   const { list: myHonors } = useMemberHonors(ctx.meId, ctx.live);
+  const { data: userPosts } = useFeedData(
+    () => (id ? socialFeedService.getPostsByAuthor(ctx, id) : Promise.resolve([])),
+    [ctx, id],
+    [],
+  );
   const { data: p, loading, error } = useSocialData(
     () =>
       !id
@@ -47,6 +57,16 @@ export function PersonProfileScreen() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [profileTab, setProfileTab] = useState<"posts" | "honors">("posts");
+  const [activePostId, setActivePostId] = useState<string | null>(null);
+  const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
+
+  const activePost: SocialPost | null = activePostId
+    ? userPosts.find((post) => post.id === activePostId) ?? null
+    : null;
+  const commentsPost: SocialPost | null = commentsPostId
+    ? userPosts.find((post) => post.id === commentsPostId) ?? null
+    : null;
 
   const xp = useMemo(() => (p ? computeXp(p.xp) : null), [p]);
   const honors = useMemo(
@@ -166,9 +186,9 @@ export function PersonProfileScreen() {
         {/* Números */}
         <View style={[styles.stats, { backgroundColor: theme.surface, borderColor: theme.line }]}>
           {[
+            [String(userPosts.length), "Publicaciones"],
             [String(p.friendCount), "Amigos"],
             [String(xp.honorCount), "Especialidades"],
-            [String(xp.masterCount), "Maestrías"],
           ].map(([v, l], i) => (
             <View key={l} style={[styles.stat, i > 0 && { borderLeftWidth: 1, borderLeftColor: theme.line }]}>
               <Text style={{ fontSize: 20, fontWeight: "800", color: theme.ink }}>{v}</Text>
@@ -179,30 +199,140 @@ export function PersonProfileScreen() {
 
         <RankCard xp={xp} onPress={() => navigate("ranks")} />
 
-        {/* Especialidades obtenidas */}
-        <View style={{ gap: 10 }}>
-          <Text style={[styles.section, { color: theme.ink }]}>Especialidades obtenidas</Text>
-          {honors.length === 0 ? (
-            <Text style={{ color: theme.muted, fontSize: 13 }}>Todavía no tiene especialidades registradas.</Text>
+        {/* Pestañas de perfil estilo Instagram: Publicaciones | Especialidades */}
+        <View style={[styles.profileTabs, { borderBottomColor: theme.line }]}>
+          {(
+            [
+              ["posts", "Publicaciones", Grid3X3],
+              ["honors", "Especialidades", Award],
+            ] as const
+          ).map(([key, label, Icon]) => {
+            const active = profileTab === key;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => setProfileTab(key)}
+                style={[
+                  styles.profileTabBtn,
+                  active && { borderBottomColor: theme.ink, borderBottomWidth: 2 },
+                ]}
+              >
+                <Icon size={16} color={active ? theme.ink : theme.muted} strokeWidth={active ? 2.2 : 1.8} />
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: active ? "700" : "500",
+                    color: active ? theme.ink : theme.muted,
+                  }}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {profileTab === "posts" ? (
+          userPosts.length === 0 ? (
+            <Text style={{ color: theme.muted, fontSize: 13, textAlign: "center", paddingVertical: 20 }}>
+              Todavía no tiene publicaciones.
+            </Text>
           ) : (
-            <View style={styles.grid}>
-              {visible.map((h, i) => (
-                <Animated.View key={h.id} entering={FadeInDown.delay(Math.min(i, 12) * 25).duration(200)} style={styles.cell}>
-                  <HonorBadge honor={h} color={colorOf(h.category)} earned={false} size={56} />
-                  <Text style={{ fontSize: 11, color: theme.ink, textAlign: "center", fontWeight: "600" }} numberOfLines={2}>
-                    {h.name}
-                  </Text>
-                </Animated.View>
+            <View style={styles.postsGrid}>
+              {userPosts.map((post) => (
+                <Pressable
+                  key={post.id}
+                  onPress={() => setActivePostId(post.id)}
+                  style={styles.postTile}
+                >
+                  <Image
+                    source={resolveCampImage(post.imageUri, false, "formation")}
+                    style={styles.postTileImg}
+                    resizeMode="cover"
+                  />
+                </Pressable>
               ))}
             </View>
-          )}
-          {honors.length > 12 && (
-            <Pressable onPress={() => setShowAll((s) => !s)} style={{ alignSelf: "center", padding: 6 }}>
-              <Text style={{ color: theme.secondary, fontWeight: "700" }}>{showAll ? "Ver menos" : `Ver las ${honors.length}`}</Text>
-            </Pressable>
-          )}
-        </View>
+          )
+        ) : (
+          <View style={{ gap: 10 }}>
+            {honors.length === 0 ? (
+              <Text style={{ color: theme.muted, fontSize: 13, textAlign: "center", paddingVertical: 20 }}>
+                Todavía no tiene especialidades registradas.
+              </Text>
+            ) : (
+              <View style={styles.grid}>
+                {visible.map((h, i) => (
+                  <Animated.View key={h.id} entering={FadeInDown.delay(Math.min(i, 12) * 25).duration(200)} style={styles.cell}>
+                    <HonorBadge honor={h} color={colorOf(h.category)} earned={false} size={56} />
+                    <Text style={{ fontSize: 11, color: theme.ink, textAlign: "center", fontWeight: "600" }} numberOfLines={2}>
+                      {h.name}
+                    </Text>
+                  </Animated.View>
+                ))}
+              </View>
+            )}
+            {honors.length > 12 && (
+              <Pressable onPress={() => setShowAll((s) => !s)} style={{ alignSelf: "center", padding: 6 }}>
+                <Text style={{ color: theme.secondary, fontWeight: "700" }}>{showAll ? "Ver menos" : `Ver las ${honors.length}`}</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
       </ScrollView>
+
+      <BottomSheet
+        open={Boolean(activePost)}
+        onClose={() => setActivePostId(null)}
+        title="Publicación"
+        subtitle={p.fullName}
+      >
+        {activePost ? (
+          <View style={{ marginHorizontal: -20 }}>
+            <PostCard
+              post={activePost}
+              isMine={activePost.authorId === user.id}
+              onToggleLike={(postId, force) => socialFeedService.toggleLike(ctx, postId, force)}
+              onToggleSave={(postId) => socialFeedService.toggleSave(ctx, postId)}
+              onOpenComments={(post) => {
+                setActivePostId(null);
+                setCommentsPostId(post.id);
+              }}
+              onOpenAuthor={(authorId, authorName) => {
+                setActivePostId(null);
+                if (authorId !== id) openPerson(authorId, authorName);
+              }}
+              onDelete={async (postId) => {
+                await socialFeedService.deletePost(ctx, postId);
+                setActivePostId(null);
+                notify("Publicación eliminada");
+              }}
+            />
+          </View>
+        ) : null}
+      </BottomSheet>
+
+      <CommentsSheet
+        post={commentsPost}
+        onClose={() => setCommentsPostId(null)}
+        onSubmitComment={(postId, text) =>
+          socialFeedService.addComment(
+            ctx,
+            postId,
+            {
+              id: user.id,
+              fullName: user.fullName,
+              photoUrl: user.photoUrl,
+              clubName: user.clubName,
+            },
+            text,
+          )
+        }
+        onOpenAuthor={(authorId, authorName) => {
+          setCommentsPostId(null);
+          if (authorId !== id) openPerson(authorId, authorName);
+        }}
+      />
 
       <BottomSheet open={menu} onClose={() => (setMenu(false), setReporting(false))} title={p.fullName} subtitle="Opciones">
         {reporting ? (
@@ -272,6 +402,11 @@ const styles = StyleSheet.create({
   stats: { flexDirection: "row", borderWidth: 1, borderRadius: 18, paddingVertical: 12 },
   stat: { flex: 1, alignItems: "center", gap: 2 },
   section: { fontSize: 16, fontWeight: "800", letterSpacing: -0.2 },
+  profileTabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth },
+  profileTabBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 11, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  postsGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -1.5 },
+  postTile: { width: "33.3333%", aspectRatio: 1, padding: 1.5 },
+  postTileImg: { width: "100%", height: "100%", borderRadius: 3 },
   grid: { flexDirection: "row", flexWrap: "wrap", rowGap: 14 },
   cell: { width: "25%", alignItems: "center", gap: 6, paddingHorizontal: 4 },
   menuRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 12 },

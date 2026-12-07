@@ -179,6 +179,40 @@ export const socialService = {
     }));
   },
 
+  /** Personas sugeridas para conectar (que aún no son amigos ni tienen solicitud). */
+  async suggestedPeople(ctx: SocialContext): Promise<PersonSummary[]> {
+    if (!ctx.live || !supabase) {
+      const s = await demoLoad(ctx.meId);
+      const connected = new Set<string>();
+      for (const f of s.friendships) {
+        connected.add(f.requester);
+        connected.add(f.addressee);
+      }
+      return DEMO_PEOPLE.filter(
+        (p) => p.id !== ctx.meId && !s.blocks.includes(p.id) && !connected.has(p.id),
+      ).map(summary);
+    }
+    try {
+      const { data, error } = await supabase.rpc("search_people", { q: "a" });
+      if (error || !data) return [];
+      const friends = await this.friends(ctx).catch(() => []);
+      const connected = new Set(friends.map((f) => f.person.id));
+      return (data as any[])
+        .filter((r) => r.id !== ctx.meId && !connected.has(r.id))
+        .slice(0, 8)
+        .map((r) => ({
+          id: r.id,
+          fullName: r.full_name,
+          photoUrl: r.photo_url,
+          category: r.category,
+          clubName: r.club_name,
+          associationCode: r.association_code,
+        }));
+    } catch {
+      return [];
+    }
+  },
+
   async profile(ctx: SocialContext, id: string): Promise<PublicProfile | null> {
     if (!ctx.live || !supabase) {
       const p = demoPerson(id);

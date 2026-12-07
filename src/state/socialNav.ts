@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAppState } from "./AppState";
 import { isSupabaseConfigured } from "../services/supabase";
 import { onSocialChange, socialService, type SocialContext } from "../services/socialService";
+import { onFeedChange } from "../services/socialFeedService";
 import { useMemberHonors } from "../services/honorService";
 import { computeXp, type XpInputs } from "../services/rankService";
 import { missionService } from "../services/missionService";
@@ -83,6 +84,28 @@ export function useSocialData<T>(load: () => Promise<T>, deps: unknown[], initia
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return { data, loading, error };
+}
+
+/** Vuelve a ejecutar `load` cuando cambia el feed social o las historias. */
+export function useFeedData<T>(load: () => Promise<T>, deps: unknown[], initial: T) {
+  const [data, setData] = useState<T>(initial);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    const run = () =>
+      load()
+        .then((d) => alive && setData(d))
+        .catch(() => undefined)
+        .finally(() => alive && setLoading(false));
+    run();
+    const off = onFeedChange(run);
+    return () => {
+      alive = false;
+      off();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return { data, loading };
 }
 
 /** Mensajes sin leer (para el ícono del encabezado). Escucha mensajes nuevos en tiempo real. */
