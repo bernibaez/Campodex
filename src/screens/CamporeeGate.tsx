@@ -8,6 +8,7 @@ import { useCamporeeMode } from "../state/camporeeMode";
 import { Button, PageHeader } from "../components/ui";
 import type { Screen } from "../types";
 import { phaseLabel } from "../services/camporeePhase";
+import { camporeeModeService } from "../services/camporeeModeService";
 
 const TITLES: Partial<Record<Screen, string>> = {
   map: "Mapa del camporee",
@@ -30,7 +31,7 @@ export function CamporeeModeBanner() {
   const mode = useCamporeeMode();
   const organizer = role === "organizer";
   if (!mode.loaded && !organizer) return null;
-  const demoSim = organizer && user.isDemoAccount ? <DemoClock /> : null;
+  const demoSim = user.isDemoAccount ? <DemoCamporeeSwitch /> : null;
 
   if (mode.unlocked) {
     const buttons = organizer
@@ -106,31 +107,86 @@ export function CamporeeModeBanner() {
   );
 }
 
-/** Solo demo (organizador): simular un día del camporee para probar el modo camporee. */
-function DemoClock() {
-  const { camporeePhase, simulateCamporeeDay, theme } = useAppState();
+/**
+ * Solo cuentas demo (cualquier rol): un botón pone la cuenta en modo camporee
+ * para ver cómo funciona sin esperar la fecha real ni pasar por la puerta.
+ * Simula un día del camporee y, si no eres organizador, marca tu entrada.
+ */
+export function DemoCamporeeSwitch() {
+  const { camporeePhase, simulateCamporeeDay, theme, user, role, camporee, notify } = useAppState();
+  const mode = useCamporeeMode();
+  const [busy, setBusy] = React.useState(false);
+  if (!user.isDemoAccount) return null;
+  const organizer = role === "organizer";
+  const on = camporeePhase.simulated && (organizer || mode.inCamp);
   const days = Array.from({ length: camporeePhase.total }, (_, i) => i + 1);
-  const sim = camporeePhase.simulated ? camporeePhase.day : null;
+
+  const presence = (inCamp: boolean) =>
+    organizer || !user.uniqueCode
+      ? Promise.resolve()
+      : camporeeModeService
+          .setPresence({ live: false, code: user.uniqueCode, camporeeId: camporee.id, title: camporee.name, inCamp })
+          .then(() => undefined);
+
+  const toggle = async () => {
+    if (busy) return;
+    if (!on && camporeePhase.phase === "none") {
+      notify("Primero la organización tiene que anunciar un camporee");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (on) {
+        await presence(false);
+        simulateCamporeeDay(null);
+      } else {
+        simulateCamporeeDay(camporeePhase.simulated ? camporeePhase.day : 1);
+        await presence(true);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <View style={[styles.demoClock, { borderColor: theme.line, backgroundColor: theme.surface }]}>
-      <Text style={{ fontSize: 11, fontWeight: "800", color: theme.muted }}>DEMO · SIMULAR FECHA</Text>
-      <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-        {days.map((d) => (
-          <Pressable
-            key={d}
-            onPress={() => simulateCamporeeDay(d)}
-            style={[styles.demoChip, { backgroundColor: sim === d ? theme.secondary : theme.bg, borderColor: theme.line }]}
-          >
-            <Text style={{ fontSize: 12, fontWeight: "800", color: sim === d ? "#fff" : theme.ink }}>Día {d}</Text>
-          </Pressable>
-        ))}
-        <Pressable
-          onPress={() => simulateCamporeeDay(null)}
-          style={[styles.demoChip, { backgroundColor: sim == null ? theme.secondary : theme.bg, borderColor: theme.line }]}
-        >
-          <Text style={{ fontSize: 12, fontWeight: "800", color: sim == null ? "#fff" : theme.ink }}>Fecha real</Text>
-        </Pressable>
-      </View>
+      <Text style={{ fontSize: 11, fontWeight: "800", color: theme.muted }}>DEMOSTRACIÓN · MODO CAMPOREE</Text>
+      <Text style={{ fontSize: 12, color: theme.muted, lineHeight: 17 }}>
+        {on
+          ? "Estás viendo la app como si el camporee estuviera en curso. Cambia de día o vuelve a la fecha real."
+          : organizer
+            ? "Mira cómo funciona el camporee en curso: puerta, evaluación, ranking y mapa."
+            : "Entra al camporee como si te hubieran escaneado en la puerta y mira el mapa, el ranking y las comidas."}
+      </Text>
+      <Pressable
+        onPress={toggle}
+        disabled={busy}
+        accessibilityRole="button"
+        style={[styles.demoBtn, { backgroundColor: on ? theme.bg : theme.secondary, borderColor: on ? theme.line : theme.secondary }]}
+      >
+        <TentTree size={15} color={on ? theme.ink : "#FFFFFF"} />
+        <Text style={{ fontSize: 13, fontWeight: "800", color: on ? theme.ink : "#FFFFFF" }}>
+          {on ? "Salir del modo camporee" : "Probar modo camporee"}
+        </Text>
+      </Pressable>
+      {on && (
+        <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+          {days.map((d) => (
+            <Pressable
+              key={d}
+              onPress={() => simulateCamporeeDay(d)}
+              style={[
+                styles.demoChip,
+                { backgroundColor: camporeePhase.day === d ? theme.secondary : theme.bg, borderColor: theme.line },
+              ]}
+            >
+              <Text style={{ fontSize: 12, fontWeight: "800", color: camporeePhase.day === d ? "#fff" : theme.ink }}>
+                Día {d}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -189,13 +245,7 @@ function CamporeeLocked({ title }: { title: string }) {
         </Button>
       </View>
 
-      {user.isDemoAccount && organizer && <DemoClock />}
-      {user.isDemoAccount && !organizer && (
-        <Text style={{ fontSize: 12, color: theme.muted, lineHeight: 17, textAlign: "center" }}>
-          En la demo: entra como Organizador, simula un día del camporee en Inicio y luego Escanear › Puerta › «Llega al
-          camporee» con Daniel. Después vuelve a esta cuenta.
-        </Text>
-      )}
+      <DemoCamporeeSwitch />
     </ScrollView>
   );
 }
@@ -213,6 +263,15 @@ const styles = StyleSheet.create({
   bannerTitle: { color: "#F7F8F5", fontSize: 16, fontWeight: "800" },
   bannerBtn: { flex: 1, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", minHeight: 38, borderRadius: 12, backgroundColor: "rgba(247,248,245,0.12)" },
   demoClock: { borderWidth: 1, borderRadius: 14, padding: 10, gap: 8 },
+  demoBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
   demoChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   offCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderStyle: "dashed" },
 });

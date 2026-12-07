@@ -4,20 +4,20 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-na
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Bell,
+  MessageCircle,
   CalendarDays,
   CloudOff,
   Compass,
   Home,
   LayoutGrid,
   Map,
-  MessageCircle,
   QrCode,
   ShieldCheck,
   UserRound,
   Users,
 } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
-import { useSocialCtx, useUnreadMessages } from "../state/socialNav";
+import { useSocialBadge, useSocialCtx } from "../state/socialNav";
 import { classService } from "../services/classService";
 import { useCamporeeModeSync } from "../state/camporeeMode";
 import { missionService } from "../services/missionService";
@@ -152,6 +152,8 @@ export function RoleBasedNavigation() {
   const { theme, screen, role, navigate } = useAppState();
   const insets = useSafeAreaInsets();
   const items = ROLE_NAV_ITEMS[role];
+  // Mensajes sin leer y solicitudes recibidas: el número va sobre la pestaña Social.
+  const social = useSocialBadge();
   const activeIndex = Math.max(0, navIndexFor(role, screen));
   const [barWidth, setBarWidth] = useState(0);
   const slot = barWidth > 0 ? (barWidth - 12) / items.length : 0;
@@ -184,6 +186,12 @@ export function RoleBasedNavigation() {
             label={label}
             icon={icon}
             active={i === activeIndex && navIndexFor(role, screen) >= 0}
+            badge={target === "social" ? social.total : 0}
+            badgeLabel={
+              target === "social" && social.total > 0
+                ? `${social.unread} mensajes sin leer, ${social.requests} solicitudes`
+                : undefined
+            }
             onPress={() => navigate(target)}
           />
         ))}
@@ -197,11 +205,15 @@ function TabButton({
   icon: Icon,
   active,
   onPress,
+  badge = 0,
+  badgeLabel,
 }: {
   label: string;
   icon: typeof Home;
   active: boolean;
   onPress: () => void;
+  badge?: number;
+  badgeLabel?: string;
 }) {
   const { theme } = useAppState();
   const scale = useSharedValue(1);
@@ -212,13 +224,18 @@ function TabButton({
         scale.value = withSequence(withTiming(0.82, { duration: 90 }), withSpring(1, { damping: 9, stiffness: 260 }));
         onPress();
       }}
-      accessibilityLabel={label}
+      accessibilityLabel={badgeLabel ? `${label}, ${badgeLabel}` : label}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       style={styles.tabItem}
     >
       <Animated.View style={iconStyle}>
         <Icon size={20} color={active ? theme.primaryInk : theme.muted} strokeWidth={active ? 2.3 : 1.8} />
+        {badge > 0 && (
+          <View style={[styles.badgeDot, styles.tabBadge, { backgroundColor: theme.accent, borderColor: theme.surface }]}>
+            <Text style={styles.badgeDotText}>{badge > 9 ? "9+" : badge}</Text>
+          </View>
+        )}
       </Animated.View>
       <Text
         numberOfLines={1}
@@ -256,10 +273,11 @@ export function RoleBasedLayout({
     notify,
   } = useAppState();
   const insets = useSafeAreaInsets();
-  const unreadMessages = useUnreadMessages();
   useCamporeeModeSync();
   // Si en el registro eligió clase y fotos de evidencia, se suben al entrar.
   const socialCtx = useSocialCtx();
+  const hasSocialTab = ROLE_NAV_ITEMS[role].some((i) => i.target === "social");
+  const social = useSocialBadge();
   useEffect(() => {
     classService.flushPending(socialCtx, user.email);
   }, [socialCtx, user.email]);
@@ -319,19 +337,20 @@ export function RoleBasedLayout({
               </Pressable>
             )}
 
-            {screen !== "social" && (
-            <Pressable
-              onPress={() => navigate("social")}
-              accessibilityLabel={unreadMessages ? `Mensajes, ${unreadMessages} sin leer` : "Mensajes"}
-              style={[styles.bellBtn, { backgroundColor: theme.surface, borderColor: theme.line }]}
-            >
-              <MessageCircle size={18} color={theme.ink} strokeWidth={1.9} />
-              {unreadMessages > 0 && (
-                <View style={[styles.badgeDot, { backgroundColor: theme.accent }]}>
-                  <Text style={styles.badgeDotText}>{unreadMessages > 9 ? "9+" : unreadMessages}</Text>
-                </View>
-              )}
-            </Pressable>
+            {/* Solo para roles sin pestaña Social abajo (organizador); los demás ven el aviso en la barra inferior. */}
+            {!hasSocialTab && screen !== "social" && (
+              <Pressable
+                onPress={() => navigate("social")}
+                accessibilityLabel={social.total ? `Mensajes, ${social.total} sin ver` : "Mensajes"}
+                style={[styles.bellBtn, { backgroundColor: theme.surface, borderColor: theme.line }]}
+              >
+                <MessageCircle size={18} color={theme.ink} strokeWidth={1.9} />
+                {social.total > 0 && (
+                  <View style={[styles.badgeDot, { backgroundColor: theme.accent }]}>
+                    <Text style={styles.badgeDotText}>{social.total > 9 ? "9+" : social.total}</Text>
+                  </View>
+                )}
+              </Pressable>
             )}
 
             <Pressable
@@ -437,6 +456,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  tabBadge: { top: -7, right: -11, borderWidth: 1.5 },
   badgeDot: {
     position: "absolute",
     top: 4,

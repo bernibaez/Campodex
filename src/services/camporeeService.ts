@@ -34,6 +34,49 @@ const LEGACY_IDS: Record<string, string> = {
 export const normalizeAssociationId = (id: string) => LEGACY_IDS[id] ?? id;
 
 let cache: Camporee[] | null = null;
+/** Pantallas que muestran el catálogo: se avisan cuando se recarga (p. ej. tras anunciar un camporee). */
+const catalogSubs = new Set<(list: Camporee[]) => void>();
+
+/** Vuelve a leer el catálogo de la base de datos y avisa a las pantallas abiertas. */
+export async function reloadCamporees(): Promise<Camporee[]> {
+  cache = null;
+  const list = await loadAll();
+  catalogSubs.forEach((fn) => fn(list));
+  return list;
+}
+
+/**
+ * Solo organizadores: anuncia (id nulo) o reprograma el camporee de su asociación.
+ * Devuelve el id del camporee o un mensaje de error legible.
+ */
+export async function saveOrganizerCamporee(input: {
+  id: string | null;
+  title: string;
+  theme?: string;
+  startDate: string; // AAAA-MM-DD
+  days: number;
+  venue?: string;
+  city?: string;
+}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (!supabase) return { ok: false, error: "Sin conexión con la base de datos" };
+  const { data, error } = await supabase.rpc("organizer_save_camporee", {
+    p_id: input.id,
+    p_title: input.title,
+    p_theme: input.theme ?? null,
+    p_start: input.startDate,
+    p_days: input.days,
+    p_venue: input.venue ?? null,
+    p_city: input.city ?? null,
+  });
+  if (error) {
+    const msg = /function .* does not exist|Could not find the function/i.test(error.message)
+      ? "Falta actualizar la base de datos (vuelve a ejecutar setup.sql en Supabase)"
+      : error.message;
+    return { ok: false, error: msg };
+  }
+  await reloadCamporees();
+  return { ok: true, id: String(data) };
+}
 
 async function loadAll(): Promise<Camporee[]> {
   if (cache) return cache;
@@ -111,8 +154,11 @@ export function useCamporees(associationId: string) {
     loadAll()
       .then((list) => active && setAll(list))
       .finally(() => active && setLoading(false));
+    const onReload = (list: Camporee[]) => active && setAll(list);
+    catalogSubs.add(onReload);
     return () => {
       active = false;
+      catalogSubs.delete(onReload);
     };
   }, []);
 

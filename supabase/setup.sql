@@ -2236,6 +2236,72 @@ begin
     'skipped', to_jsonb(v_skipped));
 end $$;
 
+-- ---------- El organizador anuncia o reprograma el camporee -----------------
+-- Crea (p_id nulo) o actualiza el camporee de SU asociación con fecha exacta.
+-- Las fechas deciden la fase (próximo / en curso / terminado) y con ella el
+-- modo camporee. No se pueden tocar camporees nacionales ni de otra asociación.
+create or replace function public.organizer_save_camporee(
+  p_id     text,
+  p_title  text,
+  p_theme  text,
+  p_start  date,
+  p_days   int,
+  p_venue  text default null,
+  p_city   text default null
+) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  v_assoc text;
+  v_id    text := nullif(trim(coalesce(p_id, '')), '');
+  v_title text := nullif(trim(coalesce(p_title, '')), '');
+begin
+  if not public.is_organizer() then
+    raise exception 'Solo la organización puede anunciar camporees' using errcode = '42501';
+  end if;
+  select association_id into v_assoc from profiles where id = auth.uid();
+  if v_assoc is null then
+    raise exception 'Tu cuenta no tiene asociación asignada';
+  end if;
+  if v_title is null then raise exception 'Escribe el nombre del camporee'; end if;
+  if p_start is null then raise exception 'Indica la fecha de inicio'; end if;
+  if p_days is null or p_days < 1 or p_days > 10 then
+    raise exception 'La duración debe ser de 1 a 10 días';
+  end if;
+  if p_start < current_date - 30 or p_start > current_date + 730 then
+    raise exception 'La fecha de inicio no es válida';
+  end if;
+
+  if v_id is null then
+    v_id := v_assoc || '-' || to_char(p_start, 'YYYY') || '-' || substr(md5(random()::text), 1, 6);
+    insert into camporees (id, association_id, title, theme, club_type, scope, start_date, end_date,
+                           date_precision, venue, city, registrations_open)
+    values (v_id, v_assoc, v_title, nullif(trim(coalesce(p_theme, '')), ''), 'Conquistadores', 'Asociación',
+            p_start, p_start + (p_days - 1), 'day', nullif(trim(coalesce(p_venue, '')), ''),
+            nullif(trim(coalesce(p_city, '')), ''), true);
+  else
+    update camporees set
+      title = v_title,
+      name = v_title,
+      theme = coalesce(nullif(trim(coalesce(p_theme, '')), ''), theme),
+      motto = coalesce(nullif(trim(coalesce(p_theme, '')), ''), motto),
+      start_date = p_start,
+      end_date = p_start + (p_days - 1),
+      date_precision = 'day',
+      venue = coalesce(nullif(trim(coalesce(p_venue, '')), ''), venue),
+      city = coalesce(nullif(trim(coalesce(p_city, '')), ''), city),
+      location = coalesce(nullif(concat_ws(', ', nullif(trim(coalesce(p_venue, '')), ''),
+                                                 nullif(trim(coalesce(p_city, '')), '')), ''), location),
+      updated_at = now()
+    where id = v_id and association_id = v_assoc;
+    if not found then
+      raise exception 'Ese camporee no es de tu asociación' using errcode = '42501';
+    end if;
+  end if;
+  return v_id;
+end $$;
+revoke all on function public.organizer_save_camporee(text, text, text, date, int, text, text) from public;
+grant execute on function public.organizer_save_camporee(text, text, text, date, int, text, text) to authenticated;
+
 
 -- Generado por supabase/build_seed.py — no editar a mano.
 -- Ejecutar DESPUÉS de schema.sql. Es seguro volver a ejecutarlo.

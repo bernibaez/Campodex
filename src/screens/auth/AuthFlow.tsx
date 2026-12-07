@@ -45,7 +45,7 @@ import type {
 import { FadeInView } from "../../components/Motion";
 import { ClassPicker, EvidencePicker, type DraftEvidence } from "../../components/ClassUI";
 import { ClassBadge } from "../../components/ClassBadge";
-import { classById, previousClasses, suggestedClass, type ClassId } from "../../data/clasesProgresivas";
+import { classById, previousClasses, type ClassId } from "../../data/clasesProgresivas";
 import { classService } from "../../services/classService";
 import { OnboardingCarousel } from "../../components/OnboardingCarousel";
 import { ClubContactCard } from "../../components/ClubContactCard";
@@ -299,7 +299,8 @@ export function AuthFlow() {
     }
     setFormError("");
     setCategory(suggestedCategory(age));
-    setClassId(suggestedClass(age));
+    // Cualquier edad puede hacer cualquier clase: no se adivina por la edad, la persona elige.
+    setClassId((prev) => prev ?? "amigo");
     setSetupStep(0);
     setStage("setup");
   };
