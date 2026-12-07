@@ -5,10 +5,8 @@ import {
   Camera,
   CheckCircle2,
   ClipboardCheck,
-  DollarSign,
   Flag,
   Megaphone,
-  Package,
   ShieldCheck,
   Utensils,
 } from "lucide-react-native";
@@ -27,8 +25,9 @@ export function DirectorManagementScreen() {
     submitRegistrationRequest,
     requestScoreReview,
     publishClubAnnouncement,
-    addClubEquipment,
-    addClubBudgetEntry,
+    camporeePhase,
+    participatingClubIds,
+    user,
   } = useAppState();
   const narrow = useWindowDimensions().width <= 360;
   const {
@@ -37,8 +36,6 @@ export function DirectorManagementScreen() {
     members,
     campSite,
     announcements,
-    equipment,
-    budget,
     registrations,
   } = useCurrentClub();
 
@@ -47,14 +44,11 @@ export function DirectorManagementScreen() {
   const [reviewNote, setReviewNote] = useState("");
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
-  const [eqName, setEqName] = useState("");
-  const [eqQty, setEqQty] = useState("1");
-  const [budgetConcept, setBudgetConcept] = useState("");
-  const [budgetAmount, setBudgetAmount] = useState("");
 
   const pendingMembers = members.filter((m) => m.registrationStatus === "pending");
-  const totalIncome = budget.filter((b) => b.type === "Ingreso").reduce((acc, b) => acc + b.amount, 0);
-  const totalExpense = budget.filter((b) => b.type === "Gasto").reduce((acc, b) => acc + b.amount, 0);
+  // Las evaluaciones y el ranking existen solo dentro del camporee y para clubes inscritos.
+  const participating = participatingClubIds.includes(user.clubId);
+  const scoresOpen = participating && (camporeePhase.phase === "live" || camporeePhase.phase === "finished");
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -69,7 +63,7 @@ export function DirectorManagementScreen() {
           [
             ["registrations", "Inscripción"],
             ["competitions", "Competencias"],
-            ["internal", "Interno"],
+            ["internal", "Campamento"],
             ["comms", "Anuncios"],
           ] as const
         ).map(([k, lbl]) => {
@@ -169,15 +163,27 @@ export function DirectorManagementScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <Flag size={15} color={theme.secondary} />
               <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink }}>
-                Evaluaciones de {club.name} ({ranked?.score ?? 980} pts)
+                Evaluaciones de {club.name}
+                {scoresOpen ? ` (${ranked?.score ?? 0} pts)` : ""}
               </Text>
             </View>
             <Text style={{ fontSize: 12, color: theme.muted }}>
+              {!participating
+                ? `Tu club no está inscrito en ${camporee.name}: no compite ni recibe puntos. `
+                : !scoresOpen
+                  ? "Las evaluaciones y el ranking empiezan cuando arranque el camporee. "
+                  : ""}
               Las puntuaciones son de solo lectura. Si detectas una discrepancia, puedes enviar una solicitud formal de revisión al jurado.
             </Text>
           </View>
 
-          {(ranked?.evaluations || []).map((ev) => (
+          {scoresOpen && (
+            <Button variant="soft" onPress={() => navigate("ranking")}>
+              <Text style={{ color: theme.secondary, fontWeight: "800" }}>Ver ranking del camporee</Text>
+            </Button>
+          )}
+
+          {(scoresOpen ? ranked?.evaluations || [] : []).map((ev) => (
             <View
               key={ev.id}
               style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 8 }]}
@@ -244,6 +250,9 @@ export function DirectorManagementScreen() {
 
       {tab === "internal" && (
         <View style={{ gap: 14 }}>
+          <Text style={{ fontSize: 12, color: theme.muted, lineHeight: 17 }}>
+            Lo de tu club en el campamento de {camporee.name}. El menú y el mapa se usan durante el camporee.
+          </Text>
           <View style={[styles.groupCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
             <ListRow
               grouped
@@ -270,114 +279,6 @@ export function DirectorManagementScreen() {
             />
           </View>
 
-          {/* Equipment Inventory */}
-          <SectionTitle title="Inventario de equipos" action={`${equipment.length} ítems`} />
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 10 }]}>
-            {equipment.map((eq) => (
-              <View key={eq.id} style={styles.invRow}>
-                <Package size={14} color={theme.secondary} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: theme.ink }}>
-                    {eq.name} (×{eq.quantity})
-                  </Text>
-                  <Text style={{ fontSize: 11.5, color: theme.muted }}>
-                    Resp. {eq.responsible} · {eq.condition}
-                  </Text>
-                </View>
-              </View>
-            ))}
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
-              <TextInput
-                value={eqName}
-                onChangeText={setEqName}
-                placeholder="Nuevo equipo (ej. Soga 20m)"
-                placeholderTextColor={theme.muted}
-                style={[styles.input, { flex: 1, backgroundColor: theme.bg, borderColor: theme.line, color: theme.ink }]}
-              />
-              <Button
-                size="sm"
-                variant="secondary"
-                onPress={() => {
-                  if (!eqName.trim()) return;
-                  addClubEquipment({
-                    name: eqName.trim(),
-                    quantity: Number(eqQty) || 1,
-                    condition: "Óptimo",
-                    responsible: "Directiva",
-                  });
-                  setEqName("");
-                }}
-              >
-                Agregar
-              </Button>
-            </View>
-          </View>
-
-          {/* Club Budget */}
-          <SectionTitle title="Presupuesto del club" />
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 10 }]}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <View>
-                <Text style={{ fontSize: 11, color: theme.muted }}>BALANCE DISPONIBLE</Text>
-                <Text style={{ fontSize: 19, fontWeight: "700", color: theme.secondary }}>
-                  RD$ {(totalIncome - totalExpense).toLocaleString("es-DO")}
-                </Text>
-              </View>
-              <DollarSign size={18} color={theme.secondary} />
-            </View>
-            {budget.map((b) => (
-              <View key={b.id} style={styles.invRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: theme.ink }}>{b.concept}</Text>
-                  <Text style={{ fontSize: 11, color: theme.muted }}>{b.dateLabel}</Text>
-                </View>
-                <Text
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: "700",
-                    color: b.type === "Ingreso" ? theme.secondary : theme.danger,
-                  }}
-                >
-                  {b.type === "Ingreso" ? "+" : "−"}RD$ {b.amount.toLocaleString("es-DO")}
-                </Text>
-              </View>
-            ))}
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <TextInput
-                value={budgetConcept}
-                onChangeText={setBudgetConcept}
-                placeholder="Concepto de gasto"
-                placeholderTextColor={theme.muted}
-                style={[styles.input, { flex: 1, backgroundColor: theme.bg, borderColor: theme.line, color: theme.ink }]}
-              />
-              <TextInput
-                value={budgetAmount}
-                onChangeText={setBudgetAmount}
-                keyboardType="numeric"
-                placeholder="Monto"
-                placeholderTextColor={theme.muted}
-                style={[styles.input, { width: 88, backgroundColor: theme.bg, borderColor: theme.line, color: theme.ink }]}
-              />
-              <Button
-                size="sm"
-                variant="secondary"
-                onPress={() => {
-                  const val = Number(budgetAmount);
-                  if (!budgetConcept.trim() || !val) return;
-                  addClubBudgetEntry({
-                    concept: budgetConcept.trim(),
-                    type: "Gasto",
-                    amount: val,
-                    dateLabel: "Hoy",
-                  });
-                  setBudgetConcept("");
-                  setBudgetAmount("");
-                }}
-              >
-                +
-              </Button>
-            </View>
-          </View>
         </View>
       )}
 
@@ -461,7 +362,6 @@ const styles = StyleSheet.create({
   card: { borderRadius: 14, borderWidth: 1, padding: 14 },
   groupCard: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: 62 },
-  invRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   safetyNote: { flexDirection: "row", alignItems: "center", gap: 7, padding: 10, borderRadius: 10 },
   input: {
     minHeight: 42,

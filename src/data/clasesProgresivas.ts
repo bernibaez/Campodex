@@ -467,10 +467,3 @@ export const itemKey = (cls: ClassId, section: number, item: number) => `${cls}-
 export function totalItems(c: PathfinderClass) {
   return c.sections.reduce((n, s) => n + s.items.length, 0);
 }
-
-/** Sugerencia de clase por edad (10 → Amigo … 15+ → Guía). */
-export function suggestedClass(age: number | null | undefined): ClassId {
-  if (!age || age <= 10) return "amigo";
-  const idx = Math.min(5, age - 10);
-  return PATHFINDER_CLASSES[idx].id;
-}

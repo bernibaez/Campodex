@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   AlertTriangle,
   Award,
@@ -12,7 +12,6 @@ import {
   Megaphone,
   ShieldAlert,
   Sparkles,
-  TentTree,
   Users,
   XCircle,
 } from "lucide-react-native";
@@ -20,6 +19,7 @@ import { pastCamporees } from "../../data";
 import { useAppState } from "../../state/AppState";
 import { usePermissions } from "../../permissions";
 import { Button, ListRow, PageHeader, SectionTitle } from "../../components/ui";
+import { CamporeeSettingsPanel } from "./CamporeeSettingsPanel";
 
 type ManageTab = "registrations" | "camporee" | "safety" | "admin";
 
@@ -27,7 +27,6 @@ export function OrganizerManagementScreen() {
   const {
     theme,
     camporee,
-    updateCamporeeInfo,
     registrations,
     reviewRegistrationRequest,
     emergencyReports,
@@ -43,8 +42,6 @@ export function OrganizerManagementScreen() {
   const { can } = usePermissions();
 
   const [tab, setTab] = useState<ManageTab>("registrations");
-  const [campName, setCampName] = useState(camporee.name);
-  const [campMotto, setCampMotto] = useState(camporee.motto);
   const [newMarkerName, setNewMarkerName] = useState("");
   const [newMarkerShort, setNewMarkerShort] = useState("");
 
@@ -240,55 +237,7 @@ export function OrganizerManagementScreen() {
 
       {tab === "camporee" && (
         <View style={{ gap: 14 }}>
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 11 }]}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <TentTree size={16} color={theme.secondary} />
-              <Text style={{ fontSize: 14.5, fontWeight: "700", color: theme.ink }}>
-                Configuración del camporee activo
-              </Text>
-            </View>
-            <TextInput
-              value={campName}
-              onChangeText={setCampName}
-              placeholder="Nombre del camporee"
-              placeholderTextColor={theme.muted}
-              style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.line, color: theme.ink }]}
-            />
-            <TextInput
-              value={campMotto}
-              onChangeText={setCampMotto}
-              placeholder="Lema oficial"
-              placeholderTextColor={theme.muted}
-              style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.line, color: theme.ink }]}
-            />
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13.5, fontWeight: "600", color: theme.ink }}>
-                  Inscripciones abiertas
-                </Text>
-                <Text style={{ fontSize: 11.5, color: theme.muted }}>
-                  Permite a los directores enviar nuevas solicitudes
-                </Text>
-              </View>
-              <Switch
-                value={Boolean(camporee.registrationsOpen)}
-                onValueChange={(v) => {
-                  updateCamporeeInfo({ registrationsOpen: v });
-                }}
-              />
-            </View>
-            <Button
-              fullWidth
-              onPress={() =>
-                updateCamporeeInfo({
-                  name: campName.trim() || camporee.name,
-                  motto: campMotto.trim() || camporee.motto,
-                })
-              }
-            >
-              Guardar configuración
-            </Button>
-          </View>
+          <CamporeeSettingsPanel />
 
           {/* Map Marker Publisher */}
           <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 10 }]}>

@@ -120,6 +120,30 @@ export function useUnreadMessages() {
   return data;
 }
 
+/**
+ * Aviso de la pestaña Social: mensajes sin leer + solicitudes de amistad recibidas.
+ * Se actualiza solo con mensajes nuevos y cambios de amistades.
+ */
+export function useSocialBadge() {
+  const ctx = useSocialCtx();
+  useEffect(() => socialService.listen(ctx), [ctx]);
+  const { data } = useSocialData(
+    async () => {
+      const [unread, requests] = await Promise.all([
+        socialService.conversations(ctx).then((c) => c.reduce((n, x) => n + x.unread, 0)).catch(() => 0),
+        socialService
+          .friends(ctx)
+          .then((f) => f.filter((r) => r.status === "pending" && r.direction === "received").length)
+          .catch(() => 0),
+      ]);
+      return { unread, requests, total: unread + requests };
+    },
+    [ctx],
+    { unread: 0, requests: 0, total: 0 },
+  );
+  return data;
+}
+
 /** XP y rango de la cuenta actual. */
 export function useMyXp() {
   const ctx = useSocialCtx();

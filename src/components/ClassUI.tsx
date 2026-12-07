@@ -37,7 +37,6 @@ export function ClassPicker({ value, onChange }: { value: ClassId | null; onChan
           >
             <ClassBadge cls={c} size={46} />
             <Text style={{ color: theme.ink, fontWeight: "800", fontSize: 13.5, marginTop: 6 }}>{c.name}</Text>
-            <Text style={{ color: theme.muted, fontSize: 11 }}>{c.age}</Text>
             {on && (
               <View style={styles.check}>
                 <CheckCircle2 size={16} color={c.color} />

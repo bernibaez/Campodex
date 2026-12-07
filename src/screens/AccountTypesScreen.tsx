@@ -42,7 +42,7 @@ export const ACCOUNT_TYPES: AccountType[] = [
     howToGet:
       "Créate una cuenta normal con tu club y pide a un organizador de tu asociación que te nombre director desde su panel.",
     can: [
-      "Administrar su club: miembros, unidades, parcela, menú, inventario y presupuesto",
+      "Administrar su club: miembros, unidades, parcela, menú y campamento del camporee",
       "Pasar asistencia y registrar las reuniones del club",
       "Aprobar especialidades de los miembros de su club leyendo su QR, con firma o foto de la firma",
       "Revisar requisitos de Guía Mayor de su club",

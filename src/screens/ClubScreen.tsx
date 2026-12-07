@@ -76,11 +76,11 @@ export function ClubScreen() {
           </View>
           <View style={styles.kpiCell}>
             <Text style={styles.kpiVal}>{rankIdx >= 0 ? `${rankIdx + 1}.º` : "—"}</Text>
-            <Text style={styles.kpiLbl}>Posición</Text>
+            <Text style={styles.kpiLbl}>Ranking camporee</Text>
           </View>
           <View style={styles.kpiCell}>
             <Text style={[styles.kpiVal, { color: "#EFC43B" }]}>{rankedClub ? rankedClub.score : "—"}</Text>
-            <Text style={styles.kpiLbl}>Puntos</Text>
+            <Text style={styles.kpiLbl}>Puntos camporee</Text>
           </View>
         </View>
       </View>
@@ -208,10 +208,17 @@ export function ClubScreen() {
       </Pressable>
 
       <SectionTitle
-        title="Puntuaciones recientes"
-        action="Ver ranking"
-        onAction={() => navigate("ranking")}
+        title="Puntuaciones del camporee"
+        action={rankedClub ? "Ver ranking" : undefined}
+        onAction={rankedClub ? () => navigate("ranking") : undefined}
       />
+      {!rankedClub && (
+        <Text style={{ fontSize: 12.5, color: theme.muted, lineHeight: 18 }}>
+          {camporeePhase.phase === "live" || camporeePhase.phase === "finished"
+            ? "Tu club no compite en este camporee."
+            : "El ranking y las puntuaciones aparecen cuando empiece el camporee."}
+        </Text>
+      )}
       {(rankedClub?.evaluations || []).slice(0, 3).map((ev) => (
         <View
           key={ev.id}

@@ -77,3 +77,25 @@ En la base de datos (`schema_inscritos.sql`):
 ## Simular la fecha en la demo
 
 En la demo, el camporee de prueba (*Firmes en la Fe 2027*, 16–19 de julio de 2027) todavía no ha empezado, así que todo está apagado. Para probar el modo camporee, entra como **Organizador** y, en Inicio, usa **Demo · Simular fecha** (Día 1 a Día 4). **Fecha real** lo devuelve a la fecha de hoy. La simulación solo existe en la cuenta demo.
+
+## El organizador anuncia y programa el camporee
+
+En **Gestión › Camporee** el organizador:
+
+- Anuncia el camporee de su asociación o cambia sus datos: nombre, lema, lugar, fecha de inicio (DD/MM/AAAA) y duración (1 a 7 días).
+  - En cuentas reales se usa la función `organizer_save_camporee` de `schema_inscritos.sql`.
+  - Solo un organizador puede usarla, y solo sobre camporees de su propia asociación.
+- Abre o cierra las inscripciones.
+- Entra a las funciones del modo camporee: Puerta, Evaluar, Ranking, Mapa, Comidas y Talleres.
+  - Evaluar y Ranking aparecen con candado hasta que empieza el camporee.
+
+Las fechas deciden la fase (próximo, en curso o terminado) y, con ella, si existe el modo camporee.
+
+## Botón de demostración
+
+Todas las cuentas demo (acampante, director y organizador) tienen la tarjeta «Demostración · Modo camporee», con el botón **Probar modo camporee**.
+
+- Simula el día 1 del camporee.
+- Si la cuenta no es de organizador, marca su entrada como si la hubieran escaneado en la puerta.
+- Mientras está activo, se puede cambiar de día.
+- **Salir del modo camporee** vuelve a la fecha real.

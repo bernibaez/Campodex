@@ -10,6 +10,7 @@ import {
   ClipboardList,
   QrCode,
   ShieldCheck,
+  TentTree,
   Trophy,
   UserPlus,
   Users,
@@ -19,6 +20,7 @@ import { useAppState } from "../../state/AppState";
 import { useCurrentClub } from "../../hooks/useCurrentClub";
 import { ProgressBar, SectionTitle } from "../../components/ui";
 import { usePendingRequestCount } from "./ClubRequestsScreen";
+import { phaseLabel } from "../../services/camporeePhase";
 
 export function DirectorDashboardScreen() {
   const {
@@ -31,6 +33,8 @@ export function DirectorDashboardScreen() {
     specialties,
     masterGuideRequirements,
     roleNotifications,
+    camporeePhase,
+    participatingClubIds,
   } = useAppState();
   const { club, rank, ranked, members, campSite, registrations } = useCurrentClub();
 
@@ -44,6 +48,14 @@ export function DirectorDashboardScreen() {
     .filter((a) => a.status !== "completed" && !a.cancelled)
     .slice(0, 2);
   const organizerAlerts = roleNotifications.filter((n) => !n.read).slice(0, 2);
+  // Ranking y puntos son del camporee: solo existen si el club participa y el camporee empezó.
+  const participating = participatingClubIds.includes(user.clubId);
+  const scoresOpen = participating && (camporeePhase.phase === "live" || camporeePhase.phase === "finished");
+  const campStatus = !participating
+    ? camporeePhase.phase === "none"
+      ? "Sin camporee anunciado"
+      : "Tu club no está inscrito"
+    : phaseLabel(camporeePhase);
 
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -72,16 +84,52 @@ export function DirectorDashboardScreen() {
             <Text style={styles.metricVal}>{club.memberCount}</Text>
             <Text style={styles.metricLbl}>Miembros</Text>
           </View>
-          <View style={styles.metricCell}>
-            <Text style={styles.metricVal}>{rank}.º</Text>
-            <Text style={styles.metricLbl}>Ranking</Text>
-          </View>
-          <View style={styles.metricCell}>
-            <Text style={[styles.metricVal, { color: "#EFC43B" }]}>
-              {ranked?.score ?? 980}
+          <Pressable style={styles.metricCell} disabled={!scoresOpen} onPress={() => navigate("ranking")}>
+            <Text style={styles.metricVal}>{scoresOpen && rank ? `${rank}.º` : "—"}</Text>
+            <Text style={styles.metricLbl}>Ranking camporee</Text>
+          </Pressable>
+          <Pressable style={styles.metricCell} disabled={!scoresOpen} onPress={() => navigate("ranking")}>
+            <Text style={[styles.metricVal, { color: "#EFC43B" }]}>{scoresOpen ? (ranked?.score ?? 0) : "—"}</Text>
+            <Text style={styles.metricLbl}>Puntos camporee</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Todo lo del camporee junto: inscritos, ranking, menú y parcela */}
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 10 }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <TentTree size={17} color={theme.secondary} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 14, fontWeight: "800", color: theme.ink }} numberOfLines={1}>
+              {camporee.name}
             </Text>
-            <Text style={styles.metricLbl}>Puntos</Text>
+            <Text style={{ fontSize: 11.5, color: theme.muted }} numberOfLines={2}>
+              {campStatus}
+              {!scoresOpen && participating ? " · el ranking empieza con el camporee" : ""}
+            </Text>
           </View>
+        </View>
+        <View style={styles.quickGrid}>
+          {[
+            { label: "Inscritos", icon: ClipboardList, onPress: () => navigate("camporee-roster") },
+            { label: "Ranking", icon: Trophy, onPress: () => navigate("ranking") },
+            { label: "Menú club", icon: Utensils, onPress: () => navigate("food") },
+            { label: "Parcela", icon: Camera, onPress: () => openOnMap(campSite?.id || "clubs") },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Pressable
+                key={item.label}
+                onPress={item.onPress}
+                style={[styles.campTile, { backgroundColor: theme.bg, borderColor: theme.line }]}
+              >
+                <Icon size={16} color={theme.secondary} />
+                <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: "600", color: theme.ink }}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
@@ -152,14 +200,7 @@ export function DirectorDashboardScreen() {
           {[
             { label: "Asistencia", icon: QrCode, onPress: () => navigate("scanner") },
             { label: "Especialidades", icon: Award, onPress: () => navigate("honor-award") },
-            { label: "Inscritos camporee", icon: ClipboardList, onPress: () => navigate("camporee-roster") },
             { label: "Gestión", icon: UserPlus, onPress: () => navigate("director-manage") },
-            { label: "Menú club", icon: Utensils, onPress: () => navigate("food") },
-            {
-              label: "Fotos mapa",
-              icon: Camera,
-              onPress: () => openOnMap(campSite?.id || "clubs"),
-            },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -303,6 +344,17 @@ export function DirectorDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  campTile: {
+    flexGrow: 1,
+    flexBasis: "22%",
+    minHeight: 58,
+    borderWidth: 1,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    paddingHorizontal: 2,
+  },
   requestsCard: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 18, padding: 14 },
   requestsBadge: { minWidth: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   container: { paddingHorizontal: 20, paddingTop: 8, gap: 15, paddingBottom: 32 },

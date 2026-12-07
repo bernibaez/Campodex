@@ -38,7 +38,17 @@ import {
   camporeeStatus,
   formatCamporeeDates,
   pickOperationalCamporee,
+  saveOrganizerCamporee,
 } from "../services/camporeeService";
+
+export interface CamporeeScheduleInput {
+  name: string;
+  motto?: string;
+  venue?: string;
+  city?: string;
+  startDate: string; // AAAA-MM-DD
+  totalDays: number;
+}
 import {
   addClubBudgetEntryRemote,
   addClubCampPhotoRemote,
@@ -85,6 +95,7 @@ import type {
   Activity,
   AppNotification,
   AuditLogEntry,
+  Camporee,
   CamporeeInfo,
   CertificateItem,
   ClubAnnouncement,
@@ -122,6 +133,8 @@ export interface AppStateValue {
   user: UserProfile;
   camporee: CamporeeInfo;
   updateCamporeeInfo: (patch: Partial<CamporeeInfo>) => boolean;
+  /** Organizador: anuncia o reprograma el camporee (fecha de inicio AAAA-MM-DD y duración). */
+  saveCamporeeSchedule: (input: CamporeeScheduleInput) => Promise<{ ok: boolean; error?: string }>;
   /** Fase real del camporee (anunciado, en curso, terminado) según la fecha de hoy. */
   camporeePhase: CamporeePhase;
   /** Solo demo: finge que hoy es ese día del camporee (null = fecha real). */
@@ -936,6 +949,51 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     logAudit("camporees.update", `Actualización de ${patch.name || camporee.name}`);
     notify("Configuración del camporee actualizada");
     return true;
+  };
+
+  const saveCamporeeSchedule = async (input: CamporeeScheduleInput): Promise<{ ok: boolean; error?: string }> => {
+    if (role !== "organizer" || !hasPermission(authCtx, "camporees.update")) {
+      return { ok: false, error: "Solo la organización puede anunciar o cambiar el camporee" };
+    }
+    const name = input.name.trim();
+    if (!name) return { ok: false, error: "Escribe el nombre del camporee" };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startDate)) return { ok: false, error: "La fecha de inicio no es válida" };
+    const days = Math.max(1, Math.min(10, Math.round(input.totalDays)));
+    const end = new Date(Date.parse(`${input.startDate}T00:00:00Z`) + (days - 1) * 86_400_000).toISOString().slice(0, 10);
+    const datesLabel = formatCamporeeDates({ start_date: input.startDate, end_date: end, date_precision: "day" } as Camporee);
+    const location = [input.venue, input.city].map((x) => x?.trim()).filter(Boolean).join(", ");
+    const live = isSupabaseConfigured && !user.isDemoAccount;
+    let id = camporee.id;
+    if (live) {
+      // Solo se reprograma si el camporee activo es uno anunciado de la base de datos.
+      const res = await saveOrganizerCamporee({
+        id: camporee.announced === false || camporee.id === defaultCamporeeInfo.id ? null : camporee.id,
+        title: name,
+        theme: input.motto?.trim() || undefined,
+        startDate: input.startDate,
+        days,
+        venue: input.venue?.trim() || undefined,
+        city: input.city?.trim() || undefined,
+      });
+      if (!res.ok) return { ok: false, error: res.error };
+      id = res.id;
+    }
+    const announcedNow = camporee.announced === false;
+    setCamporee((prev) => ({
+      ...prev,
+      id,
+      name,
+      motto: input.motto?.trim() || prev.motto,
+      location: location || prev.location,
+      datesLabel,
+      startIso: `${input.startDate}T08:00:00-04:00`,
+      totalDays: days,
+      currentDay: 1,
+      announced: true,
+    }));
+    logAudit("camporees.update", `${announcedNow ? "Anuncio" : "Fechas"} de ${name}: ${datesLabel}`);
+    notify(announcedNow ? "Camporee anunciado" : "Fechas del camporee guardadas");
+    return { ok: true };
   };
 
   // ---------- Fase del camporee (fecha real) ----------
@@ -2550,6 +2608,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       user,
       camporee,
       updateCamporeeInfo,
+      saveCamporeeSchedule,
       camporeePhase,
       simulateCamporeeDay,
       participatingClubIds,
