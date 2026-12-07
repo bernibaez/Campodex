@@ -172,7 +172,10 @@ export function DirectorDashboardScreen() {
                 ]}
               >
                 <Icon size={17} color={theme.secondary} />
-                <Text style={{ fontSize: 11.5, fontWeight: "600", color: theme.ink }}>
+                <Text
+                  numberOfLines={2}
+                  style={{ fontSize: 11, fontWeight: "600", color: theme.ink, textAlign: "center", lineHeight: 14 }}
+                >
                   {item.label}
                 </Text>
               </Pressable>
@@ -329,13 +332,18 @@ const styles = StyleSheet.create({
   kpiCard: { flex: 1, borderRadius: 14, borderWidth: 1, padding: 13 },
   kpiLabel: { fontSize: 9.5, fontWeight: "700", letterSpacing: 0.7 },
   kpiVal: { fontSize: 20, fontWeight: "700", marginTop: 3 },
-  quickGrid: { flexDirection: "row", gap: 8 },
+  // 3 columnas que bajan de línea: en celulares angostos los textos no se montan.
+  quickGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   quickTile: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: "30%",
+    minHeight: 72,
     borderRadius: 14,
     borderWidth: 1,
-    paddingVertical: 13,
+    paddingVertical: 12,
+    paddingHorizontal: 2,
     alignItems: "center",
+    justifyContent: "center",
     gap: 6,
   },
   alertStrip: {

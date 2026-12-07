@@ -137,16 +137,26 @@ export function HomeScreen() {
           />
           <View style={styles.heroShade} />
 
-          <View style={styles.heroTop}>
-            <View style={styles.livePill}>
+          {/* En pantallas pequeñas las pastillas no caben: se deslizan a la izquierda para leerlas completas. */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.heroTop}
+            contentContainerStyle={styles.heroTopRow}
+          >
+            <Pressable onPress={() => navigate("camporees")} style={styles.livePill}>
               <PulseDot color="#EFC43B" size={6} />
-              <Text style={styles.livePillText}>{featured ? heroPill : "CAMPOREES"}</Text>
-            </View>
-            <View style={styles.livePill}>
-              <Text style={styles.livePillText}>VER TODOS</Text>
+              <Text style={styles.livePillText} numberOfLines={1}>
+                {featured ? heroPill : "CAMPOREES"}
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => navigate("camporees")} style={styles.livePill}>
+              <Text style={styles.livePillText} numberOfLines={1}>
+                VER TODOS
+              </Text>
               <ChevronRight size={12} color="#F7F8F5" />
-            </View>
-          </View>
+            </Pressable>
+          </ScrollView>
 
           <View style={styles.heroCopy}>
             <Text style={styles.heroEvent} numberOfLines={2}>
@@ -482,15 +492,10 @@ const styles = StyleSheet.create({
     left: 0,
     backgroundColor: "rgba(16,44,54,0.62)",
   },
-  heroTop: {
-    position: "absolute",
-    top: 14,
-    left: 14,
-    right: 14,
-    flexDirection: "row",
-    alignItems: "center",
-  },
+  heroTop: { position: "absolute", top: 14, left: 0, right: 0 },
+  heroTopRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14 },
   livePill: {
+    flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
