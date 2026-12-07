@@ -1,26 +1,18 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Check, ChevronRight, MessageCircle, Search, UserPlus, Users, X } from "lucide-react-native";
+import { Check, MessageCircle, Search, UserPlus, Users, X } from "lucide-react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useAppState } from "../../state/AppState";
 import { PageHeader, SearchInput } from "../../components/ui";
-import { Avatar, RankIcon } from "../../components/SocialUI";
-import { MissionsCard, ReflectionCard } from "../../components/DailyUI";
-import { rankFor } from "../../services/rankService";
+import { Avatar } from "../../components/SocialUI";
 import { friendlySocialError, socialService, type PersonSummary } from "../../services/socialService";
-import { useMyXp, useOpenChat, useOpenPerson, useSocialCtx, useSocialData } from "../../state/socialNav";
+import { useOpenChat, useOpenPerson, useSocialCtx, useSocialData } from "../../state/socialNav";
 
 type Tab = "chats" | "amigos" | "buscar";
 
-/**
- * Pestaña Social: mi rango, la reflexión del día, las misiones diarias y,
- * debajo, chats, amigos y buscar personas.
- */
+/** Pestaña Social: chats, amigos y solicitudes, y buscar personas. */
 export function SocialScreen() {
-  const { theme, notify, user, navigate } = useAppState();
-  const xp = useMyXp();
-  const st = rankFor(xp.total);
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const { theme, notify } = useAppState();
   const ctx = useSocialCtx();
   const openPerson = useOpenPerson();
   const openChat = useOpenChat();
@@ -62,32 +54,8 @@ export function SocialScreen() {
   const err = chats.error || friends.error;
 
   return (
-    <ScrollView ref={scroll} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      <PageHeader title="Social" subtitle="Tu rango, misiones y amigos" />
-
-      {/* Yo: foto, rango y XP */}
-      <View style={[styles.me, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-        <Pressable onPress={() => openPerson(user.id, user.fullName)} accessibilityLabel="Ver mi perfil público">
-          <Avatar name={user.fullName} photoUrl={user.photoUrl} size={54} ring={st.rank.color} />
-        </Pressable>
-        <Pressable onPress={() => navigate("ranks")} style={{ flex: 1, gap: 4 }} accessibilityRole="button">
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <RankIcon rank={st.rank} size={15} />
-            <Text style={{ fontSize: 15, fontWeight: "800", color: st.rank.color }}>{st.rank.name}</Text>
-            <Text style={{ fontSize: 12.5, color: theme.muted }}>· {xp.total.toLocaleString("es-DO")} XP</Text>
-          </View>
-          <View style={[styles.track, { backgroundColor: theme.surface2 }]}>
-            <View style={[styles.fill, { width: `${Math.round(st.progress * 100)}%`, backgroundColor: st.rank.color }]} />
-          </View>
-          <Text style={{ fontSize: 11.5, color: theme.muted }}>
-            {st.next ? `${st.toNext.toLocaleString("es-DO")} XP para ${st.next.name}` : "¡Rango máximo!"}
-          </Text>
-        </Pressable>
-        <ChevronRight size={16} color={theme.muted} />
-      </View>
-
-      <ReflectionCard />
-      <MissionsCard onReflection={() => scroll.current?.scrollTo({ y: 0, animated: true })} />
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <PageHeader title="Social" subtitle="Tus amigos del club y del camporee" />
 
       <Text style={[styles.section, { color: theme.ink }]}>Amigos y mensajes</Text>
 

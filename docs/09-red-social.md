@@ -6,7 +6,9 @@ CampoDex tiene una red social básica para el club y el camporee. Cada persona t
 
 | Lugar | Qué hace |
 |---|---|
-| Pestaña **Social** (reemplaza a Mapa) | Mi rango, reflexión del día, misiones de hoy, y chats/amigos/buscar |
+| Pestaña **Social** (reemplaza a Mapa) | Chats, amigos y buscar personas |
+| **Explorar** | Tarjeta de mi rango y XP, y «Rangos y XP» |
+| **Inicio** | Reflexión del día y misiones de hoy |
 | Ícono de mensaje en el encabezado | Lleva a Social y muestra cuántos mensajes hay sin leer |
 | Social › Chats | Conversaciones con amigos |
 | Social › Amigos | Solicitudes recibidas (aceptar/rechazar), amigos y solicitudes enviadas |
@@ -56,7 +58,7 @@ Los puntos de tareas se guardan en la tabla `xp_awards`. Solo un organizador o e
 
 ## Misiones diarias
 
-Se renuevan cada día. Cada una cuenta una sola vez por día.
+Están en **Inicio**, debajo de la reflexión del día. Se renuevan cada día y cada una cuenta una sola vez por día.
 
 | Misión | XP | Cómo se cumple |
 |---|---|---|
@@ -83,7 +85,7 @@ Solo un organizador puede cambiar este estado (función `set_camporee_presence`)
 
 ## Logros
 
-El antiguo «Pasaporte digital» ahora es solo **Logros**: las insignias desbloqueadas y el acceso a certificados. Los desafíos diarios pasaron a ser las misiones de la pestaña Social.
+El antiguo «Pasaporte digital» ahora es solo **Logros**: las insignias desbloqueadas y el acceso a certificados. Los desafíos diarios pasaron a ser las misiones diarias de Inicio.
 
 ## Base de datos
 

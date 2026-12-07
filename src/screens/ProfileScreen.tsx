@@ -173,7 +173,7 @@ export function ProfileScreen() {
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={[styles.roleEyebrow, { color: theme.secondary }]}>
-              {user.category.toUpperCase()} · {user.position.toUpperCase()}
+              {(user.category ?? "").toUpperCase()} · {(user.position ?? "").toUpperCase()}
             </Text>
             <Text style={[styles.fullName, { color: theme.ink }]}>{user.fullName}</Text>
             <Text style={[styles.codeText, { color: theme.muted }]}>{user.uniqueCode}</Text>
