@@ -6,6 +6,7 @@ import { AuthProvider, useAppState } from "./src/state/AppState";
 import { PermissionProvider, ProtectedRoute } from "./src/permissions";
 import { SkeletonBox } from "./src/components/Motion";
 import { AuthFlow } from "./src/screens/auth/AuthFlow";
+import { FirstLoginScreen } from "./src/screens/auth/FirstLoginScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { AgendaScreen } from "./src/screens/AgendaScreen";
 import { MapScreen } from "./src/screens/MapScreen";
@@ -55,7 +56,7 @@ import { CamporeeGate } from "./src/screens/CamporeeGate";
 import type { Screen } from "./src/types";
 
 function ScreenRouter() {
-  const { hydrated, theme, isAuthenticated, screen, role } = useAppState();
+  const { hydrated, theme, isAuthenticated, screen, role, user } = useAppState();
 
   if (!hydrated) {
     return (
@@ -78,6 +79,11 @@ function ScreenRouter() {
 
   if (!isAuthenticated) {
     return <AuthFlow />;
+  }
+
+  // Cuenta creada por un organizador con contraseña temporal: primero debe cambiarla.
+  if (user.mustChangePassword && !user.isDemoAccount) {
+    return <FirstLoginScreen />;
   }
 
   const renderScreen = (current: Screen) => {

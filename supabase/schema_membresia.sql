@@ -107,9 +107,15 @@ end $$;
 
 -- ---------- 1. Crear club con su director --------------------------------
 -- p_director: código único (CQ-2026-ABC123) o correo de una persona con cuenta.
+-- Contraseña temporal: el organizador puede crear la cuenta del director (correo y
+-- contraseña temporal) justo antes de llamar a esta función con p_temp_password = true.
+-- Esa cuenta debe cambiar la contraseña al entrar (must_change_password).
+alter table public.profiles add column if not exists must_change_password boolean not null default false;
+
+drop function if exists public.create_club_with_director(text,text,text,text,text,text);
 create or replace function public.create_club_with_director(
   p_association_id text, p_zone_id text, p_name text, p_club_type text,
-  p_church_id text, p_director text
+  p_church_id text, p_director text, p_temp_password boolean default false
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -118,6 +124,7 @@ declare
   v_role text;
   v_old_club uuid;
   v_dir_name text;
+  v_created timestamptz;
   v_key text := lower(btrim(coalesce(p_director, '')));
 begin
   if not public.is_organizer() then
@@ -125,7 +132,7 @@ begin
   end if;
   if v_key = '' then raise exception 'Indica el director del club'; end if;
 
-  select id, role, club_id, full_name into v_dir, v_role, v_old_club, v_dir_name
+  select id, role, club_id, full_name, created_at into v_dir, v_role, v_old_club, v_dir_name, v_created
     from profiles
    where lower(unique_code) = v_key or lower(email) = v_key
    limit 1;
@@ -133,6 +140,11 @@ begin
     raise exception 'No hay ninguna cuenta con ese código o correo. El director debe registrarse primero';
   end if;
   if v_role = 'organizer' then raise exception 'Un organizador no puede ser director de club'; end if;
+  -- Solo se marca «cambiar contraseña» en una cuenta recién creada y sin club
+  -- (la que el organizador acaba de crear), nunca en la cuenta de otra persona.
+  if p_temp_password and (v_old_club is not null or v_created < now() - interval '1 hour') then
+    raise exception 'Ese correo ya tenía cuenta: usa la opción «Ya tiene cuenta»';
+  end if;
 
   v_club := public.register_club(p_association_id, p_zone_id, p_name, p_club_type, p_church_id);
 
@@ -150,6 +162,8 @@ begin
          zone_id = coalesce(c.zone_id, p.zone_id),
          church_id = coalesce(c.church_id, p.church_id),
          role = 'club_director',
+         position = 'Director',
+         must_change_password = p_temp_password or p.must_change_password,
          membership_status = 'active', membership_note = null, membership_reviewed_at = now()
     from clubs c
    where c.id = v_club and p.id = v_dir;
@@ -157,8 +171,25 @@ begin
 
   return jsonb_build_object('club_id', v_club, 'director_id', v_dir, 'director_name', v_dir_name);
 end $$;
-revoke all on function public.create_club_with_director(text,text,text,text,text,text) from public, anon;
-grant execute on function public.create_club_with_director(text,text,text,text,text,text) to authenticated;
+revoke all on function public.create_club_with_director(text,text,text,text,text,text,boolean) from public, anon;
+grant execute on function public.create_club_with_director(text,text,text,text,text,text,boolean) to authenticated;
+
+-- Primer ingreso de una cuenta con contraseña temporal: después de cambiarla
+-- (supabase.auth.updateUser) la persona acepta los términos y se quita la marca.
+create or replace function public.finish_temp_account(p_terms_version text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(btrim(p_terms_version), '') = '' then
+    raise exception 'Debes aceptar los Términos y la Política de Privacidad';
+  end if;
+  update profiles
+     set must_change_password = false,
+         terms_version = p_terms_version,
+         terms_accepted_at = now()
+   where id = auth.uid();
+end $$;
+revoke all on function public.finish_temp_account(text) from public, anon;
+grant execute on function public.finish_temp_account(text) to authenticated;
 
 -- ---------- 2-3. Solicitudes y miembros del club --------------------------
 -- Lista para el director (su club) o el organizador (p_club indicado).

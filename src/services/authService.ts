@@ -57,6 +57,7 @@ interface ProfileRow {
   account_status: string | null;
   verification_status: string | null;
   can_view_medical_data: boolean | null;
+  must_change_password?: boolean | null;
   association: { code: string; name: string } | null;
   zone: { name: string } | null;
   church: { name: string; district: { id: string; name: string } | null } | null;
@@ -102,6 +103,7 @@ function toUserProfile(row: ProfileRow): UserProfile {
     zoneName: row.zone?.name ?? "",
     birthDate: row.birth_date,
     credentialStatus: "active",
+    mustChangePassword: Boolean(row.must_change_password),
     completedSpecialtiesBase: 0,
     isDemoAccount: false,
   };
@@ -118,7 +120,7 @@ export const authService = {
          club:clubs(name, club_type)`;
     const base = `id, full_name, email, birth_date, association_id, zone_id, church_id, club_id,
          category, position, unique_code, role`;
-    const extra = `photo_url, account_status, verification_status, can_view_medical_data`;
+    const extra = `photo_url, account_status, verification_status, can_view_medical_data, must_change_password`;
     let { data, error } = await sb
       .from("profiles")
       .select(`${base}, ${extra}, ${relations}`)
@@ -141,6 +143,24 @@ export const authService = {
       profile.credentialStatus = (cred as any).status;
     }
     return profile;
+  },
+
+  /**
+   * Primer ingreso con contraseña temporal (cuenta creada por un organizador):
+   * cambia la contraseña, corrige la fecha de nacimiento y acepta los términos.
+   */
+  async finishTempAccount(input: { password: string; birthDate: string }): Promise<UserProfile> {
+    const sb = requireSupabase();
+    const { error } = await sb.auth.updateUser({ password: input.password });
+    if (error) throw error;
+    const { data: auth } = await sb.auth.getUser();
+    if (auth.user) {
+      const { error: bdErr } = await sb.from("profiles").update({ birth_date: input.birthDate }).eq("id", auth.user.id);
+      if (bdErr) throw bdErr;
+    }
+    const { error: finErr } = await sb.rpc("finish_temp_account", { p_terms_version: TERMS_VERSION });
+    if (finErr) throw finErr;
+    return authService.fetchProfile();
   },
 
   /** Devuelve el perfil si quedó la sesión abierta, o null si hay que confirmar el correo. */
