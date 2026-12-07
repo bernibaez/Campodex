@@ -49,7 +49,10 @@ export type Screen =
   | "specialty-workshops"
   | "person"
   | "chat"
-  | "ranks";
+  | "ranks"
+  | "class-card"
+  | "club-requests"
+  | "camporee-roster";
 
 export type MemberCategory = "Aventurero" | "Conquistador" | "Guía Mayor";
 export type ClubPosition =
@@ -61,7 +64,17 @@ export type ClubPosition =
   | "Director Asociado"
   | "Director"
   | "Coordinador General";
-export type CredentialStatus = "active" | "pending" | "expired" | "unregistered";
+export type CredentialStatus =
+  | "active"
+  | "pending"
+  | "expired"
+  | "unregistered"
+  /** No pertenece a ningún club. */
+  | "no_club"
+  /** Cuenta suspendida o marcada inactiva por el director. */
+  | "inactive"
+  /** El director rechazó su solicitud. */
+  | "rejected";
 export type AccountStatus = "active" | "suspended" | "pending";
 export type VerificationStatus = "verified" | "pending" | "unverified";
 

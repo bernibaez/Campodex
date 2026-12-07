@@ -35,6 +35,31 @@ export const adminService = {
     return data as string;
   },
 
+  /**
+   * Solo organizadores. Crea el club y nombra a su director en el mismo paso.
+   * director: código único o correo de una persona que ya tiene cuenta.
+   */
+  async createClubWithDirector(input: {
+    associationId: string;
+    zoneId: string | null;
+    name: string;
+    clubType: ClubType;
+    churchId: string | null;
+    director: string;
+  }): Promise<{ clubId: string; directorName: string }> {
+    const { data, error } = await requireSupabase().rpc("create_club_with_director", {
+      p_association_id: input.associationId,
+      p_zone_id: input.zoneId,
+      p_name: input.name,
+      p_club_type: input.clubType,
+      p_church_id: input.churchId,
+      p_director: input.director.trim(),
+    });
+    if (error) throw error;
+    const d = data as { club_id: string; director_name: string };
+    return { clubId: d.club_id, directorName: d.director_name };
+  },
+
   /** Busca perfiles por nombre, correo o código (el organizador ve todos; el director, los de su club). */
   async searchProfiles(text: string): Promise<AdminProfileRow[]> {
     const q = text.trim().replace(/[%,()]/g, " ");
@@ -101,6 +126,8 @@ export const adminService = {
 export function friendlyAdminError(err: unknown): string {
   const msg = (err as { message?: string })?.message ?? String(err);
   if (/ya tiene un director|profiles_one_director_per_club|duplicate key/i.test(msg)) return "Ese club ya tiene un director.";
+  if (/Could not find the function|PGRST202/i.test(msg)) return "Falta actualizar la base de datos: vuelve a ejecutar supabase/setup.sql.";
+  if (/No hay ninguna cuenta|ya es director de otro club|no puede ser director|Indica el director/i.test(msg)) return msg;
   if (/Solo un organizador/i.test(msg)) return "Solo un organizador puede hacer esto.";
   if (/row-level security|permission denied/i.test(msg)) return "No tienes permiso para esta acción.";
   if (/network|fetch/i.test(msg)) return "Sin conexión con el servidor.";

@@ -43,6 +43,10 @@ import type {
   MemberCategory,
 } from "../../types";
 import { FadeInView } from "../../components/Motion";
+import { ClassPicker, EvidencePicker, type DraftEvidence } from "../../components/ClassUI";
+import { ClassBadge } from "../../components/ClassBadge";
+import { classById, previousClasses, suggestedClass, type ClassId } from "../../data/clasesProgresivas";
+import { classService } from "../../services/classService";
 import { OnboardingCarousel } from "../../components/OnboardingCarousel";
 import { ClubContactCard } from "../../components/ClubContactCard";
 import { AccountTypesList } from "../AccountTypesScreen";
@@ -107,7 +111,10 @@ const POSITIONS: ClubPosition[] = [
 ];
 
 const CLUB_TYPES: ClubType[] = ["Conquistadores", "Aventureros", "Guías Mayores"];
-const SETUP_STEPS = 4;
+const SETUP_STEPS = 5;
+/** Paso de la clase progresiva (solo Conquistadores). */
+const CLASS_STEP = 3;
+const CONFIRM_STEP = 4;
 
 /** Inserta las barras mientras se escribe: 05082012 → 05/08/2012 */
 function maskDate(text: string) {
@@ -136,6 +143,9 @@ export function AuthFlow() {
   const [setupStep, setSetupStep] = useState(0);
   const [category, setCategory] = useState<MemberCategory>("Conquistador");
   const [position, setPosition] = useState<ClubPosition>("Miembro");
+  const [classId, setClassId] = useState<ClassId | null>(null);
+  const [evidence, setEvidence] = useState<DraftEvidence[]>([]);
+  const [evidenceLater, setEvidenceLater] = useState(false);
 
   // Catálogo desde la base de datos
   const [associations, setAssociations] = useState<DbAssociation[]>([]);
@@ -162,6 +172,9 @@ export function AuthFlow() {
   const birthIso = parseBirthDate(birthText);
   const age = birthIso ? ageFrom(birthIso) : null;
   const isMinor = age !== null && age < 18;
+  /** Las clases progresivas (Amigo … Guía) son de Conquistadores. */
+  const doesClasses = category === "Conquistador";
+  const chosenClass = classById(classId);
 
   const association = associations.find((a) => a.id === associationId) ?? null;
   const zone = zones.find((z) => z.id === zoneId) ?? null;
@@ -286,6 +299,7 @@ export function AuthFlow() {
     }
     setFormError("");
     setCategory(suggestedCategory(age));
+    setClassId(suggestedClass(age));
     setSetupStep(0);
     setStage("setup");
   };
@@ -330,7 +344,12 @@ export function AuthFlow() {
       if (needsZone && !zoneId) return "Selecciona tu zona.";
     }
     if (setupStep === 1 && !clubId && !noClub) return "Selecciona tu club, o toca «Mi club no aparece».";
-    if (setupStep === 3) {
+    if (setupStep === CLASS_STEP) {
+      if (!classId) return "Elige la clase que estás haciendo.";
+      if (previousClasses(classId).length > 0 && evidence.length === 0 && !evidenceLater)
+        return "Sube la foto de tu tarjeta firmada o de tu certificado, o marca «No la tengo a mano».";
+    }
+    if (setupStep === CONFIRM_STEP) {
       if (!acceptTerms) return "Debes aceptar los Términos y la Política de Privacidad.";
       if (isMinor && !guardianConsent) return "Como eres menor de edad, tu padre, madre o tutor debe dar su consentimiento.";
     }
@@ -341,10 +360,17 @@ export function AuthFlow() {
     const err = stepError();
     if (err) return setFormError(err);
     setFormError("");
-    if (setupStep < SETUP_STEPS - 1) return setSetupStep(setupStep + 1);
+    if (setupStep < SETUP_STEPS - 1) {
+      const next = setupStep + 1;
+      return setSetupStep(next === CLASS_STEP && !doesClasses ? CONFIRM_STEP : next);
+    }
 
     setBusy(true);
     try {
+      if (doesClasses && classId) {
+        // La cuenta aún no existe: se guarda y se sube al entrar por primera vez.
+        await classService.savePendingSignup(email, classId, evidenceLater ? [] : evidence);
+      }
       const profile = await authService.signUp({
         fullName,
         email,
@@ -454,7 +480,8 @@ export function AuthFlow() {
                 setFormError("");
                 setRecoverySent(false);
                 if (stage === "setup") {
-                  if (setupStep > 0) setSetupStep(setupStep - 1);
+                  if (setupStep > 0)
+                    setSetupStep(setupStep === CONFIRM_STEP && !doesClasses ? CLASS_STEP - 1 : setupStep - 1);
                   else setStage("register");
                 } else {
                   goTo(stage === "login" ? "onboarding" : "login");
@@ -948,7 +975,35 @@ export function AuthFlow() {
                 </View>
               )}
 
-              {setupStep === 3 && (
+              {setupStep === CLASS_STEP && classId && (
+                <View style={{ gap: 14 }}>
+                  <View>
+                    <Text style={[styles.eyebrow, { color: theme.secondary }]}>CLASE PROGRESIVA</Text>
+                    <Text style={[styles.h2, { color: theme.ink }]}>¿Qué clase estás haciendo?</Text>
+                    <Text style={[styles.desc, { color: theme.muted }]}>
+                      Elige la clase de este año. Guía Mayor no aparece porque la imparte la asociación.
+                    </Text>
+                  </View>
+                  <ClassPicker
+                    value={classId}
+                    onChange={(id) => {
+                      setFormError("");
+                      if (id !== classId) setEvidence([]);
+                      setClassId(id);
+                    }}
+                  />
+                  <EvidencePicker classId={classId} value={evidence} onChange={setEvidence} />
+                  {previousClasses(classId).length > 0 && evidence.length === 0 && (
+                    <Checkbox checked={evidenceLater} onToggle={() => setEvidenceLater((v) => !v)}>
+                      <Text style={{ fontSize: 13, color: theme.ink, lineHeight: 19 }}>
+                        No la tengo a mano: la subiré después desde «Mi tarjeta de clase».
+                      </Text>
+                    </Checkbox>
+                  )}
+                </View>
+              )}
+
+              {setupStep === CONFIRM_STEP && (
                 <View style={{ gap: 14 }}>
                   <Text style={[styles.eyebrow, { color: theme.secondary }]}>CONFIRMACIÓN</Text>
                   <Text style={[styles.h2, { color: theme.ink }]}>Revisa tus datos</Text>
@@ -974,6 +1029,31 @@ export function AuthFlow() {
                         {[association?.code, zone?.name].filter(Boolean).join(" · ")}
                       </Text>
                     </View>
+                    {doesClasses && chosenClass && (
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 }}>
+                        <ClassBadge cls={chosenClass} size={26} />
+                        <Text style={{ color: "#F7F8F5", fontSize: 12.5, fontWeight: "700", flex: 1 }}>
+                          Clase {chosenClass.name}
+                          <Text style={{ fontWeight: "400", color: "rgba(247,248,245,0.7)" }}>
+                            {previousClasses(chosenClass.id).length === 0
+                              ? ""
+                              : evidence.length > 0
+                                ? ` · ${evidence.length} foto${evidence.length > 1 ? "s" : ""} de evidencia`
+                                : " · evidencia pendiente"}
+                          </Text>
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={[styles.card, { backgroundColor: theme.accentSoft, borderColor: theme.line }]}>
+                    <Text style={{ fontSize: 12.5, color: theme.ink, lineHeight: 18 }}>
+                      {club
+                        ? `Tu solicitud llegará al director de ${club.name}. Cuando apruebe tu ingreso${
+                            doesClasses && chosenClass && previousClasses(chosenClass.id).length > 0 ? " y la evidencia de tu clase" : ""
+                          }, tu QR quedará activo.`
+                        : "Sin club, tu QR quedará inactivo hasta que un director o un organizador te agregue a uno."}
+                    </Text>
                   </View>
 
                   <Checkbox checked={acceptTerms} onToggle={() => setAcceptTerms((v) => !v)}>

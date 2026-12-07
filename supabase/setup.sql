@@ -1421,6 +1421,7 @@ begin
   if not exists (select 1 from camporees where id = p_camporee) then
     raise exception 'Camporee desconocido' using errcode = 'P0002';
   end if;
+  -- (schema_inscritos.sql la redefine: exige QR activo y hace entrar al grupo del director.)
   insert into camporee_presence (camporee_id, profile_id, status, checked_in_at, checked_out_at, updated_by)
   values (p_camporee, v_id, case when p_in then 'in' else 'out' end, now(),
           case when p_in then null else now() end, auth.uid())
@@ -1525,6 +1526,618 @@ revoke execute on function public.set_camporee_presence(text, text, boolean), pu
 grant execute on function public.set_camporee_presence(text, text, boolean), public.my_camporee_status(),
   public.claim_mission(text), public.my_missions_today(), public.today_rd(), public.mission_points(text)
   to authenticated;
+
+
+-- =====================================================================
+-- CampoDex · CLASES PROGRESIVAS y TARJETA DE CLASE
+-- Se ejecuta después de schema_camporee_misiones.sql (lo hace setup.sql).
+--
+--  · Cada conquistador elige la clase que está haciendo (Amigo, Compañero,
+--    Explorador, Orientador, Viajero o Guía). Guía Mayor no está: la
+--    imparte la asociación/misión.
+--  · Si no es Amigo, sube fotos (tarjeta firmada o certificado de
+--    graduación) de la clase anterior. Las fotos van a un bucket PRIVADO:
+--    solo las ven el dueño, el director de su club y los organizadores.
+--  · El director u organizador aprueba o rechaza la evidencia.
+--  · class_progress guarda los puntos de la tarjeta que se van tachando.
+-- =====================================================================
+
+create table if not exists public.class_enrollments (
+  profile_id  uuid primary key references public.profiles(id) on delete cascade,
+  class_id    text not null check (class_id in ('amigo','companero','explorador','orientador','viajero','guia')),
+  status      text not null default 'sin-evidencia'
+              check (status in ('sin-evidencia','pendiente','aprobada','rechazada')),
+  evidence    jsonb not null default '[]'::jsonb,   -- [{kind:'tarjeta'|'certificado', path:'<uid>/archivo.jpg'}]
+  reviewed_by uuid references public.profiles(id) on delete set null,
+  reviewed_at timestamptz,
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.class_enrollments enable row level security;
+grant select on public.class_enrollments to authenticated;
+-- Se escribe solo con set_my_class() y review_class_evidence().
+drop policy if exists "ver clase" on public.class_enrollments;
+create policy "ver clase" on public.class_enrollments for select to authenticated
+  using (profile_id = auth.uid() or public.is_organizer()
+         or exists (select 1 from profiles p where p.id = profile_id and public.is_director_of(p.club_id)));
+
+create table if not exists public.class_progress (
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  class_id   text not null check (class_id in ('amigo','companero','explorador','orientador','viajero','guia')),
+  item_id    text not null check (item_id ~ '^[a-z]+-[0-9]+-[0-9]+$'),
+  done_at    timestamptz not null default now(),
+  primary key (profile_id, class_id, item_id)
+);
+
+alter table public.class_progress enable row level security;
+grant select, insert, update, delete on public.class_progress to authenticated;
+drop policy if exists "ver progreso de clase" on public.class_progress;
+create policy "ver progreso de clase" on public.class_progress for select to authenticated
+  using (profile_id = auth.uid() or public.is_organizer()
+         or exists (select 1 from profiles p where p.id = profile_id and public.is_director_of(p.club_id)));
+drop policy if exists "marcar mi progreso" on public.class_progress;
+create policy "marcar mi progreso" on public.class_progress for insert to authenticated
+  with check (profile_id = auth.uid());
+drop policy if exists "editar mi progreso" on public.class_progress;
+create policy "editar mi progreso" on public.class_progress for update to authenticated
+  using (profile_id = auth.uid()) with check (profile_id = auth.uid());
+drop policy if exists "borrar mi progreso" on public.class_progress;
+create policy "borrar mi progreso" on public.class_progress for delete to authenticated
+  using (profile_id = auth.uid());
+
+-- Elegir o cambiar la clase propia. Las rutas de evidencia deben estar
+-- en la carpeta del propio usuario. Amigo queda aprobada (no hay clase anterior).
+create or replace function public.set_my_class(p_class text, p_evidence jsonb default '[]'::jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  ev jsonb := coalesce(p_evidence, '[]'::jsonb);
+  st text;
+  prev text;
+  x jsonb;
+begin
+  if me is null then raise exception 'Inicia sesión'; end if;
+  if p_class not in ('amigo','companero','explorador','orientador','viajero','guia') then
+    raise exception 'Clase no válida';
+  end if;
+  if jsonb_typeof(ev) <> 'array' or jsonb_array_length(ev) > 6 then
+    raise exception 'Evidencia no válida';
+  end if;
+  for x in select * from jsonb_array_elements(ev) loop
+    if (x->>'kind') not in ('tarjeta','certificado')
+       or coalesce(x->>'path','') not like me::text || '/%' then
+      raise exception 'Evidencia no válida';
+    end if;
+  end loop;
+
+  select class_id into prev from class_enrollments where profile_id = me;
+  st := case when p_class = 'amigo' then 'aprobada'
+             when jsonb_array_length(ev) > 0 then 'pendiente'
+             else 'sin-evidencia' end;
+
+  insert into class_enrollments (profile_id, class_id, status, evidence, updated_at)
+  values (me, p_class, st, ev, now())
+  on conflict (profile_id) do update
+    set class_id = excluded.class_id, status = excluded.status, evidence = excluded.evidence,
+        reviewed_by = null, reviewed_at = null, updated_at = now();
+
+  -- Si cambió de clase, empieza la tarjeta nueva desde cero.
+  if prev is not null and prev <> p_class then
+    delete from class_progress where profile_id = me and class_id = prev;
+  end if;
+  return jsonb_build_object('class', p_class, 'status', st);
+end $$;
+
+-- Director del club de la persona u organizador: aprueba o rechaza la evidencia.
+create or replace function public.review_class_evidence(p_profile uuid, p_approve boolean)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare c uuid;
+begin
+  select club_id into c from profiles where id = p_profile;
+  if not (public.is_organizer() or public.is_director_of(c)) then
+    raise exception 'Solo el director del club o un organizador puede revisar';
+  end if;
+  update class_enrollments
+     set status = case when p_approve then 'aprobada' else 'rechazada' end,
+         reviewed_by = auth.uid(), reviewed_at = now(), updated_at = now()
+   where profile_id = p_profile;
+end $$;
+
+revoke all on function public.set_my_class(text, jsonb) from public, anon;
+revoke all on function public.review_class_evidence(uuid, boolean) from public, anon;
+grant execute on function public.set_my_class(text, jsonb) to authenticated;
+grant execute on function public.review_class_evidence(uuid, boolean) to authenticated;
+
+-- ---------- Bucket privado para las fotos de evidencia -------------------
+do $$
+begin
+  if to_regclass('storage.buckets') is not null then
+    insert into storage.buckets (id, name, public)
+    values ('class-evidence', 'class-evidence', false)
+    on conflict (id) do update set public = false;
+
+    drop policy if exists "evidencia de clase subir" on storage.objects;
+    create policy "evidencia de clase subir" on storage.objects
+      for insert to authenticated
+      with check (bucket_id = 'class-evidence' and (storage.foldername(name))[1] = auth.uid()::text);
+
+    drop policy if exists "evidencia de clase ver" on storage.objects;
+    create policy "evidencia de clase ver" on storage.objects
+      for select to authenticated
+      using (bucket_id = 'class-evidence' and (
+        (storage.foldername(name))[1] = auth.uid()::text
+        or public.is_organizer()
+        or exists (select 1 from profiles p
+                   where p.id::text = (storage.foldername(name))[1] and public.is_director_of(p.club_id))));
+  end if;
+end $$;
+
+
+-- =====================================================================
+-- CampoDex · MEMBRESÍA DEL CLUB y ESTADO DEL QR
+-- Se ejecuta después de schema_clases.sql (lo hace setup.sql).
+--
+--  1. El organizador crea un club y le asigna su director en el mismo paso
+--     (create_club_with_director).
+--  2. Quien se registra eligiendo un club queda como solicitud "pendiente".
+--  3. El director de ese club ve la solicitud y la evidencia de su clase, y
+--     la aprueba o rechaza (review_member). Al aprobar, la evidencia de la
+--     clase queda aprobada también.
+--  4. El QR solo queda ACTIVO si la persona tiene club, su membresía está
+--     activa y la evidencia de su clase fue aprobada (my_credential_status).
+--     El director puede marcar a un miembro como inactivo.
+-- =====================================================================
+
+-- ---------- Estado de la membresía ---------------------------------------
+--  none     → sin club
+--  pending  → pidió entrar al club; espera al director
+--  active   → miembro aprobado
+--  rejected → el director rechazó la solicitud
+--  inactive → el director lo marcó como inactivo
+alter table public.profiles add column if not exists membership_status text;
+-- Solo la primera vez: quien ya tenía club se considera miembro activo.
+update public.profiles
+   set membership_status = case when club_id is null then 'none' else 'active' end
+ where membership_status is null;
+alter table public.profiles alter column membership_status set default 'none';
+alter table public.profiles alter column membership_status set not null;
+alter table public.profiles drop constraint if exists profiles_membership_status_check;
+alter table public.profiles add constraint profiles_membership_status_check
+  check (membership_status in ('none','pending','active','rejected','inactive'));
+alter table public.profiles add column if not exists membership_note text;
+alter table public.profiles add column if not exists membership_reviewed_at timestamptz;
+
+-- Las funciones de confianza (director/organizador) marcan la transacción
+-- para que el disparador no vuelva a poner la membresía en "pendiente".
+create or replace function public.mark_trusted() returns void
+language sql as $$ select set_config('campodex.trusted', 'on', true) $$;
+revoke all on function public.mark_trusted() from public, anon, authenticated;
+
+create or replace function public.membership_guard()
+returns trigger language plpgsql as $$
+declare trusted boolean := coalesce(current_setting('campodex.trusted', true), '') = 'on';
+begin
+  if tg_op = 'INSERT' then
+    if not trusted then
+      new.membership_status := case when new.club_id is null then 'none' else 'pending' end;
+    end if;
+    return new;
+  end if;
+  if new.club_id is distinct from old.club_id and not trusted then
+    -- Cambiar de club uno mismo = nueva solicitud al director del club nuevo.
+    new.membership_status := case when new.club_id is null then 'none' else 'pending' end;
+    new.membership_note := null;
+    new.membership_reviewed_at := null;
+    -- Un director que se cambia de club deja de ser director.
+    if old.role = 'club_director' then new.role := 'camper'; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_membership_guard on public.profiles;
+create trigger profiles_membership_guard before insert or update on public.profiles
+  for each row execute function public.membership_guard();
+
+-- ---------- Funciones existentes, ahora con membresía activa -------------
+create or replace function public.set_club_director(p_profile uuid, p_make_director boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_club uuid; v_role text;
+begin
+  if not public.is_organizer() then
+    raise exception 'Solo un organizador puede nombrar directores';
+  end if;
+  select club_id, role into v_club, v_role from profiles where id = p_profile;
+  if not found then raise exception 'Perfil inexistente'; end if;
+  if v_role = 'organizer' then raise exception 'No se puede cambiar el rol de un organizador'; end if;
+  perform public.mark_trusted();
+  if p_make_director then
+    if v_club is null then raise exception 'La persona debe pertenecer a un club'; end if;
+    if exists (select 1 from profiles where club_id = v_club and role = 'club_director' and id <> p_profile) then
+      raise exception 'Ese club ya tiene un director';
+    end if;
+    update profiles set role = 'club_director', membership_status = 'active',
+                        membership_reviewed_at = now() where id = p_profile;
+  else
+    update profiles set role = 'camper' where id = p_profile;
+  end if;
+end $$;
+
+create or replace function public.set_member_club(p_profile uuid, p_club uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_zone text; v_assoc text; v_church text;
+begin
+  if not (public.is_organizer() or public.is_director_of(p_club)) then
+    raise exception 'Solo un organizador o el director de ese club pueden asignar miembros';
+  end if;
+  select zone_id, association_id, church_id into v_zone, v_assoc, v_church from clubs where id = p_club;
+  if not found then raise exception 'Club inexistente'; end if;
+  perform public.mark_trusted();
+  update profiles
+     set club_id = p_club, zone_id = coalesce(v_zone, zone_id),
+         association_id = v_assoc, church_id = coalesce(v_church, church_id),
+         membership_status = 'active', membership_note = null, membership_reviewed_at = now()
+   where id = p_profile
+     and (public.is_organizer() or club_id is null or club_id = p_club);
+  if not found then raise exception 'No se pudo asignar el club'; end if;
+end $$;
+
+-- ---------- 1. Crear club con su director --------------------------------
+-- p_director: código único (CQ-2026-ABC123) o correo de una persona con cuenta.
+create or replace function public.create_club_with_director(
+  p_association_id text, p_zone_id text, p_name text, p_club_type text,
+  p_church_id text, p_director text
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_club uuid;
+  v_dir  uuid;
+  v_role text;
+  v_old_club uuid;
+  v_dir_name text;
+  v_key text := lower(btrim(coalesce(p_director, '')));
+begin
+  if not public.is_organizer() then
+    raise exception 'Solo un organizador puede crear clubes';
+  end if;
+  if v_key = '' then raise exception 'Indica el director del club'; end if;
+
+  select id, role, club_id, full_name into v_dir, v_role, v_old_club, v_dir_name
+    from profiles
+   where lower(unique_code) = v_key or lower(email) = v_key
+   limit 1;
+  if v_dir is null then
+    raise exception 'No hay ninguna cuenta con ese código o correo. El director debe registrarse primero';
+  end if;
+  if v_role = 'organizer' then raise exception 'Un organizador no puede ser director de club'; end if;
+
+  v_club := public.register_club(p_association_id, p_zone_id, p_name, p_club_type, p_church_id);
+
+  if exists (select 1 from profiles where club_id = v_club and role = 'club_director' and id <> v_dir) then
+    raise exception 'Ese club ya tiene un director';
+  end if;
+  if v_role = 'club_director' and v_old_club is not null and v_old_club <> v_club then
+    raise exception 'Esa persona ya es director de otro club';
+  end if;
+
+  perform public.mark_trusted();
+  update profiles p
+     set club_id = v_club,
+         association_id = c.association_id,
+         zone_id = coalesce(c.zone_id, p.zone_id),
+         church_id = coalesce(c.church_id, p.church_id),
+         role = 'club_director',
+         membership_status = 'active', membership_note = null, membership_reviewed_at = now()
+    from clubs c
+   where c.id = v_club and p.id = v_dir;
+  update clubs set director_name = v_dir_name where id = v_club;
+
+  return jsonb_build_object('club_id', v_club, 'director_id', v_dir, 'director_name', v_dir_name);
+end $$;
+revoke all on function public.create_club_with_director(text,text,text,text,text,text) from public, anon;
+grant execute on function public.create_club_with_director(text,text,text,text,text,text) to authenticated;
+
+-- ---------- 2-3. Solicitudes y miembros del club --------------------------
+-- Lista para el director (su club) o el organizador (p_club indicado).
+create or replace function public.club_roster(p_club uuid default null)
+returns table (
+  id uuid, full_name text, unique_code text, category text, "position" text, birth_date date,
+  membership_status text, membership_note text, created_at timestamptz,
+  class_id text, class_status text, class_evidence jsonb
+)
+language plpgsql stable security definer set search_path = public as $$
+declare v_club uuid := coalesce(p_club, public.my_club());
+begin
+  if v_club is null or not (public.is_organizer() or public.is_director_of(v_club)) then
+    raise exception 'Solo el director del club o un organizador';
+  end if;
+  return query
+    select p.id, p.full_name, p.unique_code, p.category, p.position, p.birth_date,
+           p.membership_status, p.membership_note, p.created_at,
+           e.class_id, e.status, coalesce(e.evidence, '[]'::jsonb)
+      from profiles p
+      left join class_enrollments e on e.profile_id = p.id
+     where p.club_id = v_club and p.id <> auth.uid()
+     order by (p.membership_status = 'pending') desc, p.full_name;
+end $$;
+revoke all on function public.club_roster(uuid) from public, anon;
+grant execute on function public.club_roster(uuid) to authenticated;
+
+-- Aprobar o rechazar la solicitud (y la evidencia de la clase, si la hay).
+create or replace function public.review_member(p_profile uuid, p_approve boolean, p_note text default null)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare v_club uuid; v_status text;
+begin
+  select club_id into v_club from profiles where id = p_profile;
+  if v_club is null then raise exception 'Esa persona no tiene club'; end if;
+  if not (public.is_organizer() or public.is_director_of(v_club)) then
+    raise exception 'Solo el director del club o un organizador puede revisar';
+  end if;
+  if p_profile = auth.uid() then raise exception 'No puedes aprobarte a ti mismo'; end if;
+  v_status := case when p_approve then 'active' else 'rejected' end;
+  perform public.mark_trusted();
+  update profiles
+     set membership_status = v_status,
+         membership_note = nullif(btrim(coalesce(p_note, '')), ''),
+         membership_reviewed_at = now()
+   where id = p_profile;
+  -- La evidencia de la clase se revisa junto con la solicitud.
+  update class_enrollments
+     set status = case when p_approve then 'aprobada' else 'rechazada' end,
+         reviewed_by = auth.uid(), reviewed_at = now(), updated_at = now()
+   where profile_id = p_profile and status in ('pendiente', 'sin-evidencia', 'rechazada')
+     and (not p_approve or status = 'pendiente' or class_id = 'amigo');
+  return v_status;
+end $$;
+revoke all on function public.review_member(uuid, boolean, text) from public, anon;
+grant execute on function public.review_member(uuid, boolean, text) to authenticated;
+
+-- Activar o desactivar a un miembro ya aprobado.
+create or replace function public.set_member_active(p_profile uuid, p_active boolean)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare v_club uuid; v_role text;
+begin
+  select club_id, role into v_club, v_role from profiles where id = p_profile;
+  if v_club is null then raise exception 'Esa persona no tiene club'; end if;
+  if not (public.is_organizer() or public.is_director_of(v_club)) then
+    raise exception 'Solo el director del club o un organizador';
+  end if;
+  if v_role <> 'camper' then raise exception 'Solo se puede desactivar a acampantes'; end if;
+  perform public.mark_trusted();
+  update profiles
+     set membership_status = case when p_active then 'active' else 'inactive' end,
+         membership_reviewed_at = now()
+   where id = p_profile;
+end $$;
+revoke all on function public.set_member_active(uuid, boolean) from public, anon;
+grant execute on function public.set_member_active(uuid, boolean) to authenticated;
+
+-- ---------- 4. Estado del QR ----------------------------------------------
+--  active       → club, membresía activa y clase aprobada (o sin clase que revisar)
+--  pending      → solicitud o evidencia esperando al director
+--  no_club      → no pertenece a ningún club
+--  inactive     → cuenta suspendida o marcada inactiva por el director
+--  rejected     → solicitud rechazada
+create or replace function public.credential_status(p uuid)
+returns text
+language sql stable security definer set search_path = public as $$
+  select case
+    when pr.id is null then 'no_club'
+    when pr.role = 'organizer' then 'active'
+    when pr.account_status <> 'active' then 'inactive'
+    when pr.club_id is null then 'no_club'
+    when pr.membership_status = 'inactive' then 'inactive'
+    when pr.membership_status = 'rejected' then 'rejected'
+    when pr.membership_status <> 'active' then 'pending'
+    when pr.role = 'camper' and e.status is not null and e.status <> 'aprobada' then 'pending'
+    else 'active'
+  end
+  from (select p as k) x
+  left join profiles pr on pr.id = x.k
+  left join class_enrollments e on e.profile_id = pr.id
+$$;
+
+create or replace function public.my_credential_status()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'status', public.credential_status(auth.uid()),
+    'membership', p.membership_status,
+    'note', p.membership_note,
+    'class_status', e.status)
+  from profiles p
+  left join class_enrollments e on e.profile_id = p.id
+  where p.id = auth.uid()
+$$;
+
+-- Para quien escanea: solo organizadores o el director del club de esa persona.
+create or replace function public.credential_status_by_code(p_code text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v_id uuid; v_club uuid; v_name text;
+begin
+  select id, club_id, full_name into v_id, v_club, v_name
+    from profiles where lower(unique_code) = lower(btrim(p_code));
+  if v_id is null then return jsonb_build_object('status', 'unregistered'); end if;
+  if not (public.is_organizer() or public.is_director_of(v_club)) then
+    raise exception 'Sin permiso para consultar esta credencial';
+  end if;
+  return jsonb_build_object('status', public.credential_status(v_id), 'full_name', v_name);
+end $$;
+
+revoke all on function public.credential_status(uuid) from public, anon, authenticated;
+revoke all on function public.my_credential_status() from public, anon;
+revoke all on function public.credential_status_by_code(text) from public, anon;
+grant execute on function public.my_credential_status() to authenticated;
+grant execute on function public.credential_status_by_code(text) to authenticated;
+
+-- Avisos en vivo para el director cuando llega una solicitud o cambia un estado.
+do $$ begin
+  alter publication supabase_realtime add table public.class_enrollments;
+exception when others then null; end $$;
+
+
+-- =====================================================================
+-- CampoDex · MIEMBROS INSCRITOS PARA EL CAMPOREE y PUERTA POR GRUPO
+-- Se ejecuta después de schema_membresia.sql (lo hace setup.sql).
+--
+--  · El director elige, de su club, quiénes van a cada camporee
+--    (set_camporee_roster). Solo puede inscribir miembros con QR activo.
+--  · En la puerta basta con escanear el QR del DIRECTOR: entran (o salen)
+--    él y todos los inscritos de su club para ese camporee.
+--  · Escanear a un acampante suelto sigue funcionando como antes.
+-- =====================================================================
+
+create table if not exists public.camporee_club_roster (
+  camporee_id text not null references public.camporees(id) on delete cascade,
+  profile_id  uuid not null references public.profiles(id) on delete cascade,
+  club_id     uuid not null references public.clubs(id) on delete cascade,
+  added_by    uuid references public.profiles(id) on delete set null,
+  added_at    timestamptz not null default now(),
+  primary key (camporee_id, profile_id)
+);
+create index if not exists camporee_club_roster_club_idx on public.camporee_club_roster (camporee_id, club_id);
+
+alter table public.camporee_club_roster enable row level security;
+grant select on public.camporee_club_roster to authenticated;
+-- Se escribe solo con set_camporee_roster().
+drop policy if exists "ver inscritos" on public.camporee_club_roster;
+create policy "ver inscritos" on public.camporee_club_roster for select to authenticated
+  using (profile_id = auth.uid() or public.is_organizer() or public.is_director_of(club_id));
+
+-- El director (o un organizador, indicando el club) guarda la lista completa.
+create or replace function public.set_camporee_roster(p_camporee text, p_profiles uuid[], p_club uuid default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_club uuid := coalesce(p_club, public.my_club());
+  v_ids uuid[] := coalesce(p_profiles, '{}');
+  v_bad text;
+begin
+  if v_club is null or not (public.is_organizer() or public.is_director_of(v_club)) then
+    raise exception 'Solo el director del club o un organizador';
+  end if;
+  if not exists (select 1 from camporees where id = p_camporee) then
+    raise exception 'Camporee desconocido';
+  end if;
+  if coalesce(array_length(v_ids, 1), 0) > 500 then raise exception 'Lista demasiado larga'; end if;
+
+  -- Todos deben ser del club y tener el QR activo.
+  select string_agg(coalesce(p.full_name, x::text), ', ') into v_bad
+    from unnest(v_ids) x
+    left join profiles p on p.id = x
+   where p.id is null or p.club_id is distinct from v_club or public.credential_status(p.id) <> 'active';
+  if v_bad is not null then
+    raise exception 'No se pueden inscribir (no son del club o su QR no está activo): %', v_bad;
+  end if;
+
+  delete from camporee_club_roster
+   where camporee_id = p_camporee and club_id = v_club and not (profile_id = any (v_ids));
+  insert into camporee_club_roster (camporee_id, profile_id, club_id, added_by)
+  select p_camporee, x, v_club, auth.uid() from unnest(v_ids) x
+  on conflict (camporee_id, profile_id) do update
+    set club_id = excluded.club_id, added_by = excluded.added_by;
+
+  return jsonb_build_object('camporee', p_camporee, 'count', coalesce(array_length(v_ids, 1), 0));
+end $$;
+
+-- Lista para el director: miembros del club con su QR y si están inscritos.
+create or replace function public.camporee_roster(p_camporee text, p_club uuid default null)
+returns table (id uuid, full_name text, unique_code text, category text, "position" text,
+               credential text, enrolled boolean, present text)
+language plpgsql stable security definer set search_path = public as $$
+declare v_club uuid := coalesce(p_club, public.my_club());
+begin
+  if v_club is null or not (public.is_organizer() or public.is_director_of(v_club)) then
+    raise exception 'Solo el director del club o un organizador';
+  end if;
+  return query
+    select p.id, p.full_name, p.unique_code, p.category, p.position,
+           public.credential_status(p.id),
+           exists (select 1 from camporee_club_roster r where r.camporee_id = p_camporee and r.profile_id = p.id),
+           (select cp.status from camporee_presence cp where cp.camporee_id = p_camporee and cp.profile_id = p.id)
+      from profiles p
+     where p.club_id = v_club and p.id <> auth.uid() and p.membership_status <> 'rejected'
+     order by p.full_name;
+end $$;
+
+revoke all on function public.set_camporee_roster(text, uuid[], uuid) from public, anon;
+revoke all on function public.camporee_roster(text, uuid) from public, anon;
+grant execute on function public.set_camporee_roster(text, uuid[], uuid) to authenticated;
+grant execute on function public.camporee_roster(text, uuid) to authenticated;
+
+-- ---------- Puerta: el QR del director hace entrar a su grupo ------------
+create or replace function public.set_camporee_presence(p_code text, p_camporee text, p_in boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+  v_name text;
+  v_role text;
+  v_club uuid;
+  v_st text;
+  v_count int := 0;
+  v_skipped text[] := '{}';
+  r record;
+begin
+  if not public.is_organizer() then
+    raise exception 'Solo un organizador puede activar el modo camporee' using errcode = '42501';
+  end if;
+  select id, full_name, role, club_id into v_id, v_name, v_role, v_club from profiles
+   where unique_code ilike btrim(p_code) or id::text = btrim(p_code)
+   limit 1;
+  if v_id is null then
+    raise exception 'No existe nadie con el código %', p_code using errcode = 'P0002';
+  end if;
+  if not exists (select 1 from camporees where id = p_camporee) then
+    raise exception 'Camporee desconocido' using errcode = 'P0002';
+  end if;
+
+  if p_in then
+    v_st := public.credential_status(v_id);
+    if v_st <> 'active' then
+      raise exception 'QR de % no está activo (%): no puede entrar', v_name,
+        case v_st when 'pending' then 'pendiente de aprobación del director'
+                  when 'no_club' then 'sin club'
+                  when 'inactive' then 'inactivo'
+                  when 'rejected' then 'solicitud rechazada'
+                  else v_st end
+        using errcode = '42501';
+    end if;
+  end if;
+
+  -- La persona escaneada (y, si es director, todo su grupo inscrito).
+  for r in
+    select v_id as pid, v_name as pname
+    union
+    select cr.profile_id, p.full_name
+      from camporee_club_roster cr join profiles p on p.id = cr.profile_id
+     where v_role = 'club_director' and cr.camporee_id = p_camporee and cr.club_id = v_club
+  loop
+    if p_in and r.pid <> v_id and public.credential_status(r.pid) <> 'active' then
+      v_skipped := v_skipped || r.pname;   -- su QR dejó de estar activo: no entra
+      continue;
+    end if;
+    insert into camporee_presence (camporee_id, profile_id, status, checked_in_at, checked_out_at, updated_by)
+    values (p_camporee, r.pid, case when p_in then 'in' else 'out' end, now(),
+            case when p_in then null else now() end, auth.uid())
+    on conflict (camporee_id, profile_id) do update
+      set status = excluded.status,
+          checked_in_at = case when p_in then now() else camporee_presence.checked_in_at end,
+          checked_out_at = case when p_in then null else now() end,
+          updated_by = auth.uid();
+    v_count := v_count + 1;
+  end loop;
+
+  return jsonb_build_object(
+    'profile_id', v_id, 'full_name', v_name,
+    'status', case when p_in then 'in' else 'out' end,
+    'group', v_role = 'club_director',
+    'club', (select name from clubs where id = v_club),
+    'count', v_count,
+    'skipped', to_jsonb(v_skipped));
+end $$;
 
 
 -- Generado por supabase/build_seed.py — no editar a mano.

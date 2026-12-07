@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Camera,
   ChevronRight,
+  ClipboardList,
   QrCode,
   ShieldCheck,
   Trophy,
@@ -17,6 +18,7 @@ import {
 import { useAppState } from "../../state/AppState";
 import { useCurrentClub } from "../../hooks/useCurrentClub";
 import { ProgressBar, SectionTitle } from "../../components/ui";
+import { usePendingRequestCount } from "./ClubRequestsScreen";
 
 export function DirectorDashboardScreen() {
   const {
@@ -33,6 +35,7 @@ export function DirectorDashboardScreen() {
   const { club, rank, ranked, members, campSite, registrations } = useCurrentClub();
 
   const pendingMembersCount = members.filter((m) => m.registrationStatus === "pending").length;
+  const pendingRequests = usePendingRequestCount();
   const presentCount = members.filter((m) => m.checkedIn).length;
   const clubAttendancePct = Math.round((presentCount / Math.max(1, members.length)) * 100);
   const pendingMgEvidence = masterGuideRequirements.filter((r) => r.status === "submitted").length;
@@ -114,6 +117,34 @@ export function DirectorDashboardScreen() {
         </Pressable>
       </View>
 
+      {/* Solicitudes de ingreso al club (con evidencia de clase) */}
+      <Pressable
+        onPress={() => navigate("club-requests")}
+        style={[
+          styles.requestsCard,
+          {
+            backgroundColor: pendingRequests > 0 ? theme.amberSoft : theme.surface,
+            borderColor: pendingRequests > 0 ? theme.amber : theme.line,
+          },
+        ]}
+      >
+        <UserPlus size={20} color={pendingRequests > 0 ? theme.amber : theme.secondary} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: theme.ink, fontWeight: "800", fontSize: 14 }}>Solicitudes de ingreso</Text>
+          <Text style={{ color: theme.muted, fontSize: 12 }}>
+            {pendingRequests > 0
+              ? `${pendingRequests} por revisar · aprueba su evidencia para activar su QR`
+              : "Nadie esperando · ver miembros activos e inactivos"}
+          </Text>
+        </View>
+        {pendingRequests > 0 && (
+          <View style={[styles.requestsBadge, { backgroundColor: theme.amber }]}>
+            <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 12 }}>{pendingRequests}</Text>
+          </View>
+        )}
+        <ChevronRight size={18} color={theme.muted} />
+      </Pressable>
+
       {/* Quick Actions */}
       <View style={{ gap: 8 }}>
         <SectionTitle title="Acciones rápidas" />
@@ -121,7 +152,8 @@ export function DirectorDashboardScreen() {
           {[
             { label: "Asistencia", icon: QrCode, onPress: () => navigate("scanner") },
             { label: "Especialidades", icon: Award, onPress: () => navigate("honor-award") },
-            { label: "Inscribir", icon: UserPlus, onPress: () => navigate("director-manage") },
+            { label: "Inscritos camporee", icon: ClipboardList, onPress: () => navigate("camporee-roster") },
+            { label: "Gestión", icon: UserPlus, onPress: () => navigate("director-manage") },
             { label: "Menú club", icon: Utensils, onPress: () => navigate("food") },
             {
               label: "Fotos mapa",
@@ -268,6 +300,8 @@ export function DirectorDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  requestsCard: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 18, padding: 14 },
+  requestsBadge: { minWidth: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   container: { paddingHorizontal: 20, paddingTop: 8, gap: 15, paddingBottom: 32 },
   clubHero: { backgroundColor: "#102C36", borderRadius: 18, padding: 18 },
   heroEyebrow: { color: "#EFC43B", fontSize: 9.5, fontWeight: "700", letterSpacing: 1 },

@@ -158,6 +158,9 @@ def main():
     schema += "\n\n" + (HERE / "schema_roles.sql").read_text(encoding="utf-8")
     schema += "\n\n" + (HERE / "schema_social.sql").read_text(encoding="utf-8")
     schema += "\n\n" + (HERE / "schema_camporee_misiones.sql").read_text(encoding="utf-8")
+    schema += "\n\n" + (HERE / "schema_clases.sql").read_text(encoding="utf-8")
+    schema += "\n\n" + (HERE / "schema_membresia.sql").read_text(encoding="utf-8")
+    schema += "\n\n" + (HERE / "schema_inscritos.sql").read_text(encoding="utf-8")
     (HERE / "setup.sql").write_text(
         "-- CampoDex · INSTALACIÓN COMPLETA (esquema + datos).\n"
         "-- Generado por supabase/build_seed.py — no editar a mano.\n"

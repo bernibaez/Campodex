@@ -19,6 +19,13 @@ export const storageService = {
       // Ignore storage errors in demo mode
     }
   },
+  async remove(key: string): Promise<void> {
+    try {
+      await AsyncStorage.removeItem(PREFIX + key);
+    } catch {
+      // Ignore
+    }
+  },
   async clearAll(): Promise<void> {
     try {
       const keys = await AsyncStorage.getAllKeys();

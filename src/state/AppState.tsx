@@ -2505,7 +2505,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       toggleCountdownPreview: () => setCountdownPreviewMode((v) => !v),
       setCredentialStatus: (status) => {
         setUser((prev) => ({ ...prev, credentialStatus: status }));
-        notify(`Estado de credencial: ${status}`);
+        const labels: Record<CredentialStatus, string> = {
+          active: "activo",
+          pending: "pendiente",
+          expired: "expirado",
+          unregistered: "no inscrito",
+          no_club: "sin club",
+          inactive: "inactivo",
+          rejected: "rechazado",
+        };
+        notify(`Estado de tu QR: ${labels[status]}`);
       },
       activities,
       attendanceActivities,
