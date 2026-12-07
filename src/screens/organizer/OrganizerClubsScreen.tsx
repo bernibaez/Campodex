@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Building2, Crown, Phone, Plus, Search, Trash2, UserCog } from "lucide-react-native";
+import { Building2, CheckCircle2, Crown, Eye, EyeOff, KeyRound, Phone, Plus, Search, Trash2, UserCog } from "lucide-react-native";
 import { useAppState } from "../../state/AppState";
 import { Button, PageHeader, SectionTitle } from "../../components/ui";
 import { SelectField } from "../../components/SelectField";
 import { catalogService, type AssociationContact } from "../../services/catalogService";
 import { adminService, friendlyAdminError, type AdminProfileRow } from "../../services/adminService";
 import { isSupabaseConfigured } from "../../services/supabase";
+import { storageService } from "../../services/storageService";
 import { normalizeAssociationId } from "../../services/camporeeService";
 import type { ClubType, DbAssociation, DbChurch, DbClub, DbZone } from "../../types";
 
@@ -16,18 +17,28 @@ const CLUB_TYPES: ClubType[] = ["Conquistadores", "Aventureros", "Guías Mayores
 export function OrganizerClubsScreen() {
   const { theme, user, notify } = useAppState();
   const live = isSupabaseConfigured && !user.isDemoAccount;
+  // El catálogo (asociaciones, zonas, iglesias) es público: la demo también lo lee.
+  const catalog = isSupabaseConfigured;
 
   const [associations, setAssociations] = useState<DbAssociation[]>([]);
   const [assocId, setAssocId] = useState<string | null>(normalizeAssociationId(user.associationId) || null);
   const [zones, setZones] = useState<DbZone[]>([]);
   const [zoneId, setZoneId] = useState<string | null>(null);
   const [churches, setChurches] = useState<DbChurch[]>([]);
+  const [churchesLoading, setChurchesLoading] = useState(false);
   const [clubs, setClubs] = useState<DbClub[]>([]);
 
   const [name, setName] = useState("");
   const [type, setType] = useState<ClubType>("Conquistadores");
   const [churchId, setChurchId] = useState<string | null>(null);
   const [director, setDirector] = useState("");
+  const [dirMode, setDirMode] = useState<"new" | "existing">("new");
+  const [dirName, setDirName] = useState("");
+  const [dirEmail, setDirEmail] = useState("");
+  const [dirPass, setDirPass] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [created, setCreated] = useState<{ club: string; director: string; email?: string; confirm?: boolean } | null>(null);
+  const [demoClubs, setDemoClubs] = useState<{ name: string; church: string; director: string }[]>([]);
   const [busy, setBusy] = useState(false);
 
   const [query, setQuery] = useState("");
@@ -43,26 +54,34 @@ export function OrganizerClubsScreen() {
   const association = associations.find((a) => a.id === assocId) ?? null;
 
   useEffect(() => {
-    if (!live) return;
+    if (!catalog) return;
     catalogService.associations().then(setAssociations).catch(() => undefined);
-  }, [live]);
+    if (!live) storageService.get<typeof demoClubs>("demo_org_clubs", []).then(setDemoClubs);
+  }, [catalog, live]);
 
   useEffect(() => {
     setZones([]);
     setZoneId(null);
-    if (!live || !assocId) return;
+    if (!catalog || !assocId) return;
     catalogService.zones(assocId).then(setZones).catch(() => undefined);
     catalogService.contacts(assocId).then(setContacts).catch(() => undefined);
-  }, [live, assocId]);
+  }, [catalog, assocId]);
 
   useEffect(() => {
     setChurches([]);
     setClubs([]);
     setChurchId(null);
-    if (!live || !assocId) return;
+    if (!catalog || !assocId) return;
     catalogService.clubs(assocId, zoneId).then(setClubs).catch(() => undefined);
-    if (zoneId) catalogService.churches(zoneId).then(setChurches).catch(() => undefined);
-  }, [live, assocId, zoneId]);
+    if (zoneId) {
+      setChurchesLoading(true);
+      catalogService
+        .churches(zoneId)
+        .then(setChurches)
+        .catch(() => undefined)
+        .finally(() => setChurchesLoading(false));
+    }
+  }, [catalog, assocId, zoneId]);
 
   const run = async (fn: () => Promise<void>, ok: string) => {
     setBusy(true);
@@ -76,17 +95,72 @@ export function OrganizerClubsScreen() {
     }
   };
 
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(dirEmail.trim());
+  const passOk = dirPass.length >= 8 && /[A-Za-z]/.test(dirPass) && /\d/.test(dirPass);
+
+  const generatePassword = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    let out = "";
+    for (let i = 0; i < 10; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    // Garantiza al menos una letra y un número.
+    setDirPass(`${out}${Math.floor(Math.random() * 8) + 2}`);
+    setShowPass(true);
+  };
+
   const createClub = () =>
     run(async () => {
       if (!assocId) throw new Error("Elige la asociación.");
       if (zones.length > 0 && !zoneId) throw new Error("Elige la zona.");
       if (name.trim().length < 3) throw new Error("Escribe el nombre del club.");
-      if (director.trim().length < 4) throw new Error("Indica el director: su código (CQ-…, GM-…) o su correo.");
-      await adminService.createClubWithDirector({ associationId: assocId, zoneId, name, clubType: type, churchId, director });
+      if (churches.length > 0 && !churchId) throw new Error("Elige la iglesia madre del club.");
+      if (dirMode === "new") {
+        if (dirName.trim().split(/\s+/).length < 2) throw new Error("Escribe nombre y apellido del director.");
+        if (!emailOk) throw new Error("Escribe un correo válido para el director.");
+        if (!passOk) throw new Error("La contraseña temporal debe tener al menos 8 caracteres, con letras y números.");
+      } else if (director.trim().length < 4) {
+        throw new Error("Indica el director: su código (CQ-…, GM-…) o su correo.");
+      }
+      const churchName = churches.find((c) => c.id === churchId)?.name ?? "";
+
+      if (!live) {
+        // Demo: no se crean cuentas ni clubes reales.
+        const entry = { name: name.trim(), church: churchName, director: dirMode === "new" ? dirName.trim() : director.trim() };
+        const next = [entry, ...demoClubs];
+        setDemoClubs(next);
+        await storageService.set("demo_org_clubs", next);
+        setCreated({ club: entry.name, director: entry.director, email: dirMode === "new" ? dirEmail.trim() : undefined });
+      } else {
+        let confirm = false;
+        if (dirMode === "new") {
+          const res = await adminService.createDirectorAccount({
+            email: dirEmail,
+            password: dirPass,
+            fullName: dirName,
+            associationId: assocId,
+            zoneId,
+            churchId,
+          });
+          confirm = res.needsConfirmation;
+        }
+        const res = await adminService.createClubWithDirector({
+          associationId: assocId,
+          zoneId,
+          name,
+          clubType: type,
+          churchId,
+          director: dirMode === "new" ? dirEmail.trim().toLowerCase() : director,
+          tempPassword: dirMode === "new",
+        });
+        setCreated({ club: name.trim(), director: res.directorName, email: dirMode === "new" ? dirEmail.trim().toLowerCase() : undefined, confirm });
+        setClubs(await catalogService.clubs(assocId, zoneId));
+      }
       setName("");
       setDirector("");
-      setClubs(await catalogService.clubs(assocId, zoneId));
-    }, "Club creado y director nombrado");
+      setDirName("");
+      setDirEmail("");
+      setDirPass("");
+      setShowPass(false);
+    }, live ? "Club creado y director nombrado" : "Demo: club creado (no se guarda en la base de datos)");
 
   const search = () =>
     run(async () => {
@@ -100,14 +174,14 @@ export function OrganizerClubsScreen() {
 
   const inputStyle = [styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }];
 
-  if (!live) {
+  if (!catalog) {
     return (
       <ScrollView contentContainerStyle={styles.container}>
         <PageHeader title="Clubes y directores" back />
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
           <Text style={{ color: theme.ink, fontSize: 13.5, lineHeight: 20 }}>
-            Esta sección trabaja directamente sobre la base de datos. Entra con una cuenta real de
-            organizador para crear clubes, nombrar directores y publicar contactos.
+            Esta sección necesita la base de datos (asociaciones, zonas e iglesias). Configura Supabase en el
+            archivo .env para usarla.
           </Text>
         </View>
       </ScrollView>
@@ -117,6 +191,13 @@ export function OrganizerClubsScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <PageHeader title="Clubes y directores" subtitle="Solo organizadores" back />
+      {!live && (
+        <View style={[styles.card, { backgroundColor: theme.accentSoft, borderColor: theme.line }]}>
+          <Text style={{ color: theme.ink, fontSize: 12.5, lineHeight: 18 }}>
+            Cuenta demo: puedes probar el formulario, pero no se crean clubes ni cuentas reales.
+          </Text>
+        </View>
+      )}
 
       <SelectField
         label="Asociación"
@@ -138,7 +219,8 @@ export function OrganizerClubsScreen() {
       {/* ---------- Crear club ---------- */}
       <SectionTitle title="Crear un club nuevo" />
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-        <TextInput value={name} onChangeText={setName} placeholder="Nombre del club" placeholderTextColor={theme.muted} style={inputStyle} />
+        <Text style={[styles.label, { color: theme.ink }]}>Nombre del club</Text>
+        <TextInput value={name} onChangeText={setName} placeholder="Ej. Leones de Judá" placeholderTextColor={theme.muted} style={inputStyle} />
         <View style={styles.chips}>
           {CLUB_TYPES.map((t) => (
             <Pressable
@@ -150,41 +232,137 @@ export function OrganizerClubsScreen() {
             </Pressable>
           ))}
         </View>
-        {zoneId && (
+
+        {!assocId || (zones.length > 0 && !zoneId) ? (
+          <Text style={{ fontSize: 12.5, color: theme.muted }}>
+            Elige {assocId ? "la zona" : "la asociación y la zona"} arriba para ver sus iglesias.
+          </Text>
+        ) : (
           <SelectField
-            label="Iglesia sede (opcional)"
-            placeholder="¿Dónde se reúne?"
+            label="Iglesia madre"
+            placeholder={
+              churchesLoading
+                ? "Cargando iglesias…"
+                : churches.length
+                  ? "¿De qué iglesia proviene el club?"
+                  : "Sin iglesias registradas en esta zona"
+            }
             value={churchId}
             searchable
             options={churches.map((c) => ({ value: c.id, label: c.name, detail: c.district?.name }))}
             onChange={setChurchId}
           />
         )}
-        <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.ink, marginTop: 4 }}>Director del club</Text>
-        <TextInput
-          value={director}
-          onChangeText={setDirector}
-          placeholder="Código (GM-2026-…) o correo del director"
-          placeholderTextColor={theme.muted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={inputStyle}
-        />
-        <Text style={{ fontSize: 11.5, color: theme.muted, lineHeight: 16 }}>
-          El director debe tener cuenta en CampoDex. Queda a cargo del club y aprueba a los miembros que se registren.
-        </Text>
+
+        <Text style={[styles.label, { color: theme.ink, marginTop: 4 }]}>Director del club</Text>
+        <View style={[styles.seg, { backgroundColor: theme.bg, borderColor: theme.line }]}>
+          {([
+            ["new", "Cuenta nueva"],
+            ["existing", "Ya tiene cuenta"],
+          ] as const).map(([k, lbl]) => (
+            <Pressable
+              key={k}
+              onPress={() => setDirMode(k)}
+              style={[styles.segBtn, dirMode === k && { backgroundColor: theme.surface, borderColor: theme.line }]}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: "700", color: dirMode === k ? theme.ink : theme.muted }}>{lbl}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {dirMode === "new" ? (
+          <>
+            <TextInput value={dirName} onChangeText={setDirName} placeholder="Nombre y apellido del director" placeholderTextColor={theme.muted} style={inputStyle} />
+            <TextInput
+              value={dirEmail}
+              onChangeText={setDirEmail}
+              placeholder="Correo del director"
+              placeholderTextColor={theme.muted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={inputStyle}
+            />
+            <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+              <TextInput
+                value={dirPass}
+                onChangeText={setDirPass}
+                placeholder="Contraseña temporal"
+                placeholderTextColor={theme.muted}
+                secureTextEntry={!showPass}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[inputStyle, { flex: 1 }]}
+              />
+              <Pressable onPress={() => setShowPass((v) => !v)} accessibilityLabel={showPass ? "Ocultar contraseña" : "Mostrar contraseña"} style={styles.iconBtn}>
+                {showPass ? <EyeOff size={18} color={theme.muted} /> : <Eye size={18} color={theme.muted} />}
+              </Pressable>
+              <Button size="sm" variant="secondary" onPress={generatePassword}>
+                <KeyRound size={14} color={theme.ink} />
+                <Text style={{ fontSize: 12, fontWeight: "700", color: theme.ink }}>Generar</Text>
+              </Button>
+            </View>
+            <Text style={{ fontSize: 11.5, color: dirPass && !passOk ? theme.danger : theme.muted, lineHeight: 16 }}>
+              Mínimo 8 caracteres, con letras y números. Compártela con el director: al entrar por primera vez, la app le
+              pedirá cambiarla por una suya.
+            </Text>
+          </>
+        ) : (
+          <>
+            <TextInput
+              value={director}
+              onChangeText={setDirector}
+              placeholder="Código (GM-2026-…) o correo del director"
+              placeholderTextColor={theme.muted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={inputStyle}
+            />
+            <Text style={{ fontSize: 11.5, color: theme.muted, lineHeight: 16 }}>
+              Para alguien que ya se registró en CampoDex. Queda a cargo del club y aprueba a los miembros que se registren.
+            </Text>
+          </>
+        )}
+
         <Button fullWidth disabled={busy} onPress={createClub}>
           <Plus size={15} color={theme.primaryInk} />
           <Text style={{ color: theme.primaryInk, fontWeight: "700" }}>Crear club y nombrar director</Text>
         </Button>
-        {clubs.length > 0 && (
+        {busy && <ActivityIndicator color={theme.secondary} />}
+
+        {created && (
+          <View style={[styles.done, { backgroundColor: theme.secondarySoft, borderColor: theme.line }]}>
+            <CheckCircle2 size={18} color={theme.secondary} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontWeight: "800", color: theme.ink }}>{created.club} creado</Text>
+              <Text style={{ fontSize: 12.5, color: theme.ink, lineHeight: 18 }}>
+                Director: {created.director}
+                {created.email ? ` · entra con ${created.email} y la contraseña temporal que escribiste.` : "."}
+              </Text>
+              {created.confirm && (
+                <Text style={{ fontSize: 12, color: theme.muted, lineHeight: 17 }}>
+                  Antes debe confirmar su correo: Supabase le envió un enlace.
+                </Text>
+              )}
+            </View>
+          </View>
+        )}
+
+        {live && clubs.length > 0 && (
           <Text style={{ fontSize: 12, color: theme.muted }}>
             {clubs.length} club(es) en {zones.find((z) => z.id === zoneId)?.name ?? association?.code ?? "la selección"}:{" "}
             {clubs.map((c) => c.name).join(", ")}
           </Text>
         )}
+        {!live && demoClubs.length > 0 && (
+          <Text style={{ fontSize: 12, color: theme.muted }}>
+            Creados en la demo: {demoClubs.map((c) => `${c.name}${c.church ? ` (${c.church})` : ""} · ${c.director}`).join("; ")}
+          </Text>
+        )}
       </View>
 
+      {live && (
+      <>
       {/* ---------- Personas: director y club ---------- */}
       <SectionTitle title="Nombrar director o asignar club" />
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
@@ -322,6 +500,8 @@ export function OrganizerClubsScreen() {
           <Text style={{ color: theme.secondary, fontWeight: "700" }}>Publicar contacto</Text>
         </Button>
       </View>
+      </>
+      )}
     </ScrollView>
   );
 }
@@ -332,5 +512,10 @@ const styles = StyleSheet.create({
   input: { minHeight: 46, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, fontSize: 14 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
+  label: { fontSize: 12.5, fontWeight: "700" },
+  seg: { flexDirection: "row", borderWidth: 1, borderRadius: 12, padding: 3 },
+  segBtn: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "transparent" },
+  iconBtn: { width: 40, height: 46, alignItems: "center", justifyContent: "center" },
+  done: { flexDirection: "row", gap: 10, borderWidth: 1, borderRadius: 12, padding: 12 },
   person: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 12, padding: 10 },
 });

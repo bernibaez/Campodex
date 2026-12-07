@@ -147,6 +147,8 @@ export interface UserProfile {
   accountStatus: AccountStatus;
   verificationStatus: VerificationStatus;
   credentialStatus: CredentialStatus;
+  /** Cuenta creada por un organizador con contraseña temporal: debe cambiarla al entrar. */
+  mustChangePassword?: boolean;
   completedSpecialtiesBase: number;
   isDemoAccount: boolean;
   /** Datos que vienen de la base de datos (cuentas reales). */

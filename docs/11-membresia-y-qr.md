@@ -2,9 +2,20 @@
 
 ## El recorrido
 
-1. **El organizador crea el club con su director.** En *Clubes y directores* escribe el nombre del club y el **código** (GM-2026-…) o el **correo** del director.
-   - El director debe tener cuenta.
-   - Queda como director del club en ese mismo paso (`create_club_with_director`).
+1. **El organizador crea el club con su director.** En *Gestión › Clubes y directores* elige asociación y zona, y llena el formulario:
+   - **Nombre del club** y tipo (Conquistadores, Aventureros, Guías Mayores).
+   - **Iglesia madre**: la iglesia de la zona de donde proviene el club.
+   - **Director**, de dos formas:
+     - *Cuenta nueva*: nombre, correo y una **contraseña temporal** (mínimo 8 caracteres con letras y números; el botón *Generar* crea una). La app crea la cuenta sin cerrar la sesión del organizador.
+     - *Ya tiene cuenta*: su código (GM-2026-…) o su correo.
+   - El director queda a cargo del club en ese mismo paso (`create_club_with_director`).
+   - El organizador le comparte el correo y la contraseña temporal.
+   - Si Supabase exige confirmar el correo (*Authentication › Sign In / Providers › Confirm email*), el director recibe un enlace y debe confirmarlo antes de entrar.
+1. **Primer ingreso del director.** Con la contraseña temporal, la app no lo deja pasar hasta que:
+   - cree una contraseña suya (mínimo 8 caracteres, con letras y números),
+   - escriba su fecha de nacimiento (la cuenta se creó sin ella),
+   - acepte los Términos y la Política de Privacidad.
+   - La base de datos guarda la marca `profiles.must_change_password`. Solo se puede poner en una cuenta recién creada y sin club, y solo se quita con `finish_temp_account()`.
 2. **El acampante se registra.** Elige su club, su clase y sube la evidencia: foto de la tarjeta firmada o del certificado de la clase anterior.
    - Su membresía queda **pendiente**.
 3. **El director revisa.** En su Inicio aparece *Solicitudes de ingreso*, con el número de personas por revisar.
