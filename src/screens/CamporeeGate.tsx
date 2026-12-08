@@ -11,7 +11,6 @@ import { phaseLabel } from "../services/camporeePhase";
 import { camporeeModeService } from "../services/camporeeModeService";
 
 const TITLES: Partial<Record<Screen, string>> = {
-  map: "Mapa del camporee",
   ranking: "Ranking de clubes",
   food: "Comidas del club",
   lost: "Objetos perdidos",
@@ -84,7 +83,7 @@ export function CamporeeModeBanner() {
     p.phase === "live"
       ? "El camporee está en curso: se activa cuando te escanean en la entrada."
       : p.phase === "upcoming"
-        ? `${camporee.datesLabel}. El mapa, el ranking y los puntos se activan cuando empiece el camporee${organizer ? "" : " y te escaneen en la entrada"}.`
+        ? `${camporee.datesLabel}. El ranking, comidas y talleres se activan cuando empiece el camporee${organizer ? "" : " y te escaneen en la entrada"}.`
         : p.phase === "finished"
           ? "El modo camporee se apagó. Aquí verás el próximo cuando la asociación lo anuncie."
           : "Cuando la asociación anuncie uno, aquí verás la fecha. Hasta entonces nadie está en modo camporee.";
@@ -92,7 +91,7 @@ export function CamporeeModeBanner() {
   return (
     <View style={{ gap: 8 }}>
       <Pressable
-        onPress={() => navigate(organizer ? "camporees" : "map")}
+        onPress={() => navigate(organizer ? "camporees" : "ranking")}
         style={[styles.offCard, { backgroundColor: theme.surface, borderColor: theme.line }]}
         accessibilityRole="button"
       >
@@ -205,7 +204,6 @@ function CamporeeLocked({ title }: { title: string }) {
           ? `${camporee.name} ya terminó. Se activará de nuevo en el próximo camporee.`
           : "Esto se activa cuando llegas a un camporee. En la puerta, un organizador escanea tu credencial y tu app entra en «modo camporee».";
   const features = [
-    { icon: Map, label: "Mapa del campamento y cómo llegar a cada zona" },
     { icon: ChartNoAxesColumnIncreasing, label: "Ranking de clubes y resultados de los eventos" },
     { icon: Soup, label: "Menú de comidas de tu club" },
     { icon: PackageSearch, label: "Objetos perdidos" },

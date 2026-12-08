@@ -27,8 +27,8 @@ export interface CamporeeStatus {
   since?: string;
 }
 
-/** Pantallas que solo funcionan dentro del camporee. */
-export const CAMPOREE_ONLY_SCREENS: Screen[] = ["map", "ranking", "food", "lost", "specialty-workshops"];
+/** Pantallas que solo funcionan dentro del camporee (el mapa interactivo está siempre disponible). */
+export const CAMPOREE_ONLY_SCREENS: Screen[] = ["ranking", "food", "lost", "specialty-workshops"];
 
 type DemoPresence = Record<string, { camporeeId: string; title: string; status: "in" | "out"; at: string }>;
 const DEMO_KEY = "camporee_presence";

@@ -123,6 +123,7 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
         "master-guide",
         "community",
         "food",
+        "map",
         "devotional",
         "lost",
         "certificates",
@@ -166,18 +167,22 @@ export function RoleBasedNavigation() {
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
-    <View style={[styles.tabWrap, { paddingBottom: Math.max(10, insets.bottom) }]}>
+    <View style={[styles.tabWrap, { paddingBottom: Math.max(12, insets.bottom) }]}>
       <View
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
         style={[
           styles.tabBar,
-          { backgroundColor: theme.surface, borderColor: theme.line, shadowColor: theme.isDark ? "#000" : "#102C36" },
+          {
+            backgroundColor: theme.isDark ? "#132830" : "#0E2026",
+            borderColor: theme.isDark ? "rgba(255,255,255,0.08)" : "rgba(14,32,38,0.12)",
+            shadowColor: "#081419",
+          },
         ]}
       >
         {slot > 0 && (
           <Animated.View
             pointerEvents="none"
-            style={[styles.tabPill, { width: slot, backgroundColor: theme.primary }, pillStyle]}
+            style={[styles.tabPill, { width: slot, backgroundColor: theme.accent }, pillStyle]}
           />
         )}
         {items.map(({ target, label, icon }, i) => (
@@ -221,7 +226,7 @@ function TabButton({
   return (
     <Pressable
       onPress={() => {
-        scale.value = withSequence(withTiming(0.82, { duration: 90 }), withSpring(1, { damping: 9, stiffness: 260 }));
+        scale.value = withSequence(withTiming(0.84, { duration: 85 }), withSpring(1, { damping: 9, stiffness: 260 }));
         onPress();
       }}
       accessibilityLabel={badgeLabel ? `${label}, ${badgeLabel}` : label}
@@ -230,16 +235,37 @@ function TabButton({
       style={styles.tabItem}
     >
       <Animated.View style={iconStyle}>
-        <Icon size={20} color={active ? theme.primaryInk : theme.muted} strokeWidth={active ? 2.3 : 1.8} />
+        <Icon
+          size={19}
+          color={active ? "#0E2026" : "rgba(255,255,255,0.62)"}
+          strokeWidth={active ? 2.3 : 1.8}
+        />
         {badge > 0 && (
-          <View style={[styles.badgeDot, styles.tabBadge, { backgroundColor: theme.accent, borderColor: theme.surface }]}>
-            <Text style={styles.badgeDotText}>{badge > 9 ? "9+" : badge}</Text>
+          <View
+            style={[
+              styles.badgeDot,
+              styles.tabBadge,
+              {
+                backgroundColor: active ? "#0E2026" : theme.accent,
+                borderColor: active ? theme.accent : "#0E2026",
+              },
+            ]}
+          >
+            <Text style={[styles.badgeDotText, active && { color: "#FFFFFF" }]}>
+              {badge > 9 ? "9+" : badge}
+            </Text>
           </View>
         )}
       </Animated.View>
       <Text
         numberOfLines={1}
-        style={[styles.tabLabel, { color: active ? theme.primaryInk : theme.muted, fontWeight: active ? "800" : "600" }]}
+        style={[
+          styles.tabLabel,
+          {
+            color: active ? "#0E2026" : "rgba(255,255,255,0.58)",
+            fontWeight: active ? "800" : "500",
+          },
+        ]}
       >
         {label}
       </Text>
@@ -304,7 +330,7 @@ export function RoleBasedLayout({
       <StatusBar style={hideTopBar || dark ? "light" : "dark"} />
 
       {!hideTopBar && (
-        <View style={[styles.topbar, { backgroundColor: theme.bg }, narrow && { paddingHorizontal: 14 }]}>
+        <View style={[styles.topbar, { backgroundColor: theme.bg, borderBottomColor: theme.line }, narrow && { paddingHorizontal: 14 }]}>
           <Pressable onPress={() => navigate(getDefaultHomeForRole(role))}>
             <BrandMark />
           </Pressable>
@@ -342,7 +368,7 @@ export function RoleBasedLayout({
               <Pressable
                 onPress={() => navigate("social")}
                 accessibilityLabel={social.total ? `Mensajes, ${social.total} sin ver` : "Mensajes"}
-                style={[styles.bellBtn, { backgroundColor: theme.surface, borderColor: theme.line }]}
+                style={[styles.bellBtn, { backgroundColor: theme.surface2, borderColor: "transparent" }]}
               >
                 <MessageCircle size={18} color={theme.ink} strokeWidth={1.9} />
                 {social.total > 0 && (
@@ -358,7 +384,7 @@ export function RoleBasedLayout({
               accessibilityLabel={`Notificaciones de ${ROLE_LABELS[role]}`}
               style={[
                 styles.bellBtn,
-                { backgroundColor: theme.surface, borderColor: theme.line },
+                { backgroundColor: theme.surface2, borderColor: "transparent" },
               ]}
             >
               <Bell size={18} color={theme.ink} strokeWidth={1.9} />
@@ -417,7 +443,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   topActions: {
     flexDirection: "row",
@@ -474,35 +501,35 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   content: { flex: 1 },
-  tabWrap: { paddingHorizontal: 14, paddingTop: 6 },
+  tabWrap: { paddingHorizontal: 18, paddingTop: 6 },
   tabBar: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 26,
+    borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 6,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    elevation: 10,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    elevation: 12,
   },
   tabPill: {
     position: "absolute",
     left: 6,
     top: 6,
     bottom: 6,
-    borderRadius: 20,
+    borderRadius: 999,
   },
   tabItem: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 2,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 999,
   },
   tabLabel: {
-    fontSize: 10.5,
+    fontSize: 10,
     letterSpacing: 0.1,
   },
   toastWrap: {
@@ -513,9 +540,9 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   toast: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 999,
   },
   toastText: {
     fontSize: 12.5,

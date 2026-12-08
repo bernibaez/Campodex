@@ -19,6 +19,8 @@ import {
   Building2,
   CheckCircle2,
   Compass,
+  Eye,
+  EyeOff,
   KeyRound,
   Mail,
   Map,
@@ -63,34 +65,42 @@ import {
   parseBirthDate,
   suggestedCategory,
 } from "../../services/authService";
+import Svg, { Path } from "react-native-svg";
+import { GradientOverlay, type GradientStop } from "../../components/GradientOverlay";
 import Animated, { Easing, FadeIn } from "react-native-reanimated";
 
-type AuthStage = "splash" | "onboarding" | "login" | "register" | "recovery" | "setup";
+type AuthStage = "splash" | "onboarding" | "welcome" | "login" | "register" | "recovery" | "setup";
+
+const CAMP_HERO_GRADIENT: GradientStop[] = [
+  { offset: "0%", color: "#08171D", opacity: 0.34 },
+  { offset: "45%", color: "#08171D", opacity: 0.38 },
+  { offset: "100%", color: "#08171D", opacity: 0.56 },
+];
 
 const SLIDES = [
   {
     icon: TentTree,
-    photo: CAMP_PHOTOS.formation,
-    eyebrow: "CAMPODEX",
-    title: "Tu aventura, en un solo lugar.",
+    photo: HERO_IMAGE,
+    eyebrow: "CON CAMPODEX",
+    title: "Vive tu\nCamporee\nAl Máximo",
     description:
-      "Agenda, mapa interactivo del campamento, especialidades y comunidad con un diseño claro y enfocado.",
+      "Agenda, mapa interactivo del campamento, especialidades y comunidad.",
   },
   {
     icon: Map,
-    photo: CAMP_PHOTOS.setup,
-    eyebrow: "EXPLORA SIN PERDERTE",
-    title: "Cada sendero te acerca.",
+    photo: CAMP_PHOTOS.formation,
+    eyebrow: "MAPA Y AGENDA",
+    title: "Explora\nCada\nSendero",
     description:
       "Encuentra plataforma, comedores, puestos médicos y estaciones incluso sin conexión.",
   },
   {
     icon: ShieldCheck,
     photo: CAMP_PHOTOS.masterGuide,
-    eyebrow: "IDENTIDAD Y PROGRESO",
-    title: "Participa con confianza.",
+    eyebrow: "IDENTIDAD Y CLUB",
+    title: "Conecta\nCon Tu\nEquipo",
     description:
-      "Lleva tu credencial digital con QR dinámico, sigue tu asistencia, sube de rango y cumple misiones diarias.",
+      "Lleva tu credencial digital con QR dinámico, sigue tu asistencia y comparte en la red social.",
   },
 ];
 
@@ -132,6 +142,7 @@ export function AuthFlow() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [birthText, setBirthText] = useState("");
   const [recoverySent, setRecoverySent] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState("");
@@ -400,7 +411,7 @@ export function AuthFlow() {
 
   const inputStyle = [
     styles.input,
-    { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink },
+    { backgroundColor: theme.bg, borderColor: theme.line, color: theme.ink },
   ];
 
   const Checkbox = ({
@@ -431,21 +442,30 @@ export function AuthFlow() {
     return (
       <Pressable onPress={() => setStage("onboarding")} style={styles.splash}>
         <StatusBar style="light" />
-        <Animated.View
-          entering={FadeIn.duration(260).easing(Easing.out(Easing.cubic))}
-          style={styles.splashLogo}
-        >
-          <Compass size={38} color="#EFC43B" strokeWidth={1.9} />
-        </Animated.View>
-        <FadeInView delay={120}>
+        <View style={styles.splashRings}>
+          <View style={styles.splashRingOuter} />
+          <View style={styles.splashRingInner} />
+          <Animated.View
+            entering={FadeIn.duration(320).easing(Easing.out(Easing.cubic))}
+            style={styles.splashLogo}
+          >
+            <Compass size={40} color="#EFC43B" strokeWidth={1.85} />
+          </Animated.View>
+        </View>
+        <FadeInView delay={140}>
           <Text style={[styles.splashTitle, { textAlign: "center" }]}>
             Campo<Text style={{ color: "#EFC43B" }}>Dex</Text>
           </Text>
-          <Text style={[styles.splashSub, { textAlign: "center" }]}>CAMPOREES · RD</Text>
+          <Text style={[styles.splashSub, { textAlign: "center" }]}>
+            CAMPOREES · REPÚBLICA DOMINICANA
+          </Text>
           <Text style={styles.splashMotto}>
-            Tu camporee, en un solo lugar
+            Tu club, tu campamento y tu comunidad
           </Text>
         </FadeInView>
+        <View style={styles.splashBottomHint}>
+          <Text style={styles.splashBottomText}>Toca para continuar</Text>
+        </View>
       </Pressable>
     );
   }
@@ -456,307 +476,468 @@ export function AuthFlow() {
         <StatusBar style="light" />
         <OnboardingCarousel
           slides={SLIDES}
-          onFinish={() => setStage("login")}
+          onFinish={() => setStage("welcome")}
           onDemo={() => loginDemo("camper")}
         />
       </>
     );
   }
 
+  /** Cabecera curva con foto del campamento, emblema blanco circular y arco convexo inferior. */
+  const renderCurvedCampHero = (opts: { compact?: boolean; onBack: () => void }) => (
+    <View style={[styles.curvedHero, opts.compact ? styles.curvedHeroCompact : styles.curvedHeroTall]}>
+      <Image source={HERO_IMAGE} style={styles.curvedHeroImg} resizeMode="cover" />
+      <GradientOverlay stops={CAMP_HERO_GRADIENT} />
+
+      <SafeAreaView edges={["top"]} style={styles.curvedTopBar} pointerEvents="box-none">
+        <Pressable
+          onPress={opts.onBack}
+          accessibilityLabel="Volver"
+          style={styles.heroBackCircle}
+        >
+          <ArrowLeft size={18} color="#0E242B" strokeWidth={2.2} />
+        </Pressable>
+      </SafeAreaView>
+
+      <View style={[styles.heroCenterBrand, opts.compact && { marginTop: 12 }]}>
+        <View style={[styles.whiteBrandCircle, opts.compact && styles.whiteBrandCircleCompact]}>
+          <Compass size={opts.compact ? 24 : 28} color="#0E242B" strokeWidth={2} />
+          <Text style={[styles.circleBrandMicro, opts.compact && { fontSize: 6.5 }]}>CAMPODEX</Text>
+        </View>
+        <Text style={[styles.heroWordmark, opts.compact && { fontSize: 21, marginTop: 8 }]}>
+          CAMPODEX
+        </Text>
+        <Text style={styles.heroSubWordmark}>Camporees · RD</Text>
+      </View>
+
+      {/* Arco convexo suave que funde la foto con el fondo blanco */}
+      <View style={styles.curveSvgWrap} pointerEvents="none">
+        <Svg width="100%" height="100%" viewBox="0 0 400 44" preserveAspectRatio="none">
+          <Path d="M0,44 Q200,-16 400,44 L400,46 L0,46 Z" fill={theme.bg} />
+        </Svg>
+      </View>
+    </View>
+  );
+
+  if (stage === "welcome") {
+    return (
+      <View style={[styles.flex, { backgroundColor: theme.bg }]}>
+        <StatusBar style="light" />
+        {renderCurvedCampHero({ onBack: () => setStage("onboarding") })}
+
+        <SafeAreaView edges={["bottom"]} style={styles.welcomeBody}>
+          <View style={styles.welcomeCopy}>
+            <Text style={[styles.welcomeHeading, { color: theme.ink }]}>BIENVENIDO</Text>
+            <Text style={[styles.welcomeSub, { color: theme.muted }]}>
+              Vive tu experiencia de camporee{"\n"}Tu club, agenda, especialidades y comunidad
+            </Text>
+          </View>
+
+          <View style={styles.welcomeButtons}>
+            <Pressable
+              onPress={() => goTo("login")}
+              style={({ pressed }) => [
+                styles.welcomePrimaryBtn,
+                { backgroundColor: theme.primary, opacity: pressed ? 0.86 : 1 },
+              ]}
+            >
+              <Text style={[styles.welcomePrimaryText, { color: theme.primaryInk }]}>
+                Iniciar sesión
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => goTo("register")}
+              style={({ pressed }) => [
+                styles.welcomeOutlineBtn,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.isDark ? theme.line : "#D8DDD9",
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.welcomeOutlineText, { color: theme.ink }]}>Crear cuenta</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => loginDemo("camper")}
+              style={({ pressed }) => [{ paddingVertical: 8, opacity: pressed ? 0.65 : 1 }]}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.secondary, textAlign: "center" }}>
+                Explorar cuenta demostrativa →
+              </Text>
+            </Pressable>
+          </View>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
+  const isAuthForm = stage === "login" || stage === "register" || stage === "recovery";
+
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: theme.bg }]}>
-      <StatusBar style={dark ? "light" : "dark"} />
+    <View style={[styles.flex, { backgroundColor: theme.bg }]}>
+      <StatusBar style={isAuthForm ? "light" : dark ? "light" : "dark"} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.authScroll}
+          contentContainerStyle={isAuthForm ? styles.authFormScroll : styles.authScroll}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.authTopRow}>
-            <Pressable
-              onPress={() => {
+          {isAuthForm ? (
+            renderCurvedCampHero({
+              compact: true,
+              onBack: () => {
                 setFormError("");
                 setRecoverySent(false);
-                if (stage === "setup") {
-                  if (setupStep > 0)
-                    setSetupStep(setupStep === CONFIRM_STEP && !doesClasses ? CLASS_STEP - 1 : setupStep - 1);
-                  else setStage("register");
-                } else {
-                  goTo(stage === "login" ? "onboarding" : "login");
-                }
-              }}
-              style={styles.backIcon}
-              accessibilityLabel="Volver"
-            >
-              <ArrowLeft size={20} color={theme.ink} />
-            </Pressable>
-            <View style={[styles.pillTag, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-              <Text style={{ fontSize: 11, fontWeight: "600", color: theme.muted }}>
-                {stage === "setup" ? `Paso ${setupStep + 1} de ${SETUP_STEPS}` : "CampoDex"}
-              </Text>
-            </View>
-          </View>
+                goTo(stage === "recovery" ? "login" : "welcome");
+              },
+            })
+          ) : (
+            <SafeAreaView edges={["top"]} style={styles.authTopRow}>
+              <Pressable
+                onPress={() => {
+                  setFormError("");
+                  setRecoverySent(false);
+                  if (stage === "setup") {
+                    if (setupStep > 0)
+                      setSetupStep(setupStep === CONFIRM_STEP && !doesClasses ? CLASS_STEP - 1 : setupStep - 1);
+                    else setStage("register");
+                  } else {
+                    goTo("welcome");
+                  }
+                }}
+                style={styles.backIcon}
+                accessibilityLabel="Volver"
+              >
+                <ArrowLeft size={20} color={theme.ink} />
+              </Pressable>
+              <View style={[styles.pillTag, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+                <Text style={{ fontSize: 11, fontWeight: "600", color: theme.muted }}>
+                  {stage === "setup" ? `Paso ${setupStep + 1} de ${SETUP_STEPS}` : "CampoDex"}
+                </Text>
+              </View>
+            </SafeAreaView>
+          )}
 
-          {(stage === "login" || stage === "register" || stage === "recovery") && (
-            <View style={{ marginTop: 12 }}>
-              <View style={styles.authMark}>
-                {stage === "recovery" ? (
-                  <KeyRound size={21} color="#EFC43B" />
-                ) : (
-                  <Compass size={21} color="#EFC43B" />
+          {isAuthForm && (
+            <View style={styles.authFormBody}>
+              <View style={styles.authHeaderCentered}>
+                <Text style={[styles.h1Centered, { color: theme.ink }]}>
+                  {stage === "login"
+                    ? "INICIAR SESIÓN"
+                    : stage === "register"
+                      ? "CREAR CUENTA"
+                      : "RECUPERAR ACCESO"}
+                </Text>
+                <Text style={[styles.descCentered, { color: theme.muted }]}>
+                  {stage === "login"
+                    ? "Accede a tu credencial, agenda, club y red social."
+                    : stage === "register"
+                      ? "Completa tus datos; luego eliges tu asociación, zona y club."
+                      : "Te enviaremos un código para crear una nueva contraseña."}
+                </Text>
+                {stage !== "recovery" && (
+                  <Pressable onPress={() => setTypesOpen(true)} style={{ marginTop: 8 }}>
+                    <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.secondary, textAlign: "center" }}>
+                      ¿Acampante, director u organizador? Ver tipos de cuenta →
+                    </Text>
+                  </Pressable>
                 )}
               </View>
-              <Text style={[styles.h1, { color: theme.ink }]}>
-                {stage === "login"
-                  ? "Inicia sesión"
-                  : stage === "register"
-                    ? "Crea tu cuenta"
-                    : "Recupera tu acceso"}
-              </Text>
-              <Text style={[styles.desc, { color: theme.muted }]}>
-                {stage === "login"
-                  ? "Accede a tu credencial, agenda y club."
-                  : stage === "register"
-                    ? "Completa tus datos; en el siguiente paso eliges tu asociación, zona y club."
-                    : "Te enviaremos un código para crear una nueva contraseña."}
-              </Text>
-              {stage !== "recovery" && (
-                <Pressable onPress={() => setTypesOpen(true)} style={{ marginTop: 8, alignSelf: "flex-start" }}>
-                  <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.secondary }}>
-                    ¿Acampante, director u organizador? Ver tipos de cuenta
-                  </Text>
-                </Pressable>
-              )}
 
-              {stage !== "recovery" && (
-                <View style={[styles.segment, { backgroundColor: theme.surface2 }]}>
-                  {(
-                    [
-                      ["login", "Iniciar sesión"],
-                      ["register", "Registrarme"],
-                    ] as const
-                  ).map(([k, label]) => (
-                    <Pressable
-                      key={k}
-                      onPress={() => goTo(k)}
-                      style={[styles.segmentBtn, stage === k && { backgroundColor: theme.surface }]}
-                    >
-                      <Text
-                        style={{
-                          fontWeight: stage === k ? "700" : "500",
-                          fontSize: 13,
-                          color: stage === k ? theme.ink : theme.muted,
-                        }}
-                      >
-                        {label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-
-              {!isSupabaseConfigured && (
-                <View style={[styles.errBox, { backgroundColor: theme.accentSoft }]}>
-                  <Text style={{ color: theme.ink, fontSize: 12.5 }}>
-                    Modo sin base de datos: falta el archivo .env con las claves de Supabase. Solo
-                    funciona la cuenta demostrativa.
-                  </Text>
-                </View>
-              )}
-
-              {infoMsg.length > 0 && (
-                <View style={[styles.errBox, { backgroundColor: theme.secondarySoft }]}>
-                  <Text style={{ color: theme.secondary, fontSize: 13, fontWeight: "600" }}>{infoMsg}</Text>
-                </View>
-              )}
-
-              {formError.length > 0 && (
-                <View style={[styles.errBox, { backgroundColor: theme.dangerSoft }]}>
-                  <Text style={{ color: theme.danger, fontSize: 13, fontWeight: "600" }}>{formError}</Text>
-                </View>
-              )}
-
-              <View style={{ gap: 12, marginTop: 18 }}>
-                {stage === "register" && (
-                  <View>
-                    <Text style={[styles.label, { color: theme.ink }]}>Nombre completo</Text>
-                    <TextInput
-                      value={fullName}
-                      onChangeText={setFullName}
-                      placeholder="Ej. Daniel Martínez Rosario"
-                      placeholderTextColor={theme.muted}
-                      autoCapitalize="words"
-                      autoComplete="name"
-                      style={inputStyle}
-                    />
-                  </View>
-                )}
-
-                {(!recoverySent || stage !== "recovery") && (
-                  <View>
-                    <Text style={[styles.label, { color: theme.ink }]}>Correo electrónico</Text>
-                    <TextInput
-                      value={email}
-                      onChangeText={setEmail}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      autoComplete="email"
-                      placeholder="nombre@correo.com"
-                      placeholderTextColor={theme.muted}
-                      style={inputStyle}
-                    />
-                  </View>
-                )}
-
+              <View
+                style={[
+                  styles.authCard,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.line,
+                    shadowColor: dark ? "#000" : "#0F2933",
+                  },
+                ]}
+              >
                 {stage !== "recovery" && (
-                  <View>
-                    <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                      <Text style={[styles.label, { color: theme.ink }]}>Contraseña</Text>
-                      {stage === "login" && (
-                        <Pressable onPress={() => goTo("recovery")}>
-                          <Text style={{ fontSize: 12, fontWeight: "600", color: theme.secondary }}>
-                            ¿La olvidaste?
-                          </Text>
+                  <View style={[styles.segment, { backgroundColor: theme.surface2 }]}>
+                    {(
+                      [
+                        ["login", "Iniciar sesión"],
+                        ["register", "Registrarme"],
+                      ] as const
+                    ).map(([k, label]) => (
+                      <Pressable
+                        key={k}
+                        onPress={() => goTo(k)}
+                        style={[
+                          styles.segmentBtn,
+                          stage === k && [styles.segmentBtnActive, { backgroundColor: theme.surface }],
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            fontWeight: stage === k ? "700" : "500",
+                            fontSize: 13.5,
+                            color: stage === k ? theme.ink : theme.muted,
+                          }}
+                        >
+                          {label}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+
+                {!isSupabaseConfigured && (
+                  <View style={[styles.errBox, { backgroundColor: theme.accentSoft }]}>
+                    <Text style={{ color: theme.ink, fontSize: 12.5, lineHeight: 18 }}>
+                      Modo sin base de datos: falta el archivo .env con las claves de Supabase. Solo
+                      funciona la cuenta demostrativa.
+                    </Text>
+                  </View>
+                )}
+
+                {infoMsg.length > 0 && (
+                  <View style={[styles.errBox, { backgroundColor: theme.secondarySoft }]}>
+                    <Text style={{ color: theme.secondary, fontSize: 13, fontWeight: "600" }}>{infoMsg}</Text>
+                  </View>
+                )}
+
+                {formError.length > 0 && (
+                  <View style={[styles.errBox, { backgroundColor: theme.dangerSoft }]}>
+                    <Text style={{ color: theme.danger, fontSize: 13, fontWeight: "600" }}>{formError}</Text>
+                  </View>
+                )}
+
+                <View style={{ gap: 14, marginTop: stage !== "recovery" ? 18 : 4 }}>
+                  {stage === "register" && (
+                    <View>
+                      <Text style={[styles.label, { color: theme.ink }]}>Nombre completo</Text>
+                      <TextInput
+                        value={fullName}
+                        onChangeText={setFullName}
+                        placeholder="Ej. Daniel Martínez Rosario"
+                        placeholderTextColor={theme.muted}
+                        autoCapitalize="words"
+                        autoComplete="name"
+                        style={inputStyle}
+                      />
+                    </View>
+                  )}
+
+                  {(!recoverySent || stage !== "recovery") && (
+                    <View>
+                      <Text style={[styles.label, { color: theme.ink }]}>Correo electrónico</Text>
+                      <TextInput
+                        value={email}
+                        onChangeText={setEmail}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        autoComplete="email"
+                        placeholder="nombre@correo.com"
+                        placeholderTextColor={theme.muted}
+                        style={inputStyle}
+                      />
+                    </View>
+                  )}
+
+                  {stage !== "recovery" && (
+                    <View>
+                      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                        <Text style={[styles.label, { color: theme.ink }]}>Contraseña</Text>
+                        {stage === "login" && (
+                          <Pressable onPress={() => goTo("recovery")} style={{ marginBottom: 6 }}>
+                            <Text style={{ fontSize: 12, fontWeight: "700", color: theme.secondary }}>
+                              ¿La olvidaste?
+                            </Text>
+                          </Pressable>
+                        )}
+                      </View>
+                      <View
+                        style={[
+                          styles.passwordWrap,
+                          { backgroundColor: theme.bg, borderColor: theme.line },
+                        ]}
+                      >
+                        <TextInput
+                          value={password}
+                          onChangeText={setPassword}
+                          secureTextEntry={!showPassword}
+                          autoComplete={stage === "register" ? "new-password" : "current-password"}
+                          placeholder={stage === "register" ? "Mínimo 8 caracteres" : "Tu contraseña"}
+                          placeholderTextColor={theme.muted}
+                          style={[styles.passwordInput, { color: theme.ink }]}
+                        />
+                        <Pressable
+                          onPress={() => setShowPassword((v) => !v)}
+                          hitSlop={8}
+                          accessibilityLabel={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                          style={styles.eyeBtn}
+                        >
+                          {showPassword ? (
+                            <EyeOff size={18} color={theme.muted} />
+                          ) : (
+                            <Eye size={18} color={theme.muted} />
+                          )}
                         </Pressable>
+                      </View>
+                    </View>
+                  )}
+
+                  {stage === "register" && (
+                    <View>
+                      <Text style={[styles.label, { color: theme.ink }]}>Fecha de nacimiento</Text>
+                      <TextInput
+                        value={birthText}
+                        onChangeText={(t) => setBirthText(maskDate(t))}
+                        keyboardType="number-pad"
+                        placeholder="DD/MM/AAAA"
+                        placeholderTextColor={theme.muted}
+                        maxLength={10}
+                        style={inputStyle}
+                      />
+                      {age !== null && (
+                        <Text style={{ fontSize: 12, color: theme.muted, marginTop: 5 }}>
+                          {age} años · categoría sugerida: {suggestedCategory(age)}
+                          {isMinor ? " · necesitarás el consentimiento de un tutor" : ""}
+                        </Text>
                       )}
                     </View>
-                    <TextInput
-                      value={password}
-                      onChangeText={setPassword}
-                      secureTextEntry
-                      autoComplete={stage === "register" ? "new-password" : "current-password"}
-                      placeholder={stage === "register" ? "Mínimo 8 caracteres" : "Tu contraseña"}
-                      placeholderTextColor={theme.muted}
-                      style={inputStyle}
-                    />
-                  </View>
-                )}
+                  )}
 
-                {stage === "register" && (
-                  <View>
-                    <Text style={[styles.label, { color: theme.ink }]}>Fecha de nacimiento</Text>
-                    <TextInput
-                      value={birthText}
-                      onChangeText={(t) => setBirthText(maskDate(t))}
-                      keyboardType="number-pad"
-                      placeholder="DD/MM/AAAA"
-                      placeholderTextColor={theme.muted}
-                      maxLength={10}
-                      style={inputStyle}
-                    />
-                    {age !== null && (
-                      <Text style={{ fontSize: 12, color: theme.muted, marginTop: 5 }}>
-                        {age} años · categoría sugerida: {suggestedCategory(age)}
-                        {isMinor ? " · necesitarás el consentimiento de un tutor" : ""}
-                      </Text>
-                    )}
-                  </View>
-                )}
-
-                {stage === "recovery" && recoverySent ? (
-                  <View
-                    style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 12 }]}
-                  >
-                    <View style={{ alignItems: "center" }}>
-                      <Mail size={24} color={theme.secondary} />
-                      <Text style={{ fontSize: 16, fontWeight: "700", color: theme.ink, marginTop: 8 }}>
-                        Revisa tu correo
-                      </Text>
-                      <Text style={{ fontSize: 13, color: theme.muted, textAlign: "center", marginTop: 4 }}>
-                        Si {email.trim()} tiene una cuenta, le llegó un código. Escríbelo aquí junto con tu
-                        nueva contraseña.
-                      </Text>
+                  {stage === "recovery" && recoverySent ? (
+                    <View style={{ gap: 12 }}>
+                      <View style={{ alignItems: "center", paddingVertical: 4 }}>
+                        <Mail size={26} color={theme.secondary} />
+                        <Text style={{ fontSize: 16, fontWeight: "700", color: theme.ink, marginTop: 8 }}>
+                          Revisa tu correo
+                        </Text>
+                        <Text style={{ fontSize: 13, color: theme.muted, textAlign: "center", marginTop: 4 }}>
+                          Si {email.trim()} tiene una cuenta, le llegó un código. Escríbelo aquí junto con tu
+                          nueva contraseña.
+                        </Text>
+                      </View>
+                      <TextInput
+                        value={recoveryCode}
+                        onChangeText={(t) => setRecoveryCode(t.replace(/\D/g, "").slice(0, 10))}
+                        keyboardType="number-pad"
+                        placeholder="Código del correo"
+                        placeholderTextColor={theme.muted}
+                        autoComplete="one-time-code"
+                        style={inputStyle}
+                      />
+                      <TextInput
+                        value={newPassword}
+                        onChangeText={setNewPassword}
+                        secureTextEntry
+                        autoComplete="new-password"
+                        placeholder="Nueva contraseña (mínimo 8 caracteres)"
+                        placeholderTextColor={theme.muted}
+                        style={inputStyle}
+                      />
+                      <Button fullWidth disabled={busy} onPress={handleResetWithCode}>
+                        {busy ? (
+                          <ActivityIndicator color={theme.primaryInk} />
+                        ) : (
+                          <Text style={{ color: theme.primaryInk, fontWeight: "700" }}>Cambiar contraseña y entrar</Text>
+                        )}
+                      </Button>
+                      <Button
+                        fullWidth
+                        variant="secondary"
+                        onPress={() => {
+                          setRecoverySent(false);
+                          goTo("login");
+                        }}
+                      >
+                        Volver a iniciar sesión
+                      </Button>
                     </View>
-                    <TextInput
-                      value={recoveryCode}
-                      onChangeText={(t) => setRecoveryCode(t.replace(/\D/g, "").slice(0, 10))}
-                      keyboardType="number-pad"
-                      placeholder="Código del correo"
-                      placeholderTextColor={theme.muted}
-                      autoComplete="one-time-code"
-                      style={inputStyle}
-                    />
-                    <TextInput
-                      value={newPassword}
-                      onChangeText={setNewPassword}
-                      secureTextEntry
-                      autoComplete="new-password"
-                      placeholder="Nueva contraseña (mínimo 8 caracteres)"
-                      placeholderTextColor={theme.muted}
-                      style={inputStyle}
-                    />
-                    <Button fullWidth disabled={busy} onPress={handleResetWithCode}>
+                  ) : (
+                    <Button
+                      fullWidth
+                      disabled={busy}
+                      style={{ marginTop: 4 }}
+                      onPress={
+                        stage === "login" ? handleLogin : stage === "register" ? handleRegisterNext : handleRecovery
+                      }
+                    >
                       {busy ? (
                         <ActivityIndicator color={theme.primaryInk} />
                       ) : (
-                        <Text style={{ color: theme.primaryInk, fontWeight: "600" }}>Cambiar contraseña y entrar</Text>
+                        <Text style={{ color: theme.primaryInk, fontWeight: "700", fontSize: 15 }}>
+                          {stage === "login"
+                            ? "Entrar a CampoDex"
+                            : stage === "register"
+                              ? "Continuar · elegir mi club"
+                              : "Enviarme un código"}
+                        </Text>
                       )}
                     </Button>
-                    <Button
-                      fullWidth
-                      variant="secondary"
-                      onPress={() => {
-                        setRecoverySent(false);
-                        goTo("login");
-                      }}
-                    >
-                      Volver a iniciar sesión
-                    </Button>
-                  </View>
-                ) : (
-                  <Button
-                    fullWidth
-                    disabled={busy}
-                    onPress={
-                      stage === "login" ? handleLogin : stage === "register" ? handleRegisterNext : handleRecovery
-                    }
-                  >
-                    {busy ? (
-                      <ActivityIndicator color={theme.primaryInk} />
-                    ) : (
-                      <Text style={{ color: theme.primaryInk, fontWeight: "600" }}>
-                        {stage === "login"
-                          ? "Entrar a CampoDex"
-                          : stage === "register"
-                            ? "Continuar: elegir mi club"
-                            : "Enviarme un código"}
-                      </Text>
-                    )}
-                  </Button>
-                )}
+                  )}
+                </View>
               </View>
 
-              <View style={[styles.demoFooter, { borderTopColor: theme.line }]}>
-                <Text style={{ fontSize: 11.5, color: theme.muted, textAlign: "center", marginBottom: 10 }}>
-                  Selector demostrativo (Solo prototipo) · Prueba un rol:
+              <View style={styles.demoFooter}>
+                <Text style={[styles.demoEyebrow, { color: theme.muted }]}>
+                  ACCESO RÁPIDO · PROTOTIPO
                 </Text>
                 <View style={{ gap: 8 }}>
-                  <Button fullWidth variant="secondary" onPress={() => loginDemo("camper")}>
-                    <UserCheck size={15} color={theme.secondary} />
-                    <Text style={{ color: theme.ink, fontWeight: "600" }}>
-                      Acampante · Daniel Martínez
-                    </Text>
-                  </Button>
+                  <Pressable
+                    onPress={() => loginDemo("camper")}
+                    style={({ pressed }) => [
+                      styles.demoPrimaryRow,
+                      {
+                        backgroundColor: theme.surface,
+                        borderColor: theme.line,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.demoIconBox, { backgroundColor: theme.secondarySoft }]}>
+                      <UserCheck size={16} color={theme.secondary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13.5, fontWeight: "700", color: theme.ink }}>
+                        Acampante · Daniel Martínez
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: theme.muted }}>
+                        Feed social, agenda, especialidades y credencial QR
+                      </Text>
+                    </View>
+                    <ArrowRight size={15} color={theme.muted} />
+                  </Pressable>
                   <View style={{ flexDirection: "row", gap: 8 }}>
-                    <Button
-                      size="sm"
-                      variant="soft"
-                      style={{ flex: 1 }}
+                    <Pressable
                       onPress={() => loginDemo("club_director")}
+                      style={({ pressed }) => [
+                        styles.demoMiniBtn,
+                        {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.line,
+                          opacity: pressed ? 0.78 : 1,
+                        },
+                      ]}
                     >
-                      Director · Josué
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="soft"
-                      style={{ flex: 1 }}
+                      <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.ink }}>Director</Text>
+                      <Text style={{ fontSize: 11, color: theme.muted }}>Josué</Text>
+                    </Pressable>
+                    <Pressable
                       onPress={() => loginDemo("organizer")}
+                      style={({ pressed }) => [
+                        styles.demoMiniBtn,
+                        {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.line,
+                          opacity: pressed ? 0.78 : 1,
+                        },
+                      ]}
                     >
-                      Organizador · Carlos
-                    </Button>
+                      <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.ink }}>Organizador</Text>
+                      <Text style={{ fontSize: 11, color: theme.muted }}>Carlos</Text>
+                    </Pressable>
                   </View>
                 </View>
               </View>
@@ -1113,7 +1294,7 @@ export function AuthFlow() {
       >
         {legalOpen && <LegalDocumentView slug={legalOpen} />}
       </BottomSheet>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -1121,40 +1302,78 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   splash: {
     flex: 1,
-    backgroundColor: "#102C36",
+    backgroundColor: "#08171D",
     alignItems: "center",
     justifyContent: "center",
     padding: 32,
   },
-  splashLogo: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    backgroundColor: "rgba(247,248,245,0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(239,196,59,0.35)",
+  splashRings: {
+    width: 148,
+    height: 148,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 18,
+    marginBottom: 22,
+  },
+  splashRingOuter: {
+    position: "absolute",
+    width: 148,
+    height: 148,
+    borderRadius: 74,
+    borderWidth: 1,
+    borderColor: "rgba(239,196,59,0.12)",
+  },
+  splashRingInner: {
+    position: "absolute",
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    borderWidth: 1,
+    borderColor: "rgba(239,196,59,0.22)",
+  },
+  splashLogo: {
+    width: 78,
+    height: 78,
+    borderRadius: 24,
+    backgroundColor: "rgba(248,249,247,0.07)",
+    borderWidth: 1,
+    borderColor: "rgba(239,196,59,0.42)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   splashTitle: {
-    fontSize: 32,
-    fontWeight: "700",
-    color: "#F7F8F5",
-    letterSpacing: -0.9,
+    fontSize: 36,
+    fontWeight: "800",
+    color: "#F8F9F7",
+    letterSpacing: -1.1,
   },
   splashSub: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: "700",
-    letterSpacing: 4,
+    letterSpacing: 3.4,
     color: "#EFC43B",
-    marginTop: 4,
+    marginTop: 6,
   },
   splashMotto: {
-    color: "rgba(247,248,245,0.68)",
-    marginTop: 16,
+    color: "rgba(248,249,247,0.68)",
+    marginTop: 14,
     textAlign: "center",
-    fontSize: 13.5,
+    fontSize: 14,
+    lineHeight: 20,
+    maxWidth: 260,
+  },
+  splashBottomHint: {
+    position: "absolute",
+    bottom: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.06)",
+  },
+  splashBottomText: {
+    color: "rgba(248,249,247,0.5)",
+    fontSize: 11.5,
+    fontWeight: "600",
+    letterSpacing: 0.3,
   },
   onboardPhotoWrap: {
     height: "46%",
@@ -1221,35 +1440,254 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   eyebrow: { fontSize: 10.5, fontWeight: "700", letterSpacing: 1.2 },
-  h1: { fontSize: 25, fontWeight: "700", letterSpacing: -0.6, marginTop: 4 },
-  h2: { fontSize: 20, fontWeight: "700", letterSpacing: -0.4 },
+  h1: { fontSize: 28, fontWeight: "800", letterSpacing: -0.8, marginTop: 4 },
+  h1Centered: { fontSize: 24, fontWeight: "800", letterSpacing: 1.4, textAlign: "center" },
+  h2: { fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
   desc: { fontSize: 14, lineHeight: 21, marginTop: 6 },
-  authScroll: { padding: 20, paddingBottom: 40 },
-  authTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  backIcon: { width: 40, height: 40, marginLeft: -10, alignItems: "center", justifyContent: "center" },
-  pillTag: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
-  authMark: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: "#102C36",
+  descCentered: { fontSize: 13.5, lineHeight: 20, marginTop: 6, textAlign: "center", maxWidth: 290 },
+  curvedHero: {
+    width: "100%",
+    position: "relative",
+    overflow: "hidden",
+    backgroundColor: "#0E242B",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 12,
   },
-  segment: { flexDirection: "row", padding: 3, borderRadius: 12, marginTop: 18 },
-  segmentBtn: { flex: 1, minHeight: 38, borderRadius: 9, alignItems: "center", justifyContent: "center" },
-  errBox: { padding: 11, borderRadius: 10, marginTop: 12 },
-  label: { fontSize: 12, fontWeight: "600", marginBottom: 6 },
-  input: {
-    minHeight: 46,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 13,
+  curvedHeroTall: {
+    height: "56%",
+    minHeight: 330,
+  },
+  curvedHeroCompact: {
+    height: 228,
+  },
+  curvedHeroImg: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: "100%",
+    height: "100%",
+  },
+  curvedTopBar: {
+    position: "absolute",
+    top: 0,
+    left: 16,
+    right: 16,
+    paddingTop: 10,
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  heroBackCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(255,255,255,0.9)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroCenterBrand: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 18,
+  },
+  whiteBrandCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+    shadowColor: "#081419",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 18,
+    elevation: 8,
+  },
+  whiteBrandCircleCompact: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+  },
+  circleBrandMicro: {
+    fontSize: 7.5,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+    color: "#0E242B",
+  },
+  heroWordmark: {
+    color: "#FFFFFF",
+    fontSize: 25,
+    fontWeight: "800",
+    letterSpacing: 2.2,
+    marginTop: 12,
+  },
+  heroSubWordmark: {
+    color: "rgba(255,255,255,0.88)",
+    fontSize: 13.5,
+    fontWeight: "500",
+    marginTop: 2,
+    letterSpacing: 0.3,
+  },
+  curveSvgWrap: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: -1,
+    height: 44,
+  },
+  welcomeBody: {
+    flex: 1,
+    paddingHorizontal: 28,
+    paddingTop: 8,
+    paddingBottom: 22,
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  welcomeCopy: {
+    alignItems: "center",
+    gap: 10,
+  },
+  welcomeHeading: {
+    fontSize: 28,
+    fontWeight: "800",
+    letterSpacing: 1.6,
+    textAlign: "center",
+  },
+  welcomeSub: {
     fontSize: 14,
+    lineHeight: 21,
+    textAlign: "center",
+    maxWidth: 290,
   },
-  card: { padding: 16, borderRadius: 14, borderWidth: 1 },
-  demoFooter: { marginTop: 26, paddingTop: 18, borderTopWidth: StyleSheet.hairlineWidth },
+  welcomeButtons: {
+    width: "100%",
+    maxWidth: 280,
+    gap: 12,
+    alignItems: "center",
+  },
+  welcomePrimaryBtn: {
+    width: "100%",
+    minHeight: 52,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  welcomePrimaryText: {
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: -0.1,
+  },
+  welcomeOutlineBtn: {
+    width: "100%",
+    minHeight: 52,
+    borderRadius: 999,
+    borderWidth: 1.25,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  welcomeOutlineText: {
+    fontSize: 15,
+    fontWeight: "600",
+    letterSpacing: -0.1,
+  },
+  authFormScroll: { paddingBottom: 42 },
+  authFormBody: { paddingHorizontal: 20, paddingTop: 4 },
+  authHeaderCentered: { alignItems: "center", marginBottom: 18 },
+  authScroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 42 },
+  authHeaderBlock: { marginBottom: 18 },
+  authCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 18,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.06,
+    shadowRadius: 22,
+    elevation: 4,
+  },
+  authTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  backIcon: { width: 40, height: 40, marginLeft: -10, alignItems: "center", justifyContent: "center" },
+  pillTag: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
+  authMark: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: "#0F2933",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+  segment: { flexDirection: "row", padding: 4, borderRadius: 14 },
+  segmentBtn: { flex: 1, minHeight: 40, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  segmentBtnActive: {
+    shadowColor: "#0F2933",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  errBox: { padding: 12, borderRadius: 12, marginTop: 12 },
+  label: { fontSize: 12.5, fontWeight: "700", marginBottom: 6 },
+  input: {
+    minHeight: 50,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    fontSize: 14.5,
+  },
+  passwordWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 50,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingLeft: 14,
+    paddingRight: 6,
+  },
+  passwordInput: {
+    flex: 1,
+    fontSize: 14.5,
+    paddingVertical: 10,
+  },
+  eyeBtn: {
+    width: 38,
+    height: 38,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  card: { padding: 16, borderRadius: 16, borderWidth: 1 },
+  demoFooter: { marginTop: 22, gap: 10 },
+  demoEyebrow: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    textAlign: "center",
+  },
+  demoPrimaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 13,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  demoIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  demoMiniBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+    gap: 2,
+  },
   optionRow: {
     minHeight: 50,
     borderRadius: 12,

@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import {
+  ArrowLeft,
   CalendarDays,
   Droplets,
   Images,
@@ -24,8 +25,16 @@ import {
 } from "lucide-react-native";
 import { useAppState } from "../state/AppState";
 import { Button, ListRow, PageHeader, SectionTitle } from "../components/ui";
+import { GradientOverlay, type GradientStop } from "../components/GradientOverlay";
 import { HERO_IMAGE } from "../data";
 import { PhotoCarousel } from "../components/PhotoCarousel";
+
+const DETAIL_GRADIENT: GradientStop[] = [
+  { offset: "0%", color: "#08171D", opacity: 0.42 },
+  { offset: "38%", color: "#08171D", opacity: 0.08 },
+  { offset: "75%", color: "#08171D", opacity: 0.56 },
+  { offset: "100%", color: "#08171D", opacity: 0.85 },
+];
 import {
   ASSOCIATION_CODES,
   ASSOCIATION_INSTAGRAM,
@@ -134,35 +143,102 @@ export function CamporeeDetailScreen() {
     );
   };
 
+  const heroPreviewThumbs = gallery.slice(0, 4);
+  const extraGalleryCount = Math.max(0, gallery.length - 4);
+
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-      <PageHeader
-        title="Camporee"
-        subtitle={c.scope === "Asociación" ? undefined : `Camporee ${c.scope.toLowerCase()}`}
-        back
-      />
+      {/* Hero redondeado estilo editorial con botón volver flotante y dock de miniaturas */}
+      <View style={styles.hero}>
+        <Image
+          source={c.cover_url ? { uri: c.cover_url } : HERO_IMAGE}
+          defaultSource={HERO_IMAGE}
+          style={styles.heroImg}
+          resizeMode="cover"
+        />
+        <GradientOverlay stops={DETAIL_GRADIENT} />
 
-      {/* Portada del camporee de fondo */}
-      <ImageBackground
-        source={c.cover_url ? { uri: c.cover_url } : HERO_IMAGE}
-        defaultSource={HERO_IMAGE}
-        style={styles.hero}
-        imageStyle={{ borderRadius: 20 }}
-        resizeMode="cover"
-      >
-        <View style={styles.shade} />
-        <View style={styles.pill}>
-          <Text style={styles.pillText}>{statusLabel}</Text>
+        {/* Controles superiores flotantes */}
+        <View style={styles.heroTopRow}>
+          <Pressable
+            onPress={goBack}
+            accessibilityLabel="Volver"
+            style={styles.floatingCircleBtn}
+          >
+            <ArrowLeft size={19} color="#0E242B" strokeWidth={2.2} />
+          </Pressable>
+
+          <View style={styles.pill}>
+            <Text style={styles.pillText}>{statusLabel}</Text>
+          </View>
         </View>
-        <View style={{ gap: 4 }}>
-          {c.club_type ? <Text style={styles.heroEyebrow}>{c.club_type.toUpperCase()}</Text> : null}
-          <Text style={styles.heroTitle}>{c.theme ?? c.title}</Text>
-          {c.theme ? <Text style={styles.heroSub}>{c.title}</Text> : null}
+
+        {/* Dock flotante de miniaturas si hay galería (estilo referencia Kilimanjaro) */}
+        {heroPreviewThumbs.length > 0 ? (
+          <View style={styles.heroThumbDock}>
+            {heroPreviewThumbs.map((uri, i) => {
+              const isLastWithMore = i === 3 && extraGalleryCount > 0;
+              return (
+                <Pressable
+                  key={`${uri}-${i}`}
+                  onPress={() => {
+                    setGalIndex(i);
+                    setViewer(i);
+                  }}
+                  style={styles.heroDockCell}
+                >
+                  <Image source={{ uri }} style={styles.heroDockImg} resizeMode="cover" />
+                  {isLastWithMore ? (
+                    <View style={styles.heroDockMore}>
+                      <Text style={styles.heroDockMoreText}>+{extraGalleryCount}</Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : (
+          <View style={{ gap: 3 }}>
+            {c.club_type ? <Text style={styles.heroEyebrow}>{c.club_type.toUpperCase()}</Text> : null}
+            <Text style={styles.heroOverlayTitle} numberOfLines={2}>
+              {c.theme ?? c.title}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Cabecera limpia en blanco debajo de la foto */}
+      <View style={{ gap: 4 }}>
+        {c.club_type ? (
+          <Text style={{ fontSize: 10.5, fontWeight: "800", letterSpacing: 1.1, color: theme.secondary }}>
+            {c.club_type.toUpperCase()} · {c.scope.toUpperCase()}
+          </Text>
+        ) : null}
+        <Text style={[styles.detailTitle, { color: theme.ink }]}>{c.theme ?? c.title}</Text>
+        {c.theme ? (
+          <Text style={{ fontSize: 14, color: theme.muted, fontWeight: "500" }}>{c.title}</Text>
+        ) : null}
+      </View>
+
+      {/* Métricas minimalistas en fila (estilo referencia Mistwood Retreat) */}
+      {stats.length > 0 && (
+        <View style={[styles.metricsStrip, { borderTopColor: theme.line, borderBottomColor: theme.line }]}>
+          {stats.map(({ icon: Icon, label, value }) => (
+            <View key={label} style={styles.metricItem}>
+              <View style={[styles.metricIcon, { backgroundColor: theme.surface2 }]}>
+                <Icon size={16} color={theme.secondary} strokeWidth={2} />
+              </View>
+              <View>
+                <Text style={{ fontSize: 15, fontWeight: "800", color: theme.ink }}>{value}</Text>
+                <Text style={{ fontSize: 11, color: theme.muted }}>{label}</Text>
+              </View>
+            </View>
+          ))}
         </View>
-      </ImageBackground>
+      )}
 
       {status === "upcoming" && (
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, flexDirection: "row" }]}>
+        <View style={[styles.countdownCard, { backgroundColor: theme.surface2 }]}>
           {[
             ["Días", countdown.days],
             ["Horas", countdown.hours],
@@ -170,22 +246,27 @@ export function CamporeeDetailScreen() {
           ].map(([label, val]) => (
             <View key={String(label)} style={{ flex: 1, alignItems: "center" }}>
               <Text style={{ fontSize: 22, fontWeight: "800", color: theme.ink }}>{String(val).padStart(2, "0")}</Text>
-              <Text style={{ fontSize: 11, color: theme.muted }}>{label}</Text>
+              <Text style={{ fontSize: 11, color: theme.muted, fontWeight: "600" }}>{label}</Text>
             </View>
           ))}
         </View>
       )}
 
-      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 12 }]}>
+      {/* Cuándo y Dónde con divisores finos estilo referencia */}
+      <View style={{ gap: 14 }}>
         <View style={styles.infoRow}>
-          <CalendarDays size={17} color={theme.secondary} />
+          <View style={[styles.infoCircle, { backgroundColor: theme.surface2 }]}>
+            <CalendarDays size={16} color={theme.secondary} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.infoLbl, { color: theme.muted }]}>Cuándo</Text>
             <Text style={[styles.infoVal, { color: theme.ink }]}>{formatCamporeeDates(c)}</Text>
           </View>
         </View>
         <View style={styles.infoRow}>
-          <MapPin size={17} color={theme.secondary} />
+          <View style={[styles.infoCircle, { backgroundColor: theme.surface2 }]}>
+            <MapPin size={16} color={theme.secondary} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.infoLbl, { color: theme.muted }]}>Dónde</Text>
             <Text style={[styles.infoVal, { color: theme.ink }]}>
@@ -195,24 +276,17 @@ export function CamporeeDetailScreen() {
         </View>
       </View>
 
-      {stats.length > 0 && (
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          {stats.map(({ icon: Icon, label, value }) => (
-            <View key={label} style={[styles.stat, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-              <Icon size={16} color={theme.secondary} />
-              <Text style={{ fontSize: 20, fontWeight: "800", color: theme.ink, marginTop: 4 }}>{value}</Text>
-              <Text style={{ fontSize: 11, color: theme.muted }}>{label}</Text>
-            </View>
-          ))}
-        </View>
-      )}
-
       {(c.campers_note || c.highlights) && (
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line, gap: 6 }]}>
+        <View style={{ gap: 6 }}>
+          <SectionTitle title="Descripción" />
           {c.campers_note ? (
-            <Text style={{ fontSize: 13, color: theme.ink, lineHeight: 19 }}>Participación: {c.campers_note}.</Text>
+            <Text style={{ fontSize: 13.5, color: theme.muted, lineHeight: 20 }}>
+              Participación: {c.campers_note}.
+            </Text>
           ) : null}
-          {c.highlights ? <Text style={{ fontSize: 13, color: theme.ink, lineHeight: 19 }}>{c.highlights}</Text> : null}
+          {c.highlights ? (
+            <Text style={{ fontSize: 13.5, color: theme.muted, lineHeight: 20 }}>{c.highlights}</Text>
+          ) : null}
         </View>
       )}
 
@@ -315,39 +389,123 @@ export function CamporeeDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 20, paddingTop: 8, gap: 12, paddingBottom: 40 },
+  container: { paddingHorizontal: 20, paddingTop: 10, gap: 18, paddingBottom: 44 },
   hero: {
-    minHeight: 230,
-    borderRadius: 20,
+    height: 310,
+    borderRadius: 30,
     overflow: "hidden",
-    padding: 18,
+    padding: 16,
     justifyContent: "space-between",
-    backgroundColor: "#102C36",
+    backgroundColor: "#0E242B",
   },
-  shade: {
+  heroImg: {
     position: "absolute",
     top: 0,
+    left: 0,
     right: 0,
     bottom: 0,
-    left: 0,
-    backgroundColor: "rgba(16,44,54,0.55)",
+    width: "100%",
+    height: "100%",
+  },
+  heroTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  floatingCircleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.92)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   pill: {
-    alignSelf: "flex-start",
-    backgroundColor: "rgba(16,44,54,0.75)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    backgroundColor: "rgba(14,36,43,0.74)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.2)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 999,
   },
   pillText: { color: "#EFC43B", fontSize: 10.5, fontWeight: "800", letterSpacing: 0.8 },
+  heroThumbDock: {
+    flexDirection: "row",
+    gap: 8,
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.22)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.3)",
+  },
+  heroDockCell: {
+    flex: 1,
+    aspectRatio: 1,
+    borderRadius: 13,
+    overflow: "hidden",
+    position: "relative",
+  },
+  heroDockImg: {
+    width: "100%",
+    height: "100%",
+  },
+  heroDockMore: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(14,36,43,0.62)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroDockMoreText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800",
+  },
   heroEyebrow: { color: "#EFC43B", fontSize: 10.5, fontWeight: "800", letterSpacing: 1 },
-  heroTitle: { color: "#F7F8F5", fontSize: 24, fontWeight: "800", letterSpacing: -0.5 },
-  heroSub: { color: "rgba(247,248,245,0.85)", fontSize: 13, fontWeight: "600" },
-  card: { borderRadius: 14, borderWidth: 1, padding: 14 },
-  infoRow: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-  infoLbl: { fontSize: 11, fontWeight: "700", letterSpacing: 0.4 },
-  infoVal: { fontSize: 14, fontWeight: "600", marginTop: 1 },
-  stat: { flex: 1, borderRadius: 14, borderWidth: 1, padding: 12, alignItems: "center" },
+  heroOverlayTitle: { color: "#FFFFFF", fontSize: 24, fontWeight: "800", letterSpacing: -0.6 },
+  detailTitle: { fontSize: 27, fontWeight: "800", letterSpacing: -0.8, lineHeight: 32 },
+  metricsStrip: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  metricItem: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+  metricIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countdownCard: {
+    borderRadius: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    flexDirection: "row",
+  },
+  card: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 15 },
+  infoRow: { flexDirection: "row", gap: 12, alignItems: "center" },
+  infoCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  infoLbl: { fontSize: 11.5, fontWeight: "600" },
+  infoVal: { fontSize: 14.5, fontWeight: "700", marginTop: 1 },
   // Miniaturas en 3 columnas que se ajustan al ancho disponible (sin huecos vacíos).
   grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -3 },
   thumb: { width: "33.333%", aspectRatio: 1, padding: 3, borderWidth: 2, borderRadius: 12 },

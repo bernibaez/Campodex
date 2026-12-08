@@ -141,18 +141,18 @@ export function MissionsCard({ onReflection }: { onReflection?: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: "#102C36", borderRadius: 20, padding: 16, gap: 10 },
-  heroBadge: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "#EFC43B", paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
-  heroBadgeText: { fontSize: 10, fontWeight: "800", color: "#102C36", letterSpacing: 0.6 },
+  hero: { backgroundColor: "#0F2933", borderRadius: 22, padding: 18, gap: 11 },
+  heroBadge: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "#EFC43B", paddingHorizontal: 10, paddingVertical: 4.5, borderRadius: 999 },
+  heroBadgeText: { fontSize: 10, fontWeight: "800", color: "#0F2933", letterSpacing: 0.7 },
   heroRef: { color: "#EFC43B", fontSize: 12.5, fontWeight: "800" },
-  heroVerse: { color: "#F7F8F5", fontSize: 17, lineHeight: 25, fontWeight: "600" },
-  heroIdea: { color: "rgba(247,248,245,0.75)", fontSize: 13.5, lineHeight: 19 },
-  heroBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 42, borderRadius: 14, paddingHorizontal: 10 },
+  heroVerse: { color: "#FFFFFF", fontSize: 17.5, lineHeight: 26, fontWeight: "600", letterSpacing: -0.2 },
+  heroIdea: { color: "rgba(248,249,247,0.78)", fontSize: 13.5, lineHeight: 20 },
+  heroBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, borderRadius: 14, paddingHorizontal: 12 },
   heroBtnText: { fontSize: 13, fontWeight: "800" },
-  attrib: { color: "rgba(247,248,245,0.4)", fontSize: 10 },
-  card: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 },
+  attrib: { color: "rgba(248,249,247,0.42)", fontSize: 10 },
+  card: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 11 },
   track: { height: 6, borderRadius: 3, overflow: "hidden" },
   fill: { height: 6, borderRadius: 3 },
-  mission: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
+  mission: { flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 5 },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: "center", justifyContent: "center" },
 });

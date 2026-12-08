@@ -5,7 +5,16 @@ import { MapPin, X } from "lucide-react-native";
 import { resolveCampImage } from "../../data/camporeePhotos";
 import { relativeTime, type SocialStory } from "../../services/socialFeedService";
 import { Avatar } from "../SocialUI";
+import { GradientOverlay, type GradientStop } from "../GradientOverlay";
 import type { StoryGroup } from "./StoriesBar";
+
+const STORY_GRADIENT: GradientStop[] = [
+  { offset: "0%", color: "#081419", opacity: 0.62 },
+  { offset: "22%", color: "#081419", opacity: 0.05 },
+  { offset: "58%", color: "#081419", opacity: 0.05 },
+  { offset: "82%", color: "#081419", opacity: 0.58 },
+  { offset: "100%", color: "#081419", opacity: 0.88 },
+];
 
 const STORY_DURATION_MS = 5500;
 const REACTIONS = ["🙏", "🔥", "🏕️", "❤️"];
@@ -100,9 +109,8 @@ export function StoryViewerModal({
           resizeMode="cover"
         />
 
-        {/* Scrim superior e inferior para legibilidad */}
-        <View style={styles.topScrim} pointerEvents="none" />
-        <View style={styles.bottomScrim} pointerEvents="none" />
+        {/* Degradado suave superior e inferior para legibilidad */}
+        <GradientOverlay stops={STORY_GRADIENT} />
 
         {/* Zonas táctiles izquierda / derecha + pausa al mantener */}
         <View style={styles.tapZones}>
@@ -204,22 +212,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: "#081419",
-  },
-  topScrim: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 150,
-    backgroundColor: "rgba(8,20,25,0.48)",
-  },
-  bottomScrim: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 220,
-    backgroundColor: "rgba(8,20,25,0.58)",
   },
   tapZones: {
     position: "absolute",

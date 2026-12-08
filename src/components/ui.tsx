@@ -67,8 +67,9 @@ export function Button({
           backgroundColor: bgMap[variant],
           borderColor,
           borderWidth: variant === "secondary" ? 1 : 0,
-          minHeight: size === "sm" ? 40 : 46,
-          paddingHorizontal: size === "sm" ? 14 : 18,
+          minHeight: size === "sm" ? 42 : 52,
+          paddingHorizontal: size === "sm" ? 16 : 22,
+          borderRadius: 999,
           width: fullWidth ? "100%" : undefined,
           opacity: disabled ? 0.45 : 1,
         },
@@ -93,10 +94,10 @@ export function BrandMark() {
       <View
         style={[
           styles.brandIcon,
-          { backgroundColor: theme.isDark ? "#16303A" : "#102C36" },
+          { backgroundColor: theme.isDark ? "#182D37" : "#0F2933" },
         ]}
       >
-        <Compass size={16} color="#F7F8F5" strokeWidth={2.1} />
+        <Compass size={17} color="#EFC43B" strokeWidth={2.1} />
       </View>
       <View>
         <Text style={[styles.brandName, { color: theme.ink }]}>
@@ -185,7 +186,7 @@ export function SearchInput({
     <View
       style={[
         styles.searchBox,
-        { backgroundColor: theme.surface, borderColor: theme.line },
+        { backgroundColor: theme.surface2, borderColor: theme.line },
       ]}
     >
       <Search size={16} color={theme.muted} strokeWidth={2} />
@@ -221,15 +222,15 @@ export function Chip({
       style={[
         styles.chip,
         {
-          backgroundColor: active ? theme.primary : theme.surface,
-          borderColor: active ? theme.primary : theme.line,
+          backgroundColor: active ? theme.primary : theme.surface2,
+          borderColor: active ? theme.primary : "transparent",
         },
       ]}
     >
       <Text
         style={[
           styles.chipText,
-          { color: active ? theme.primaryInk : theme.muted },
+          { color: active ? theme.primaryInk : theme.ink },
         ]}
       >
         {label}
@@ -492,30 +493,30 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   btnText: {
-    fontWeight: "600",
-    letterSpacing: -0.1,
+    fontWeight: "700",
+    letterSpacing: -0.15,
   },
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
+    gap: 10,
   },
   brandIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
+    width: 34,
+    height: 34,
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
   },
   brandName: {
-    fontSize: 15.5,
-    fontWeight: "700",
-    letterSpacing: -0.4,
+    fontSize: 16,
+    fontWeight: "800",
+    letterSpacing: -0.45,
   },
   brandSub: {
     fontSize: 8,
     fontWeight: "700",
-    letterSpacing: 1.6,
+    letterSpacing: 1.7,
     marginTop: 0.5,
   },
   pageHeader: {
@@ -539,14 +540,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   pageTitle: {
-    fontSize: 23,
-    fontWeight: "700",
-    letterSpacing: -0.5,
-    lineHeight: 28,
+    fontSize: 26,
+    fontWeight: "800",
+    letterSpacing: -0.7,
+    lineHeight: 31,
   },
   pageSub: {
-    fontSize: 13,
-    marginTop: 2,
+    fontSize: 13.5,
+    marginTop: 3,
   },
   sectionHeader: {
     flexDirection: "row",
@@ -554,9 +555,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    letterSpacing: -0.2,
+    fontSize: 16.5,
+    fontWeight: "800",
+    letterSpacing: -0.3,
   },
   sectionAction: {
     flexDirection: "row",
@@ -566,16 +567,16 @@ const styles = StyleSheet.create({
   },
   sectionActionText: {
     fontSize: 12.5,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 13,
-    gap: 9,
+    minHeight: 48,
+    borderRadius: 999,
+    borderWidth: 0,
+    paddingHorizontal: 16,
+    gap: 10,
   },
   searchInput: {
     flex: 1,
@@ -589,15 +590,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   chip: {
-    minHeight: 34,
-    paddingHorizontal: 13,
+    minHeight: 38,
+    paddingHorizontal: 16,
     borderRadius: 999,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   chipText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: "600",
   },
   progressHeader: {
@@ -643,25 +644,25 @@ const styles = StyleSheet.create({
   listRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 14,
+    gap: 13,
+    minHeight: 60,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    borderRadius: 16,
     borderWidth: 1,
   },
   listRowGrouped: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    minHeight: 54,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    gap: 13,
+    minHeight: 56,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
   },
   rowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },

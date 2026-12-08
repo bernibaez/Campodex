@@ -8,6 +8,7 @@ import {
   type ImageSourcePropType,
 } from "react-native";
 import Animated, {
+  Easing,
   Extrapolation,
   interpolate,
   runOnJS,
@@ -18,12 +19,23 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import { ArrowRight, Compass, Sparkles, type LucideIcon } from "lucide-react-native";
+import { ChevronsUp, Compass, type LucideIcon } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useAppState } from "../state/AppState";
-import { Button } from "./ui";
+import { ScalePressable } from "./Motion";
+import { GradientOverlay, type GradientStop } from "./GradientOverlay";
+
+const SLIDE_GRADIENT: GradientStop[] = [
+  { offset: "0%", color: "#07151A", opacity: 0.48 },
+  { offset: "28%", color: "#07151A", opacity: 0.16 },
+  { offset: "62%", color: "#07151A", opacity: 0.08 },
+  { offset: "86%", color: "#07151A", opacity: 0.45 },
+  { offset: "100%", color: "#07151A", opacity: 0.72 },
+];
 
 export interface OnboardingSlide {
   icon: LucideIcon;
@@ -33,11 +45,12 @@ export interface OnboardingSlide {
   description: string;
 }
 
-const AUTO_ADVANCE_MS = 5500;
+const AUTO_ADVANCE_MS = 6500;
 
 /**
- * Carrusel de bienvenida: se desliza con el dedo (o avanza solo), la foto se mueve
- * con efecto de profundidad y el texto aparece con un fundido suave.
+ * Pantalla de presentación minimalista a pantalla completa:
+ * fotografía cinematográfica, titular editorial apilado en la parte superior izquierda
+ * y cápsula vertical translúcida con flechas animadas y botón circular blanco «Ir».
  */
 export function OnboardingCarousel({
   slides,
@@ -48,17 +61,33 @@ export function OnboardingCarousel({
   onFinish: () => void;
   onDemo: () => void;
 }) {
-  const { theme } = useAppState();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const compact = height < 700;
   const reduced = useReducedMotion();
   const scrollX = useSharedValue(0);
   const lastIndex = useSharedValue(0);
+  const chevronY = useSharedValue(0);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const [index, setIndex] = useState(0);
   const indexRef = useRef(0);
   const touched = useRef(false);
 
-  // La diapositiva actual sale SIEMPRE del desplazamiento real (dedo, botón o avance automático).
+  useEffect(() => {
+    if (reduced) return;
+    chevronY.value = withRepeat(
+      withSequence(
+        withTiming(-6, { duration: 750, easing: Easing.inOut(Easing.quad) }),
+        withTiming(0, { duration: 750, easing: Easing.inOut(Easing.quad) }),
+      ),
+      -1,
+      false,
+    );
+  }, [chevronY, reduced]);
+
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: chevronY.value }],
+  }));
+
   const onScroll = useAnimatedScrollHandler({
     onScroll: (e) => {
       scrollX.value = e.contentOffset.x;
@@ -70,6 +99,7 @@ export function OnboardingCarousel({
       }
     },
   });
+
   useEffect(() => {
     indexRef.current = index;
   }, [index]);
@@ -83,7 +113,6 @@ export function OnboardingCarousel({
     })();
   };
 
-  // Avance automático suave mientras nadie toca el carrusel.
   useEffect(() => {
     if (reduced) return;
     const id = setInterval(() => {
@@ -94,10 +123,9 @@ export function OnboardingCarousel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced, slides.length, width]);
 
-  const isLast = index >= slides.length - 1;
-
   return (
-    <View style={[styles.flex, { backgroundColor: theme.bg }]}>
+    <View style={styles.root}>
+      {/* Carrusel de escenas a pantalla completa */}
       <Animated.ScrollView
         ref={scrollRef}
         horizontal
@@ -112,44 +140,78 @@ export function OnboardingCarousel({
         style={styles.flex}
       >
         {slides.map((slide, i) => (
-          <Slide key={slide.title} slide={slide} i={i} width={width} scrollX={scrollX} />
+          <Slide
+            key={slide.title}
+            slide={slide}
+            i={i}
+            width={width}
+            compact={compact}
+            scrollX={scrollX}
+          />
         ))}
       </Animated.ScrollView>
 
-      {/* Capa fija sobre las fotos: marca, "Omitir" y puntos */}
+      {/* Cabecera minimalista superior */}
       <SafeAreaView edges={["top"]} style={styles.topBar} pointerEvents="box-none">
-        <View style={styles.badge}>
-          <Compass size={14} color="#EFC43B" />
-          <Text style={styles.badgeText}>CampoDex</Text>
+        <View style={styles.brandRow}>
+          <Compass size={16} color="#EFC43B" strokeWidth={2.2} />
+          <Text style={styles.brandText}>
+            Campo<Text style={{ color: "#EFC43B" }}>Dex</Text>
+          </Text>
         </View>
-        <Pressable onPress={onFinish} style={styles.skipBtn} accessibilityRole="button">
+
+        <Pressable
+          onPress={onFinish}
+          style={({ pressed }) => [styles.skipBtn, { opacity: pressed ? 0.65 : 1 }]}
+          accessibilityRole="button"
+        >
           <Text style={styles.skipText}>Omitir</Text>
         </Pressable>
       </SafeAreaView>
 
-      <SafeAreaView edges={["bottom"]} style={styles.footer}>
-        <View style={styles.dotsRow}>
-          {slides.map((s, i) => (
-            <Dot key={s.title} i={i} width={width} scrollX={scrollX} onPress={() => goTo(i)} />
-          ))}
-        </View>
-        <Button
-          fullWidth
+      {/* Cápsula vertical translúcida con flechas animadas + botón circular blanco «Ir» */}
+      <SafeAreaView edges={["bottom"]} style={styles.footer} pointerEvents="box-none">
+        <ScalePressable
           onPress={() => {
             touched.current = true;
-            if (isLast) onFinish();
-            else goTo(index + 1);
+            onFinish();
           }}
+          accessibilityLabel="Entrar a CampoDex"
+          style={styles.goCapsule}
         >
-          <Text style={{ color: theme.primaryInk, fontWeight: "700" }}>
-            {isLast ? "Comenzar ahora" : "Continuar"}
-          </Text>
-          <ArrowRight size={16} color={theme.primaryInk} />
-        </Button>
-        <Button fullWidth variant="secondary" onPress={onDemo}>
-          <Sparkles size={15} color={theme.amber} />
-          <Text style={{ color: theme.ink, fontWeight: "600" }}>Probar la cuenta demostrativa</Text>
-        </Button>
+          <Animated.View style={[styles.chevronWrap, chevronStyle]}>
+            <ChevronsUp size={22} color="rgba(255,255,255,0.92)" strokeWidth={1.9} />
+          </Animated.View>
+          <View style={styles.goCircle}>
+            <Text style={styles.goText}>Ir</Text>
+          </View>
+        </ScalePressable>
+
+        {/* Puntos discretos + acceso rápido demo */}
+        <View style={styles.bottomMeta}>
+          <View style={styles.dotsRow}>
+            {slides.map((s, i) => (
+              <Dot
+                key={s.title}
+                i={i}
+                width={width}
+                scrollX={scrollX}
+                onPress={() => {
+                  touched.current = true;
+                  goTo(i);
+                }}
+              />
+            ))}
+          </View>
+
+          <Pressable
+            onPress={onDemo}
+            hitSlop={10}
+            style={({ pressed }) => [{ opacity: pressed ? 0.55 : 0.8 }]}
+          >
+            <Text style={styles.demoLink}>Explorar cuenta demostrativa</Text>
+          </Pressable>
+        </View>
       </SafeAreaView>
     </View>
   );
@@ -159,46 +221,51 @@ function Slide({
   slide,
   i,
   width,
+  compact,
   scrollX,
 }: {
   slide: OnboardingSlide;
   i: number;
   width: number;
+  compact: boolean;
   scrollX: SharedValue<number>;
 }) {
-  const { theme } = useAppState();
-  const Icon = slide.icon;
   const range = [(i - 1) * width, i * width, (i + 1) * width];
 
-  // La foto se desplaza más despacio que el dedo (profundidad) y se acerca un poco al centrarse.
   const photoStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: interpolate(scrollX.value, range, [-width * 0.35, 0, width * 0.35], Extrapolation.CLAMP) },
-      { scale: interpolate(scrollX.value, range, [1.15, 1.04, 1.15], Extrapolation.CLAMP) },
+      { translateX: interpolate(scrollX.value, range, [-width * 0.25, 0, width * 0.25], Extrapolation.CLAMP) },
+      { scale: interpolate(scrollX.value, range, [1.1, 1.03, 1.1], Extrapolation.CLAMP) },
     ],
   }));
+
   const textStyle = useAnimatedStyle(() => ({
     opacity: interpolate(scrollX.value, range, [0, 1, 0], Extrapolation.CLAMP),
     transform: [
-      { translateY: interpolate(scrollX.value, range, [24, 0, 24], Extrapolation.CLAMP) },
-      { translateX: interpolate(scrollX.value, range, [width * 0.15, 0, -width * 0.15], Extrapolation.CLAMP) },
+      { translateY: interpolate(scrollX.value, range, [18, 0, 18], Extrapolation.CLAMP) },
     ],
   }));
 
   return (
-    <View style={{ width, flex: 1 }}>
-      <View style={styles.photoWrap}>
-        <Animated.Image source={slide.photo} style={[styles.photo, photoStyle]} resizeMode="cover" />
-        <View style={styles.photoShade} />
-      </View>
-      <Animated.View style={[styles.body, textStyle]}>
-        <View style={[styles.slideIcon, { backgroundColor: theme.secondarySoft }]}>
-          <Icon size={20} color={theme.secondary} />
-        </View>
-        <Text style={[styles.eyebrow, { color: theme.secondary }]}>{slide.eyebrow}</Text>
-        <Text style={[styles.title, { color: theme.ink }]}>{slide.title}</Text>
-        <Text style={[styles.desc, { color: theme.muted }]}>{slide.description}</Text>
-      </Animated.View>
+    <View style={[styles.slide, { width }]}>
+      <Animated.Image source={slide.photo} style={[styles.photo, photoStyle]} resizeMode="cover" />
+      <GradientOverlay stops={SLIDE_GRADIENT} />
+
+      {/* Titular grande apilado a la izquierda (estilo Explore / Pure / Nature / WITH US) */}
+      <SafeAreaView edges={["top"]} style={styles.copySafe} pointerEvents="none">
+        <Animated.View
+          style={[
+            styles.copyWrap,
+            { marginTop: compact ? 64 : 84 },
+            textStyle,
+          ]}
+        >
+          <Text style={[styles.title, compact && { fontSize: 38, lineHeight: 42 }]}>
+            {slide.title}
+          </Text>
+          <Text style={styles.eyebrow}>{slide.eyebrow}</Text>
+        </Animated.View>
+      </SafeAreaView>
     </View>
   );
 }
@@ -217,69 +284,155 @@ function Dot({
   const style = useAnimatedStyle(() => {
     const range = [(i - 1) * width, i * width, (i + 1) * width];
     return {
-      width: interpolate(scrollX.value, range, [8, 28, 8], Extrapolation.CLAMP),
-      opacity: interpolate(scrollX.value, range, [0.35, 1, 0.35], Extrapolation.CLAMP),
+      width: interpolate(scrollX.value, range, [6, 22, 6], Extrapolation.CLAMP),
+      opacity: interpolate(scrollX.value, range, [0.38, 1, 0.38], Extrapolation.CLAMP),
     };
   });
   return (
-    <Pressable onPress={onPress} hitSlop={8} accessibilityLabel={`Ir a la diapositiva ${i + 1}`}>
+    <Pressable onPress={onPress} hitSlop={10} accessibilityLabel={`Ir a la diapositiva ${i + 1}`}>
       <Animated.View style={[styles.dot, style]} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#07151A",
+  },
   flex: { flex: 1 },
-  photoWrap: { height: "52%", minHeight: 280, overflow: "hidden", backgroundColor: "#102C36" },
-  photo: { width: "100%", height: "100%" },
-  photoShade: {
+  slide: {
+    flex: 1,
+    overflow: "hidden",
+    backgroundColor: "#07151A",
+  },
+  photo: {
     position: "absolute",
     top: 0,
+    left: 0,
     right: 0,
     bottom: 0,
-    left: 0,
-    backgroundColor: "rgba(16,44,54,0.42)",
+    width: "100%",
+    height: "100%",
   },
   topBar: {
     position: "absolute",
     top: 0,
-    left: 20,
-    right: 20,
+    left: 24,
+    right: 24,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingTop: 10,
+    paddingTop: 12,
   },
-  badge: {
+  brandRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    backgroundColor: "rgba(16,44,54,0.65)",
-    paddingHorizontal: 11,
+    gap: 7,
+  },
+  brandText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+  },
+  skipBtn: {
+    backgroundColor: "rgba(255,255,255,0.14)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.22)",
+    paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 999,
   },
-  badgeText: { color: "#F7F8F5", fontSize: 11.5, fontWeight: "700" },
-  skipBtn: {
-    backgroundColor: "rgba(247,248,245,0.18)",
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: 999,
+  skipText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "600",
   },
-  skipText: { color: "#F7F8F5", fontSize: 12, fontWeight: "600" },
-  body: { paddingHorizontal: 24, paddingTop: 22 },
-  slideIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  copySafe: {
+    flex: 1,
+  },
+  copyWrap: {
+    paddingHorizontal: 26,
+    gap: 10,
+  },
+  title: {
+    color: "#FFFFFF",
+    fontSize: 45,
+    fontWeight: "800",
+    letterSpacing: -1.4,
+    lineHeight: 49,
+  },
+  eyebrow: {
+    color: "rgba(255,255,255,0.88)",
+    fontSize: 13.5,
+    fontWeight: "600",
+    letterSpacing: 2.6,
+    marginLeft: 44,
+    marginTop: 2,
+  },
+  footer: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    paddingBottom: 18,
+    gap: 16,
+  },
+  goCapsule: {
+    width: 70,
+    height: 128,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.26)",
+    paddingVertical: 7,
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  chevronWrap: {
+    marginTop: 14,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 12,
   },
-  eyebrow: { fontSize: 10.5, fontWeight: "800", letterSpacing: 1.4 },
-  title: { fontSize: 27, fontWeight: "800", letterSpacing: -0.7, marginTop: 6 },
-  desc: { fontSize: 14.5, lineHeight: 22, marginTop: 8 },
-  footer: { paddingHorizontal: 24, paddingBottom: 12, gap: 10 },
-  dotsRow: { flexDirection: "row", gap: 6, justifyContent: "center", marginBottom: 6 },
-  dot: { height: 7, borderRadius: 999, backgroundColor: "#EFC43B" },
+  goCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  goText: {
+    color: "#0E2026",
+    fontSize: 17,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+  },
+  bottomMeta: {
+    alignItems: "center",
+    gap: 10,
+  },
+  dotsRow: {
+    flexDirection: "row",
+    gap: 6,
+    alignItems: "center",
+  },
+  dot: {
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: "#FFFFFF",
+  },
+  demoLink: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.2,
+  },
 });

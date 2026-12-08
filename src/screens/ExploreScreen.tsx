@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Award,
   BookOpen,
@@ -11,6 +11,8 @@ import {
   Clock,
   FileBadge,
   IdCard,
+  Map,
+  MapPin,
   Medal,
   Newspaper,
   PackageSearch,
@@ -18,13 +20,14 @@ import {
   Trophy,
   Users,
 } from "lucide-react-native";
+import { CAMP_PHOTOS } from "../data/camporeePhotos";
+import { Avatar, RankCard } from "../components/SocialUI";
 import { useAppState } from "../state/AppState";
 import { currentDayId } from "../services/camporeePhase";
 import { agendaDays } from "../data/mockData";
 import type { FeatureCardItem } from "../types";
-import { ListRow, PageHeader, SearchInput, SectionTitle } from "../components/ui";
+import { ListRow, SearchInput, SectionTitle } from "../components/ui";
 import { useCamporeeMode } from "../state/camporeeMode";
-import { RankCard } from "../components/SocialUI";
 import { rankFor } from "../services/rankService";
 import { useMyXp } from "../state/socialNav";
 import { CamporeeModeBanner } from "./CamporeeGate";
@@ -70,6 +73,13 @@ export function ExploreScreen() {
   }, [clubMenus, user.clubId]);
 
   const experienceModules: FeatureCardItem[] = [
+    {
+      screen: "map",
+      title: "Mapa interactivo",
+      description: "Zonas del campamento, estaciones, comedor y rutas",
+      icon: Map,
+      badge: "Activo",
+    },
     {
       screen: "class-card",
       title: "Mi tarjeta de clase",
@@ -178,18 +188,100 @@ export function ExploreScreen() {
   );
   const srvList = useMemo(() => filterList(servicesModules), [query, lostItems, camp.unlocked]);
 
+  const spotlightCards = [
+    {
+      screen: "map" as const,
+      title: "Mapa interactivo",
+      subtitle: "Zonas y rutas",
+      photo: CAMP_PHOTOS.setup,
+    },
+    {
+      screen: "camporees" as const,
+      title: "Camporees",
+      subtitle: "Unión Dominicana",
+      photo: CAMP_PHOTOS.formation,
+    },
+    {
+      screen: "specialties" as const,
+      title: "Especialidades",
+      subtitle: `${completedSpecialtiesCount} logradas`,
+      photo: CAMP_PHOTOS.construction,
+    },
+    {
+      screen: "community" as const,
+      title: "Comunidad",
+      subtitle: `${posts.length} noticias`,
+      photo: CAMP_PHOTOS.stageTeam,
+    },
+    {
+      screen: "club" as const,
+      title: user.clubName,
+      subtitle: "Tu club",
+      photo: CAMP_PHOTOS.masterGuide,
+    },
+  ];
+
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-      <PageHeader
-        title="Explorar"
-        subtitle="Menú del club, comunidad y servicios"
-      />
+      {/* Cabecera estilo referencia "Discover interesting places" */}
+      <View style={styles.discoverHeader}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.discoverTitle, { color: theme.ink }]}>
+            Descubre tu{"\n"}campamento
+          </Text>
+        </View>
+        <Pressable onPress={() => navigate("profile")} accessibilityLabel="Ir a mi perfil">
+          <Avatar name={user.fullName} photoUrl={user.photoUrl} size={46} />
+        </Pressable>
+      </View>
 
       <SearchInput
         value={query}
         onChangeText={setQuery}
-        placeholder="Buscar menú del club, especialidades, certificados..."
+        placeholder="Buscar especialidades, club, menú..."
       />
+
+      {/* Tarjetas fotográficas horizontales (estilo Popular locations de referencia 1) */}
+      {!query && (
+        <View style={{ gap: 12 }}>
+          <SectionTitle title="Destacados" action="Camporees" onAction={() => navigate("camporees")} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.spotlightRow}
+            style={{ marginHorizontal: -20 }}
+          >
+            {spotlightCards.map((card) => (
+              <Pressable
+                key={card.screen}
+                onPress={() => navigate(card.screen)}
+                style={({ pressed }) => [
+                  styles.spotlightCard,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.line,
+                    opacity: pressed ? 0.82 : 1,
+                    shadowColor: theme.isDark ? "#000" : "#0E242B",
+                  },
+                ]}
+              >
+                <Image source={card.photo} style={styles.spotlightImg} resizeMode="cover" />
+                <View style={styles.spotlightBody}>
+                  <Text style={[styles.spotlightTitle, { color: theme.ink }]} numberOfLines={1}>
+                    {card.title}
+                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                    <MapPin size={11} color={theme.muted} />
+                    <Text style={{ fontSize: 11.5, color: theme.muted }} numberOfLines={1}>
+                      {card.subtitle}
+                    </Text>
+                  </View>
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      )}
 
       {!query && <RankCard xp={xp} compact onPress={() => navigate("ranks")} />}
 
@@ -343,7 +435,50 @@ export function ExploreScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 20, paddingTop: 8, gap: 16, paddingBottom: 32 },
+  container: { paddingHorizontal: 20, paddingTop: 12, gap: 18, paddingBottom: 40 },
+  discoverHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  discoverTitle: {
+    fontSize: 29,
+    fontWeight: "800",
+    letterSpacing: -0.9,
+    lineHeight: 33,
+  },
+  spotlightRow: {
+    paddingHorizontal: 20,
+    gap: 12,
+    paddingBottom: 6,
+  },
+  spotlightCard: {
+    width: 158,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 3,
+  },
+  spotlightImg: {
+    width: "100%",
+    height: 126,
+    borderRadius: 16,
+  },
+  spotlightBody: {
+    paddingHorizontal: 4,
+    paddingTop: 10,
+    paddingBottom: 4,
+    gap: 3,
+  },
+  spotlightTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+  },
   menuCard: {
     borderRadius: 16,
     borderWidth: 1,
